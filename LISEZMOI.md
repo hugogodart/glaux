@@ -227,6 +227,24 @@ Signature Mac : « ad hoc » (`signingIdentity: "-"` dans `tauri.conf.json`) ; p
 (voir la documentation de tauri-action).
 Version de l'app : `package.json` (une seule source ; `publier.command` l'augmente avec `npm version`).
 
+## Sécurité
+
+Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
+- Interface : CSP stricte dans `tauri.conf.json` (aucun script ni contenu extérieur, pas d'`innerHTML`). Permissions
+  minimales dans `capabilities/default.json` : écouter les événements, masquer le panneau, le déplacer. Tout le
+  reste passe par les commandes de `main.rs`, qui vérifient leurs entrées (PNG et JPEG reconnus par leur signature,
+  noms de fichiers construits à partir de valeurs connues, mois de la note au format « AAAA-MM », texte limité).
+- Réseau : HTTPS uniquement, vers la BCE et GitHub (`agenda.json` validé : dates, ordre, nombre ; fichier invalide
+  ignoré), délai maximal de 20 s. Aucune donnée personnelle envoyée.
+- Mises à jour : signées (minisign), vérifiées avant installation, jamais sans clic (`requireSignedVersion`).
+- Publication (`.github/workflows/`) : actions figées sur une empreinte SHA, jeton GitHub non conservé sur le disque
+  (`persist-credentials: false`), droits en lecture seule sauf la création de la version, secrets de signature
+  donnés à la seule étape tauri-action. Pour mettre une action à jour : remplacer l'empreinte et le commentaire.
+- Dépendances : `npm audit` et `cargo audit` (installer avec `cargo install cargo-audit`) sans faille connue le
+  28/11/2026 ; avertissements « non maintenu » (chrono, bibliothèques Linux de Tauri) à surveiller.
+- À protéger côté compte : double authentification GitHub, règle qui réserve les étiquettes `v*` au propriétaire,
+  sauvegarde de `~/.tauri/glaux.key` et de son mot de passe hors de l'ordinateur.
+
 ## Structure
 
 | Fichier | Rôle |

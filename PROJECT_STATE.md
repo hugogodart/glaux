@@ -49,6 +49,7 @@ Tableau de bord macro de la zone euro dans la barre des menus (Mac) / zone de no
 - Calendrier publié dans `agenda.json` (pas de scraping fragile) ; repli sur les dates intégrées.
 - Mac : un seul DMG universel ; signature ad hoc. Mises à jour signées (clé privée hors dépôt).
 - Carrousel : pages JPEG dessinées en canvas, PDF assemblé en Rust sans dépendance.
+- Sécurité (audit du 28/11/2026, détail dans LISEZMOI › Sécurité) : CSP stricte, permissions de l'interface réduites à 4 (événements, masquer, déplacer), workflows durcis (actions figées par SHA, `persist-credentials: false`, lecture seule par défaut), aucune faille connue (npm audit, cargo audit).
 - Note macro : Rust écrit des phrases factuelles à partir des données (aucune interprétation générée, chaque chiffre daté) ; l'analyse est celle de Hugo (`notes.json`, un texte par mois). Même chaîne PDF que le carrousel (`save_pdf` dans main.rs).
 
 ## 5. Ce qui fonctionne (v0.5.0 publiée le 27/11/2026 : socle v0.4.0 + note macro + PIB, voir 5 bis et 5 ter)
@@ -62,8 +63,14 @@ Lignes « PIB (sur 1 trimestre) » et « PIB (sur 1 an) », zone euro ou 8 pays 
 
 ## 6. En cours / prochaine étape
 - v0.5.0 publiée le 27/11/2026 (note macro + PIB) : téléchargement réel des 80 séries OK, mise à jour 0.4.0 → 0.5.0 validée sur le Mac de Hugo.
-- Reste à vérifier : clic sur la notification « Alertes Glaux activées » (app compilée).
-- Pistes suivantes : données US, test Windows, signature Developer ID ; première note macro publiée mi-décembre.
+- 28/11 : audit de sécurité déposé (CSP, permissions, workflows dans `workflows-github/` à déplacer par Hugo dans `.github/workflows/`). À tester en dev puis à publier (v0.5.1).
+
+### Feuille de route (prochaines mises à jour, dans l'ordre prévu)
+1. Avant le premier post LinkedIn : protéger le compte GitHub (double authentification, étiquettes `v*` réservées), sauvegarder la clé de signature, captures d'écran ou GIF dans le README, installation « à froid » depuis la page Releases (Mac), décider si Windows est annoncé (jamais testé sur un vrai PC → « bêta » sinon), décider du sort de PROJECT_STATE.md (public, mentionne Claude) et d'une licence.
+2. Vérifications en attente : clic sur la notification « Alertes Glaux activées » ; ⌘V et ⌘A dans « Mon analyse » (sinon menu Édition).
+3. Alerte « nouveau PIB publié » et date de la prochaine estimation rapide du PIB dans l'agenda.
+4. Répétition générale de la note macro avec les chiffres de novembre, puis première note publiée mi-décembre (après le partiel de macro).
+5. Après les partiels : signature Developer ID + notarisation (99 $/an) ; test Windows ; données US (FRED : nouvelle connexion à annoncer dans le README) ; monétisation éventuelle.
 - Publication : `publier.command` (2 = nouveautés), attendre la fin des 2 tâches GitHub Actions (~10 min ; la page Actions peut rester figée, vérifier par l'API), puis Releases › brouillon › notes « Nouveautés / What's new » au-dessus de « Which file? » › « Publish release ».
 
 ## 7. Bugs connus et pistes déjà testées

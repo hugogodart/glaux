@@ -1,10 +1,13 @@
 {
   "$schema": "../gen/schemas/desktop-schema.json",
   "identifier": "default",
-  "description": "Permissions de l'interface du panneau principal (masquer, déplacer par l'en-tête)",
-  "windows": ["main"],
+  "description": "Permissions de l'interface du panneau : écouter les événements de Rust (données à jour, clic sur une notification), masquer le panneau, le déplacer par son en-tête. Rien d'autre : toutes les autres actions passent par les commandes de Glaux (main.rs), qui vérifient leurs entrées.",
+  "windows": [
+    "main"
+  ],
   "permissions": [
-    "core:default",
+    "core:event:allow-listen",
+    "core:event:allow-unlisten",
     "core:window:allow-hide",
     "core:window:allow-start-dragging"
   ]

@@ -10,12 +10,20 @@
 #   TAURI_SIGNING_PRIVATE_KEY          clé privée qui signe les mises à jour
 #   TAURI_SIGNING_PRIVATE_KEY_PASSWORD son mot de passe
 # Signature Mac : voir LISEZMOI.md (section « Publier une version »).
+#
+# Sécurité : actions figées sur une empreinte (SHA) précise, pas sur une étiquette qui peut
+# être déplacée ; le jeton GitHub (écriture des versions) n'est pas laissé sur le disque ; les
+# secrets de signature ne sont donnés qu'à l'étape tauri-action.
 name: Publier une version
 
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+
+# Par défaut lecture seule ; seule la tâche « publier » peut écrire (créer la version).
+permissions:
+  contents: read
 
 jobs:
   publier:
@@ -33,18 +41,21 @@ jobs:
             args: --config src-tauri/tauri.release.conf.json
     runs-on: ${{ matrix.platform }}
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+        with:
+          persist-credentials: false # pas de jeton GitHub laissé sur le disque pour npm et cargo
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:
           node-version: lts/*
           cache: npm
 
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
+          toolchain: stable # obligatoire quand l'action est figée sur une empreinte
           targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
-      - uses: swatinem/rust-cache@v2
+      - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           workspaces: "./src-tauri -> target"
           key: ${{ strategy.job-index }}
@@ -57,7 +68,7 @@ jobs:
           npm run build
           cargo test --manifest-path src-tauri/Cargo.toml
 
-      - uses: tauri-apps/tauri-action@v1
+      - uses: tauri-apps/tauri-action@1deb371b0cd8bd54025b384f1cd735e725c4060f # v1.0.0
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
