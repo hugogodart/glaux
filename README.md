@@ -7,6 +7,18 @@ Data comes straight from the European Central Bank's official API. No account, n
 
 > **En français.** Glaux est un tableau de bord macro de la zone euro, dans la barre des menus (Mac) ou la zone de notification (Windows) : taux de la BCE, inflation, €STR, taux à 10 ans, EUR/USD, chômage, croissance du PIB, taux réel, pente des taux, taux à 10 ans et écarts avec l'Allemagne par pays (3 au choix). Données officielles de la BCE, sans compte ni pistage. Installation ci-dessous ; sur Mac, la première ouverture passe par Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
 
+## Screenshots / Aperçu
+
+Exported images (landscape 1200 × 675), with official ECB data:
+
+![EUR/USD over 5 years: ECB reference rate, 1.0957 on 27 November 2026](docs/eurusd.png)
+
+![Unemployment in France over 5 years, compared with the euro area (dashed line)](docs/chomage-france.png)
+
+Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
+
+![Monthly macro note: cover with four key figures, prices page, rates page](docs/note-macro.jpg)
+
 ## Features
 
 - 15 indicators to choose from: latest value, change over 1 month (1 quarter for GDP) and a 1-year mini chart

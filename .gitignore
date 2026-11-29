@@ -11,3 +11,6 @@ _to_delete/
 *.key
 *.key.pub
 .env
+
+# Notes de travail locales (suivi du projet), pas dans le dépôt public
+PROJECT_STATE.md
