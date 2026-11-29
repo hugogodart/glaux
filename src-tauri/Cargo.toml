@@ -30,11 +30,18 @@ tauri-plugin-clipboard-manager = "2"
 rust_xlsxwriter = "0.104"
 # Mises à jour automatiques (src/updates.rs)
 tauri-plugin-updater = "2"
+# Ouverture au démarrage de la session (accueil, menu de l'icône)
+tauri-plugin-autostart = "2"
+# Raccourci global Ctrl+Alt+G (⌃⌥G sur Mac) qui ouvre le panneau
+tauri-plugin-global-shortcut = "2"
 
 # Notifications (changement de taux BCE, nouvelle inflation, rappels du jour J) :
 # - Windows et Linux : module de notifications de Tauri ;
 [target.'cfg(not(target_os = "macos"))'.dependencies]
 tauri-plugin-notification = "2"
+# Windows : relancer Glaux ouvre le panneau au lieu d'une deuxième icône
+# (le Mac garantit déjà une seule instance : RunEvent::Reopen dans main.rs).
+tauri-plugin-single-instance = "2"
 
 # - Mac : système actuel d'Apple, UNUserNotificationCenter (voir src/macos_notify.rs).
 [target.'cfg(target_os = "macos")'.dependencies]

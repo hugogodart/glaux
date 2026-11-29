@@ -83,6 +83,8 @@ struct Prefs {
     /// Pays choisi pour chaque indicateur « zone euro ou par pays » (ex. « hicp » → « fr ») ;
     /// absent : zone euro.
     countries: BTreeMap<String, String>,
+    /// Écran d'accueil déjà validé (« C'est parti ») : il ne s'affiche qu'au premier lancement.
+    welcomed: bool,
 }
 
 impl Default for Prefs {
@@ -97,6 +99,7 @@ impl Default for Prefs {
             spreads: Vec::new(),
             yields: Vec::new(),
             countries: BTreeMap::new(),
+            welcomed: false,
         }
     }
 }
@@ -121,9 +124,14 @@ const DERIVED: [(&str, Frequency); 9] = [
     ("spread_nl", Frequency::Monthly),
 ];
 
-/// Lignes ajoutées en V3, masquées tant que l'utilisateur ne les affiche pas
-/// (écran « Indicateurs affichés ») : le panneau garde sa taille habituelle.
-const DEFAULT_HIDDEN: [&str; 6] = [
+/// Lignes masquées tant que l'utilisateur ne les affiche pas (écran « Indicateurs affichés ») :
+/// 9 lignes par défaut, l'essentiel sans faire défiler le panneau. €STR (proche du taux de
+/// dépôt), taux à 10 ans par pays (les écarts avec l'Allemagne disent l'essentiel) et pente
+/// 2-10 ans (visible sur la ligne de la courbe) : masqués depuis la v0.6.
+const DEFAULT_HIDDEN: [&str; 9] = [
+    "estr",
+    "yields",
+    "slope",
     "gdp_yoy",
     "core_inflation",
     "services_inflation",
@@ -380,6 +388,25 @@ pub struct IndicatorView {
     pub summary: Summary,
     /// Mini-courbe : valeurs de la dernière année, à intervalles réguliers.
     pub spark: Vec<f64>,
+    /// PIB sur 1 trimestre (« gdp_qoq », « gdp_qoq_fr »…) : croissance sur 1 an du même
+    /// trimestre, affichée à la place de la variation (l'écart entre deux taux de croissance
+    /// trimestriels parle peu). Absente pour les autres indicateurs.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub annual: Option<Observation>,
+}
+
+/// Croissance sur 1 an du même trimestre que le dernier PIB sur 1 trimestre publié.
+fn annual_growth(data: &CacheFile, id: &str, latest: Option<&Observation>) -> Option<Observation> {
+    let yoy_id = id
+        .strip_prefix("gdp_qoq")
+        .map(|rest| format!("gdp_yoy{rest}"))?;
+    let latest = latest?;
+    let (observations, _, _) = series_data(data, &yoy_id)?;
+    observations
+        .iter()
+        .rev()
+        .find(|o| o.date == latest.date)
+        .cloned()
 }
 
 /// Tout ce dont l'interface a besoin pour s'afficher.
@@ -416,6 +443,10 @@ pub struct DashboardView {
     pub updating: bool,
     /// Échec de la dernière tentative de mise à jour.
     pub update_error: Option<String>,
+    /// Premier lancement : l'écran d'accueil s'affiche tant qu'il n'a pas été validé.
+    pub welcome: bool,
+    /// Glaux s'ouvre au démarrage de la session (rempli par main.rs).
+    pub autostart: bool,
 }
 
 pub struct Store {
@@ -641,6 +672,19 @@ impl Store {
     }
 
     /// Active ou désactive les notifications (enregistré dans prefs.json).
+    /// Écran d'accueil déjà validé ?
+    pub fn welcomed(&self) -> bool {
+        self.prefs.lock().map(|p| p.welcomed).unwrap_or(true)
+    }
+
+    /// Fin de l'écran d'accueil : alertes choisies, accueil marqué comme vu.
+    pub fn finish_welcome(&self, notifications: bool) -> Result<(), String> {
+        let mut prefs = self.prefs.lock().map_err(|_| "préférences indisponibles")?;
+        prefs.notifications = notifications;
+        prefs.welcomed = true;
+        self.save_prefs(&prefs)
+    }
+
     pub fn set_notifications(&self, enabled: bool) -> Result<(), String> {
         let mut prefs = self.prefs.lock().map_err(|_| "préférences indisponibles")?;
         prefs.notifications = enabled;
@@ -981,11 +1025,14 @@ impl Store {
             .filter_map(|(id, derived)| {
                 let (observations, frequency, step) = series_data(data, id)?;
                 let group = group_of(id);
+                let summary = summarize(&observations, frequency, step, today);
+                let annual = annual_growth(data, id, summary.latest.as_ref());
                 Some(IndicatorView {
                     id,
                     derived,
                     group,
-                    summary: summarize(&observations, frequency, step, today),
+                    annual,
+                    summary,
                     // Un membre de groupe n'a pas de mini-courbe propre : rien d'inutile à envoyer.
                     spark: match group {
                         Some(_) => Vec::new(),
@@ -1011,6 +1058,8 @@ impl Store {
             update: None,
             updating: false,
             update_error: None,
+            welcome: !self.welcomed(),
+            autostart: false,
         }
     }
 }
@@ -1177,6 +1226,46 @@ mod tests {
     }
 
     #[test]
+    fn pib_trimestriel_accompagne_de_sa_croissance_sur_1_an() {
+        let dir = temp_dir("pib-annuel");
+        let store = Store::load(dir.clone(), Lang::Fr);
+        if let Ok(mut cache) = store.cache.lock() {
+            cache.series = vec![
+                series("gdp_qoq_fr", &[("2026-Q2", 0.0), ("2026-Q3", -0.13)]),
+                series("gdp_yoy_fr", &[("2026-Q2", 0.53), ("2026-Q3", -0.07)]),
+                series("gdp_qoq", &[("2026-Q3", 0.41)]),
+                series("gdp_yoy", &[("2026-Q2", 1.2)]), // T3 pas encore là : rien
+                series("hicp", &[("2026-10", 4.0)]),
+            ];
+        }
+        let view = store.view(NaiveDate::from_ymd_opt(2026, 11, 29).unwrap());
+        let find = |id: &str| view.indicators.iter().find(|i| i.id == id).unwrap();
+        assert_eq!(
+            find("gdp_qoq_fr").annual.as_ref().map(|o| o.value),
+            Some(-0.07)
+        );
+        assert!(find("gdp_qoq").annual.is_none());
+        assert!(find("hicp").annual.is_none());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn accueil_au_premier_lancement_seulement() {
+        let dir = temp_dir("accueil");
+        let store = Store::load(dir.clone(), Lang::Fr);
+        let today = NaiveDate::from_ymd_opt(2026, 11, 29).unwrap();
+        assert!(store.view(today).welcome);
+        assert!(store.notifications_enabled());
+        // « C'est parti » sans les alertes : accueil vu, alertes désactivées, retenu.
+        assert!(store.finish_welcome(false).is_ok());
+        assert!(!store.view(today).welcome);
+        let reopened = Store::load(dir.clone(), Lang::Fr);
+        assert!(reopened.welcomed());
+        assert!(!reopened.notifications_enabled());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn note_du_mois_avec_analyse_enregistree() {
         let dir = temp_dir("note");
         let store = Store::load(dir.clone(), Lang::Fr);
@@ -1324,23 +1413,20 @@ mod tests {
         );
         let rows = arrange_rows(&[], &[], &[]);
         assert_eq!(ids(&rows), default_rows());
-        // Affichées par défaut : les 9 lignes de la v0.2, les taux par pays, la courbe et le PIB
-        // sur 1 trimestre ; 6 masquées (dont le PIB sur 1 an).
+        // Affichées par défaut : 9 lignes, l'essentiel sans défiler (v0.6) ; les 9 autres
+        // s'ajoutent dans « Indicateurs affichés ».
         let visible: Vec<_> = rows.iter().filter(|r| !r.hidden).map(|r| r.id).collect();
         assert_eq!(
             visible,
             [
                 "deposit_rate",
-                "estr",
                 "yield_10y",
                 "curve",
                 "eurusd",
                 "hicp",
                 "unemployment",
                 "gdp_qoq",
-                "yields",
                 "real_rate",
-                "slope",
                 "spreads"
             ]
         );
@@ -1396,7 +1482,7 @@ mod tests {
         let all = strings(&default_rows());
         // Tout masqué (fichier abîmé) : retour à l'affichage par défaut.
         let rows = arrange_rows(&[], &all, &[]);
-        assert_eq!(rows.iter().filter(|row| !row.hidden).count(), 12);
+        assert_eq!(rows.iter().filter(|row| !row.hidden).count(), 9);
         let dir = temp_dir("tout-masque");
         let store = Store::load(dir.clone(), Lang::Fr);
         assert!(store.set_layout(&[], &all).is_err());

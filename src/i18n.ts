@@ -63,7 +63,7 @@ const fr = {
   offlineSince: (time: string, today: boolean) =>
     today ? `Hors ligne · données de ${time}` : `Hors ligne · données du ${time}`,
   partialData: "Données partielles · réessai automatique",
-  unreachable: "BCE injoignable · réessai dans 15 min",
+  unreachable: "BCE injoignable · réessai dans 5 min",
   updated: (time: string, today: boolean) => `BCE · mis à jour ${today ? "à" : "le"} ${time}`,
   loadingData: "Chargement des données…",
 
@@ -111,6 +111,34 @@ const fr = {
   stable: "stable sur 1 mois",
   changeQuarter: (text: string) => `${text} sur 1 trimestre`,
   stableQuarter: "stable sur 1 trimestre",
+  /** PIB : « +1,3 % sur 1 an ». */
+  annual: (text: string) => `${text} sur 1 an`,
+
+  // Premier lancement : liste vide pendant le téléchargement, ou BCE injoignable.
+  firstLoading: "Premier téléchargement des données de la BCE, une dizaine de secondes…",
+  firstFailed: "Données de la BCE indisponibles pour l'instant : vérifiez la connexion, Glaux réessaie toutes les 5 minutes (ou ↻).",
+
+  // Écran d'accueil (premier lancement)
+  welcomeTitle: "Bienvenue dans Glaux",
+  welcomeLead: "La zone euro en un coup d'œil, avec les données officielles de la BCE. Sans compte, sans pistage.",
+  welcomeWhereMac:
+    "Glaux vit dans la barre des menus, en haut à droite de l'écran : un clic sur son icône ouvre ce panneau, un clic ailleurs le ferme.",
+  welcomeWhereWindows:
+    "Glaux vit dans la zone de notification, en bas à droite. Icône invisible ? Cliquez sur la flèche ^ et glissez-la dans la barre des tâches.",
+  welcomeShortcut: (keys: string) => `${keys} ouvre Glaux depuis n'importe quelle app.`,
+  welcomeDetail: "Un clic sur un indicateur : sa courbe sur 1 ou 5 ans, à exporter en image pour LinkedIn.",
+  welcomeIcons: "En haut du panneau :",
+  welcomeIconCustomize: "indicateurs affichés",
+  welcomeIconNote: "note macro du mois",
+  welcomeIconExcel: "export Excel",
+  welcomeIconRefresh: "actualiser",
+  welcomeIconLarge: "agrandir",
+  welcomeAutostart: "Ouvrir Glaux au démarrage de l'ordinateur",
+  welcomeAlerts: "M'alerter quand la BCE change ses taux ou qu'une nouvelle inflation est publiée",
+  welcomeStart: "C'est parti",
+  welcomeLoading: "Téléchargement des données de la BCE…",
+  welcomeReady: "Données de la BCE prêtes.",
+  welcomeFailed: "BCE injoignable pour l'instant : Glaux réessaiera tout seul.",
   /** Trimestre : « T3 2026 ». */
   quarter: (q: number, year: number) => `T${q} ${year}`,
   since: (date: string) => `depuis le ${date}`,
@@ -250,7 +278,7 @@ const en: Strings = {
   refreshing: "Refreshing…",
   offlineSince: (time) => `Offline · data from ${time}`,
   partialData: "Partial data · retrying automatically",
-  unreachable: "ECB unreachable · retry in 15 min",
+  unreachable: "ECB unreachable · retry in 5 min",
   updated: (time, today) => `ECB · updated ${today ? "at" : "on"} ${time}`,
   loadingData: "Loading data…",
 
@@ -290,6 +318,31 @@ const en: Strings = {
   stable: "unchanged over 1 month",
   changeQuarter: (text) => `${text} over 1 quarter`,
   stableQuarter: "unchanged over 1 quarter",
+  annual: (text) => `${text} year on year`,
+
+  firstLoading: "First download of ECB data, about ten seconds…",
+  firstFailed: "ECB data unavailable for now: check your connection; Glaux retries every 5 minutes (or ↻).",
+
+  welcomeTitle: "Welcome to Glaux",
+  welcomeLead: "The euro area at a glance, with official ECB data. No account, no tracking.",
+  welcomeWhereMac:
+    "Glaux lives in the menu bar, at the top right of the screen: click its icon to open this panel, click anywhere else to close it.",
+  welcomeWhereWindows:
+    "Glaux lives in the notification area, at the bottom right. Can't see the icon? Click the ^ arrow and drag it onto the taskbar.",
+  welcomeShortcut: (keys) => `${keys} opens Glaux from any app.`,
+  welcomeDetail: "Click an indicator for its 1- or 5-year chart, ready to export as an image for LinkedIn.",
+  welcomeIcons: "At the top of the panel:",
+  welcomeIconCustomize: "displayed indicators",
+  welcomeIconNote: "monthly macro note",
+  welcomeIconExcel: "Excel export",
+  welcomeIconRefresh: "refresh",
+  welcomeIconLarge: "enlarge",
+  welcomeAutostart: "Open Glaux when the computer starts",
+  welcomeAlerts: "Alert me when the ECB changes rates or a new inflation figure comes out",
+  welcomeStart: "Get started",
+  welcomeLoading: "Downloading ECB data…",
+  welcomeReady: "ECB data ready.",
+  welcomeFailed: "ECB unreachable for now: Glaux will retry on its own.",
   quarter: (q, year) => `Q${q} ${year}`,
   since: (date) => `since ${date}`,
 

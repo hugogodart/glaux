@@ -17,6 +17,8 @@ export type IndicatorView = {
   since: string | null;
   /** Mini-courbe : la dernière année, points équidistants. */
   spark: number[];
+  /** PIB sur 1 trimestre : croissance sur 1 an du même trimestre (affichée à la place de la variation). */
+  annual?: Observation;
 };
 
 /** Une ligne du panneau : indicateur ou groupe (« yields », « spreads », « curve »), dans l'ordre choisi. */
@@ -61,6 +63,10 @@ export type DashboardView = {
   updating: boolean;
   /** Échec de la dernière tentative de mise à jour. */
   updateError: string | null;
+  /** Premier lancement : écran d'accueil à afficher. */
+  welcome: boolean;
+  /** Glaux s'ouvre au démarrage de la session. */
+  autostart: boolean;
 };
 
 /** Note macro mensuelle (src-tauri/src/note.rs). */

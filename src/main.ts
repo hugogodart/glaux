@@ -60,6 +60,7 @@ import {
 } from "./indicators";
 import { applyNoteTexts, flushNote, loadNote, saveNote, setupNote } from "./note";
 import { setupTooltips } from "./tooltip";
+import { renderWelcome, setupWelcome, welcomeVisible } from "./welcome";
 import type { DashboardView, IndicatorView, Observation, RowView, Section } from "./types";
 
 // ---------- État ----------
@@ -80,6 +81,8 @@ let statusFlash: { text: string; detail: string; until: number } | null = null;
 let customizeOpen = false;
 /** Écran « Note macro » ouvert (src/note.ts). */
 let noteOpen = false;
+/** Premier lancement : écran d'accueil (src/welcome.ts), prioritaire sur les autres. */
+let welcomeOpen = false;
 /** Enregistrements de l'affichage en cours : les lignes reçues entre-temps sont ignorées. */
 let layoutSaves = 0;
 /** Format de l'image exportée, retenu d'une fois sur l'autre (stockage local de l'interface). */
@@ -139,6 +142,11 @@ function el<K extends keyof HTMLElementTagNameMap>(tag: K, className: string, te
 
 // ---------- Liste ----------
 
+/** « France · oct. 2026 », sans séparateur orphelin quand la date manque (premier lancement). */
+function joinDot(...parts: string[]): string {
+  return parts.filter(Boolean).join(" · ");
+}
+
 /**
  * Ligne d'un indicateur. `rowId` : la ligne du panneau (« hicp ») quand l'indicateur affiché
  * est sa version par pays (« hicp_fr ») ; le nom du pays (ou « Zone euro ») précède la date.
@@ -156,7 +164,7 @@ function renderRow(indicator: IndicatorView, rowId = indicator.id, country?: str
   const date = formatDateLine(indicator, display);
   left.append(
     el("span", "indicator__label", display.label),
-    el("span", "indicator__sub", hasCountries(rowId) ? `${countryName(country)} · ${date}` : date),
+    el("span", "indicator__sub", hasCountries(rowId) ? joinDot(countryName(country), date) : date),
   );
 
   const right = el("div", "indicator__right");
@@ -298,6 +306,11 @@ function renderList(view: DashboardView): void {
     }
     nodes.push(node);
   }
+  // Aucune donnée encore (premier lancement) : on dit ce qui se passe plutôt qu'une liste de tirets.
+  if (!view.indicators.some((i) => i.latest)) {
+    const failed = !!view.error && !view.refreshing;
+    nodes.unshift(el("li", "indicators__notice", failed ? t().firstFailed : t().firstLoading));
+  }
   list.replaceChildren(...nodes);
   markSelectedRow();
 }
@@ -316,6 +329,10 @@ function render(incoming: DashboardView): void {
   if (!view.refreshing) historyCache.clear();
 
   renderList(view);
+  const wasWelcome = welcomeOpen;
+  welcomeOpen = welcomeVisible(view);
+  if (welcomeOpen) renderWelcome(view);
+  if (welcomeOpen !== wasWelcome) showScreen();
   if (customizeOpen) renderCustomize();
   if (noteOpen && !view.refreshing) void loadNote(); // nouvelles données ou autre langue
   renderStatus(view);
@@ -368,7 +385,21 @@ function showScreen(): void {
   const detail = $("detail");
   const customize = $("customize");
   const noteScreen = $("note");
-  document.querySelector(".panel")?.classList.toggle("is-large", large);
+  const welcome = $("welcome");
+  const panel = document.querySelector(".panel");
+  panel?.classList.toggle("is-large", large);
+  panel?.classList.toggle("is-welcome", welcomeOpen);
+  if (welcome) welcome.hidden = !welcomeOpen;
+  if (welcomeOpen) {
+    // Premier lancement : l'accueil passe avant tout (à droite de la liste en mode agrandi).
+    if (list) list.hidden = !large;
+    if (detail) detail.hidden = true;
+    if (customize) customize.hidden = true;
+    if (noteScreen) noteScreen.hidden = true;
+    renderLargeButton();
+    scheduleFit();
+    return;
+  }
   if (large) {
     // Agrandi : la liste reste visible ; à droite, la vue détail, « Indicateurs affichés »
     // ou la note macro.
@@ -544,7 +575,7 @@ async function renderDetail(): Promise<void> {
   const set = setText;
   const date = formatDateLine(indicator, display);
   set("detail-title", display.label);
-  set("detail-date", byCountry ? `${countryName(country)} · ${date}` : date);
+  set("detail-date", byCountry ? joinDot(countryName(country), date) : date);
   set("detail-value", indicator.latest ? formatValue(indicator.latest.value, display) : "—");
   set("detail-change", formatChange(indicator, display));
   set("detail-explain", display.explanation);
@@ -1354,6 +1385,7 @@ function desiredHeight(): number {
   const fixed = ["panel__header", "agenda", "panel__footer"]
     .map((name) => document.querySelector<HTMLElement>(`.${name}`)?.offsetHeight ?? 0)
     .reduce((a, b) => a + b, PANEL_BORDER);
+  if (welcomeOpen && !large) return fixed + contentHeight($("welcome"));
   if (customizeOpen) return fixed + contentHeight($("customize"));
   if (noteOpen) return Math.max(listHeight, DETAIL_MIN_HEIGHT);
   if (detailId) return Math.max(listHeight, DETAIL_MIN_HEIGHT);
@@ -1602,6 +1634,8 @@ function listenForShortcuts(): void {
     const modifier = IS_MAC ? event.metaKey : event.ctrlKey;
     if (!modifier) return;
     const key = event.key.toLowerCase();
+    // Accueil affiché : ses boutons d'en-tête sont inactifs, leurs raccourcis aussi.
+    if (welcomeOpen && (key === "," || key === "n")) return;
     if (key === "q") {
       event.preventDefault();
       quitApp();
@@ -1643,6 +1677,10 @@ function renderToday(): void {
 
 async function start(): Promise<void> {
   setupNote({ endParagraphs, keys }); // avant les textes : raccourcis des infobulles
+  setupWelcome(() => {
+    welcomeOpen = false;
+    showScreen();
+  });
   applyStaticTexts();
   setupButtons();
   setupCustomize();

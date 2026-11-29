@@ -90,6 +90,10 @@ export function formatValue(value: number, display: Display, decimals = display.
  */
 export function formatChange(indicator: IndicatorView, display: Display): string {
   const { latest, reference } = indicator;
+  // PIB sur 1 trimestre : sa croissance sur 1 an parle plus que l'écart entre deux trimestres.
+  if (latest && indicator.annual) {
+    return t().annual(t().percent(formatNumber(indicator.annual.value, 1, true)));
+  }
   if (!latest || !reference) return "";
 
   // Taux : écart en points ; écart de taux : en points de base ; cours : en %.

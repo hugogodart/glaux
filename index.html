@@ -62,6 +62,26 @@
       <!-- La liste des indicateurs est remplie par src/main.ts (textes : src/i18n.ts) -->
       <ul class="indicators" id="indicators" aria-label="Indicateurs macroéconomiques"></ul>
 
+      <!-- Écran d'accueil du premier lancement (src/welcome.ts) : où vit Glaux, raccourci,
+           icônes, démarrage automatique et alertes. -->
+      <section class="welcome" id="welcome" hidden>
+        <h1 class="welcome__title" id="welcome-title">Bienvenue dans Glaux</h1>
+        <p class="welcome__lead" id="welcome-lead"></p>
+        <ul class="welcome__points" id="welcome-points"></ul>
+        <div class="welcome__choices">
+          <label class="welcome__check">
+            <input type="checkbox" id="welcome-autostart" checked />
+            <span id="welcome-autostart-label">Ouvrir Glaux au démarrage de l'ordinateur</span>
+          </label>
+          <label class="welcome__check">
+            <input type="checkbox" id="welcome-alerts" checked />
+            <span id="welcome-alerts-label"></span>
+          </label>
+        </div>
+        <button type="button" class="welcome__start" id="welcome-start">C'est parti</button>
+        <p class="welcome__status" id="welcome-status"></p>
+      </section>
+
       <!-- Vue détail d'un indicateur (clic sur une ligne de la liste) -->
       <section class="detail" id="detail" hidden>
         <div class="detail__bar">

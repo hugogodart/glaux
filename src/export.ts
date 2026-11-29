@@ -752,8 +752,8 @@ export function saveNotePdf(pages: Uint8Array[]): Promise<string> {
 
 // ---------- Note macro mensuelle (PDF) ----------
 // Pages 4:5 de texte : petit titre, grand titre, chiffre vedette (facultatif), paragraphes.
-// La taille du texte baisse de 32 à 24 px pour tout tenir sur une page ; au-delà, la suite
-// passe sur une page « (suite) ».
+// La taille du texte baisse de 32 à 28 px pour tout tenir sur une page ; au-delà, la suite
+// passe sur une page « (suite) » (plus petit serait illisible sur un téléphone).
 
 /** Chiffre vedette en haut d'une rubrique : grande valeur en or et sa légende. */
 export type NoteHero = { value: string; caption: string };
@@ -762,7 +762,7 @@ export type NoteHero = { value: string; caption: string };
 const TEXT_TOP = 400;
 const TEXT_TOP_HERO = 620;
 const TEXT_BOTTOM = LAYOUTS.portrait.footer.rule - 40;
-const TEXT_SIZES = [32, 30, 28, 26, 24];
+const TEXT_SIZES = [32, 30, 28];
 
 type TextLine = { text: string; first: boolean };
 
@@ -790,7 +790,7 @@ export async function renderNoteTextPages(
   const measure = newCanvas(layout).ctx;
   const firstTop = options.hero ? TEXT_TOP_HERO : TEXT_TOP;
 
-  // Plus grande taille où tout tient sur la première page ; sinon 24 px et des pages de suite.
+  // Plus grande taille où tout tient sur la première page ; sinon 28 px et des pages de suite.
   let size = TEXT_SIZES[TEXT_SIZES.length - 1];
   let blocks: TextLine[][] = [];
   for (const candidate of TEXT_SIZES) {

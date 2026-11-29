@@ -25,12 +25,14 @@ use std::time::{Duration, Instant};
 
 use alerts::Alert;
 use tauri::{
-    menu::{Menu, MenuItem},
+    menu::{CheckMenuItem, Menu, MenuItem, PredefinedMenuItem},
     tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent},
     AppHandle, Emitter, LogicalSize, Manager, Monitor, PhysicalPosition, PhysicalSize, Runtime,
     State, WebviewWindow, WindowEvent,
 };
+use tauri_plugin_autostart::ManagerExt as _;
 use tauri_plugin_clipboard_manager::ClipboardExt;
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 // Module de notifications de Tauri : Windows et Linux seulement (Mac : macos_notify).
 #[cfg(not(target_os = "macos"))]
 use tauri_plugin_notification::NotificationExt;
@@ -70,6 +72,16 @@ const WAKE_GAP: Duration = Duration::from_secs(15 * 60);
 /// Nom de l'événement envoyé à l'interface quand les données changent.
 const DASHBOARD_EVENT: &str = "dashboard-updated";
 
+/// Raccourci global qui ouvre ou ferme le panneau depuis n'importe quelle app :
+/// ⌃⌥G sur Mac, Ctrl+Alt+G sur Windows. Utile quand l'icône est cachée (encoche des
+/// MacBook, menu masqué de la zone de notification de Windows). Peu utilisé ailleurs.
+fn panel_shortcut() -> Shortcut {
+    Shortcut::new(Some(Modifiers::CONTROL | Modifiers::ALT), Code::KeyG)
+}
+
+/// Le même raccourci, écrit comme le menu de l'icône l'attend.
+const SHORTCUT_TEXT: &str = "Ctrl+Alt+G";
+
 /// Événement envoyé à l'interface après un clic sur une notification : elle demande alors
 /// l'indicateur à ouvrir (`take_pending_open`). Mac seulement.
 #[cfg(target_os = "macos")]
@@ -96,6 +108,11 @@ fn remember_tray_rect(app: &AppHandle, event: &TrayIconEvent) {
         | TrayIconEvent::Leave { rect, .. } => rect,
         _ => return,
     };
+    save_tray_rect(app, rect);
+}
+
+/// Enregistre la position et la taille de l'icône.
+fn save_tray_rect(app: &AppHandle, rect: &tauri::Rect) {
     // Le système fournit déjà des pixels physiques : facteur d'échelle 1.
     let position = rect.position.to_physical::<f64>(1.0);
     let size = rect.size.to_physical::<f64>(1.0);
@@ -133,13 +150,50 @@ fn monitor_at(window: &WebviewWindow, x: f64, y: f64) -> Option<Monitor> {
         .or_else(|| window.current_monitor().ok().flatten())
 }
 
-/// Position et taille de l'icône, si on l'a déjà vue passer (survol ou clic).
+/// Position et taille de l'icône : celle vue au dernier survol ou clic, sinon demandée à
+/// l'icône elle-même (premier lancement, raccourci clavier avant tout clic).
 fn tray_rect(app: &AppHandle) -> Option<(PhysicalPosition<f64>, PhysicalSize<f64>)> {
+    let saved = app
+        .state::<PanelState>()
+        .tray_rect
+        .lock()
+        .ok()
+        .and_then(|saved| *saved);
+    if saved.is_some() {
+        return saved;
+    }
+    let rect = app.tray_by_id(TRAY_ID)?.rect().ok().flatten()?;
+    save_tray_rect(app, &rect);
     app.state::<PanelState>()
         .tray_rect
         .lock()
         .ok()
         .and_then(|saved| *saved)
+}
+
+/// Icône introuvable (masquée par le système) : panneau dans le coin de l'écran, en haut à
+/// droite sous la barre des menus (Mac) ou en bas à droite au-dessus de la barre des tâches.
+fn place_in_corner(window: &WebviewWindow, panel: PhysicalSize<f64>) -> bool {
+    let Some(monitor) = window
+        .current_monitor()
+        .ok()
+        .flatten()
+        .or_else(|| window.primary_monitor().ok().flatten())
+    else {
+        return false;
+    };
+    let gap = GAP * monitor.scale_factor();
+    let area = monitor.work_area();
+    let (area_x, area_y) = (area.position.x as f64, area.position.y as f64);
+    let (area_w, area_h) = (area.size.width as f64, area.size.height as f64);
+    let x = (area_x + area_w - panel.width - gap).max(area_x + gap);
+    let y = if cfg!(target_os = "macos") {
+        area_y + gap
+    } else {
+        (area_y + area_h - panel.height - gap).max(area_y + gap)
+    };
+    let _ = window.set_position(PhysicalPosition::new(x.round() as i32, y.round() as i32));
+    true
 }
 
 /// Écran du panneau : celui de l'icône (ou, à défaut, celui où est la fenêtre).
@@ -157,10 +211,10 @@ fn panel_monitor(app: &AppHandle, window: &WebviewWindow) -> Option<Monitor> {
 /// - icône en bas (barre des tâches Windows) → panneau au-dessus ;
 /// - toujours dans la zone utile de l'écran (sans barre des menus, Dock ni barre des tâches).
 ///
-/// Renvoie faux si la position de l'icône est encore inconnue (panneau laissé en place).
+/// Icône introuvable : coin de l'écran (`place_in_corner`).
 fn place_panel_sized(app: &AppHandle, window: &WebviewWindow, panel: PhysicalSize<f64>) -> bool {
     let Some((tray_pos, tray_size)) = tray_rect(app) else {
-        return false;
+        return place_in_corner(window, panel);
     };
     let Some(monitor) = panel_monitor(app, window) else {
         return false;
@@ -302,6 +356,7 @@ fn dashboard_view(app: &AppHandle) -> DashboardView {
     view.update = updates.available();
     view.updating = updates.installing();
     view.update_error = updates.error();
+    view.autostart = autostart_enabled(app);
     #[cfg(target_os = "macos")]
     {
         view.notification_error = macos_notify::last_error().map(|e| e.message(view.language));
@@ -599,6 +654,58 @@ fn set_notifications(app: AppHandle, enabled: bool) -> Result<(), String> {
     Ok(())
 }
 
+// ---------- Démarrage automatique et écran d'accueil ----------
+
+/// Glaux s'ouvre-t-il au démarrage de la session ?
+fn autostart_enabled(app: &AppHandle) -> bool {
+    app.autolaunch().is_enabled().unwrap_or(false)
+}
+
+/// Inscrit ou retire Glaux des éléments ouverts au démarrage de la session
+/// (Mac : LaunchAgent dans ~/Library/LaunchAgents ; Windows : registre).
+/// En développement (`tauri dev`), rien n'est inscrit : ce serait le binaire de test.
+fn set_autostart(app: &AppHandle, enabled: bool) -> Result<(), String> {
+    if cfg!(debug_assertions) {
+        eprintln!("Développement : démarrage automatique non modifié (demandé : {enabled})");
+        return Ok(());
+    }
+    let launcher = app.autolaunch();
+    let result = if enabled {
+        launcher.enable()
+    } else {
+        launcher.disable()
+    };
+    result.map_err(|e| format!("démarrage automatique : {e}"))
+}
+
+/// Reconstruit le menu de l'icône (langue, case « Ouvrir au démarrage »).
+fn refresh_tray_menu(app: &AppHandle) -> Result<(), String> {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let menu = tray_menu(app, app.state::<Store>().lang(), autostart_enabled(app))
+            .map_err(|e| e.to_string())?;
+        tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
+/// Écran d'accueil validé (« C'est parti ») : démarrage automatique et alertes selon les
+/// cases cochées. Mac : l'autorisation des notifications est demandée maintenant, après
+/// que l'utilisateur a vu à quoi elles servent, et non plus au lancement.
+#[tauri::command]
+fn finish_welcome(app: AppHandle, autostart: bool, alerts: bool) -> Result<(), String> {
+    if let Err(e) = set_autostart(&app, autostart) {
+        eprintln!("{e}"); // pas bloquant : réglable ensuite dans le menu de l'icône
+    }
+    app.state::<Store>().finish_welcome(alerts)?;
+    #[cfg(target_os = "macos")]
+    if alerts {
+        macos_notify::request_authorization();
+    }
+    refresh_tray_menu(&app)?;
+    notify(&app);
+    Ok(())
+}
+
 /// Installe la nouvelle version de Glaux, puis relance l'app.
 /// Le panneau affiche « Mise à jour… » pendant le téléchargement ; en cas d'échec,
 /// le bouton redevient cliquable avec la raison au survol.
@@ -675,23 +782,34 @@ fn set_country(app: AppHandle, id: String, country: Option<String>) -> Result<()
 #[tauri::command]
 fn set_language(app: AppHandle, language: Lang) -> Result<(), String> {
     app.state::<Store>().set_language(language)?;
-    if let Some(tray) = app.tray_by_id(TRAY_ID) {
-        let menu = tray_menu(&app, language).map_err(|e| e.to_string())?;
-        tray.set_menu(Some(menu)).map_err(|e| e.to_string())?;
-    }
+    refresh_tray_menu(&app)?;
     notify(&app);
     Ok(())
 }
 
-/// Menu du clic droit sur l'icône, dans la langue de Glaux.
-fn tray_menu<R: Runtime, M: Manager<R>>(manager: &M, lang: Lang) -> tauri::Result<Menu<R>> {
+/// Menu du clic droit sur l'icône, dans la langue de Glaux : ouvrir (avec le raccourci
+/// global affiché), « Ouvrir au démarrage » (case à cocher), quitter.
+fn tray_menu<R: Runtime, M: Manager<R>>(
+    manager: &M,
+    lang: Lang,
+    autostart: bool,
+) -> tauri::Result<Menu<R>> {
     let open = MenuItem::with_id(
         manager,
         "open",
         lang.pick("Ouvrir Glaux", "Open Glaux"),
         true,
+        Some(SHORTCUT_TEXT),
+    )?;
+    let at_login = CheckMenuItem::with_id(
+        manager,
+        "autostart",
+        lang.pick("Ouvrir au démarrage de l'ordinateur", "Open at login"),
+        true,
+        autostart,
         None::<&str>,
     )?;
+    let separator = PredefinedMenuItem::separator(manager)?;
     let quit = MenuItem::with_id(
         manager,
         "quit",
@@ -699,7 +817,7 @@ fn tray_menu<R: Runtime, M: Manager<R>>(manager: &M, lang: Lang) -> tauri::Resul
         true,
         None::<&str>,
     )?;
-    Menu::with_items(manager, &[&open, &quit])
+    Menu::with_items(manager, &[&open, &at_login, &separator, &quit])
 }
 
 /// Affiche des notifications système, si l'utilisateur les a activées dans Glaux.
@@ -765,6 +883,13 @@ fn quit_app(app: AppHandle) {
 
 fn main() {
     let builder = tauri::Builder::default();
+    // Windows et Linux : une seule copie de Glaux ; la relancer ouvre le panneau de celle qui
+    // tourne déjà (sur Mac, le système l'assure : voir RunEvent::Reopen en bas). À déclarer
+    // en premier.
+    #[cfg(not(target_os = "macos"))]
+    let builder = builder.plugin(tauri_plugin_single_instance::init(|app, _args, _cwd| {
+        show_panel(app)
+    }));
     // Notifications Windows et Linux : module de Tauri (sur Mac : src/macos_notify.rs).
     #[cfg(not(target_os = "macos"))]
     let builder = builder.plugin(tauri_plugin_notification::init());
@@ -774,6 +899,13 @@ fn main() {
         .plugin(tauri_plugin_clipboard_manager::init())
         // Mises à jour automatiques (src/updates.rs ; adresse et clé publique : tauri.conf.json).
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Ouverture au démarrage de la session (Mac : LaunchAgent, sans demande d'autorisation).
+        .plugin(tauri_plugin_autostart::init(
+            tauri_plugin_autostart::MacosLauncher::LaunchAgent,
+            None,
+        ))
+        // Raccourci global ⌃⌥G / Ctrl+Alt+G (enregistré dans setup).
+        .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .manage(UpdateState::default())
         // Commandes Rust que l'interface peut appeler via invoke().
         .invoke_handler(tauri::generate_handler![
@@ -798,6 +930,7 @@ fn main() {
             take_pending_open,
             resize_panel,
             install_update,
+            finish_welcome,
             quit_app
         ])
         .manage(PanelState {
@@ -814,10 +947,11 @@ fn main() {
             let data_dir = app.path().app_data_dir()?;
             app.manage(Store::load(data_dir, Lang::system()));
 
-            // Mac : demande l'autorisation dès le lancement si les alertes sont activées
-            // (macOS affiche « Glaux souhaite vous envoyer des notifications » la première fois).
+            // Mac : demande l'autorisation au lancement si les alertes sont activées, sauf au
+            // premier lancement : l'écran d'accueil la demande (« M'alerter… »), une fois que
+            // l'utilisateur sait à quoi elles servent.
             #[cfg(target_os = "macos")]
-            if app.state::<Store>().notifications_enabled() {
+            if app.state::<Store>().welcomed() && app.state::<Store>().notifications_enabled() {
                 macos_notify::request_authorization();
             }
             // Mac : clic sur une notification de Glaux → panneau ouvert sur l'indicateur.
@@ -856,7 +990,11 @@ fn main() {
                 })?;
 
             // Menu du clic droit sur l'icône.
-            let menu = tray_menu(app, app.state::<Store>().lang())?;
+            let menu = tray_menu(
+                app,
+                app.state::<Store>().lang(),
+                app.autolaunch().is_enabled().unwrap_or(false),
+            )?;
 
             let tray = TrayIconBuilder::with_id(TRAY_ID)
                 .tooltip("Glaux")
@@ -865,6 +1003,13 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show_panel(app),
+                    "autostart" => {
+                        if let Err(e) = set_autostart(app, !autostart_enabled(app)) {
+                            eprintln!("{e}");
+                        }
+                        let _ = refresh_tray_menu(app);
+                        notify(app);
+                    }
                     "quit" => app.exit(0),
                     _ => {}
                 })
@@ -898,7 +1043,30 @@ fn main() {
                 None => tray,
             };
 
-            tray.build(app)?;
+            let tray = tray.build(app)?;
+            // Position de l'icône dès maintenant, pour placer le panneau avant tout clic.
+            if let Ok(Some(rect)) = tray.rect() {
+                save_tray_rect(app.handle(), &rect);
+            }
+
+            // Raccourci global : ouvre ou ferme le panneau. Déjà pris par une autre app : on
+            // continue sans (l'icône reste là).
+            if let Err(e) = app
+                .global_shortcut()
+                .on_shortcut(panel_shortcut(), |app, _, event| {
+                    if event.state() == ShortcutState::Pressed {
+                        toggle_panel(app);
+                    }
+                })
+            {
+                eprintln!("Raccourci {SHORTCUT_TEXT} indisponible : {e}");
+            }
+
+            // Premier lancement : le panneau s'ouvre de lui-même sur l'écran d'accueil, pour
+            // montrer où vit Glaux (sinon rien n'apparaît à l'écran).
+            if !app.state::<Store>().welcomed() {
+                show_panel(app.handle());
+            }
             Ok(())
         })
         .on_window_event(|window, event| {
@@ -909,6 +1077,16 @@ fn main() {
                 }
             }
         })
-        .run(tauri::generate_context!())
-        .expect("Glaux n'a pas pu démarrer");
+        .build(tauri::generate_context!())
+        .expect("Glaux n'a pas pu démarrer")
+        .run(|app, event| {
+            // Mac : relancer Glaux alors qu'il tourne déjà (Finder, Launchpad, Spotlight)
+            // ouvre le panneau, au lieu de ne rien faire de visible.
+            #[cfg(target_os = "macos")]
+            if let tauri::RunEvent::Reopen { .. } = event {
+                show_panel(app);
+            }
+            #[cfg(not(target_os = "macos"))]
+            let _ = (app, event);
+        });
 }

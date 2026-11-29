@@ -14,6 +14,29 @@ npm run tauri dev
 Ou double-clic sur `dev.command` (après un `chmod +x dev.command` la première fois).
 Le premier lancement compile Rust : compte 3 à 5 minutes. Les suivants prennent quelques secondes.
 
+## Premier lancement et accès au panneau (v0.6)
+
+- **Écran d'accueil** (`src/welcome.ts`) : au premier lancement, Rust ouvre le panneau de lui-même (sinon
+  l'utilisateur ne sait pas où est passée l'app). L'accueil dit où vit Glaux (barre des menus / zone de
+  notification, avec la flèche ^ de Windows), donne le raccourci, légende les icônes de l'en-tête et propose
+  deux cases cochées : ouverture au démarrage et alertes. « C'est parti » appelle `finish_welcome` : choix
+  enregistrés, `welcomed: true` dans prefs.json, l'accueil ne revient plus. Les données de la BCE se
+  téléchargent pendant la lecture (état affiché sous le bouton).
+- **Autorisation des notifications (Mac)** : demandée après l'accueil si la case est cochée, plus au lancement.
+- **Ouverture au démarrage** : module `tauri-plugin-autostart` (Mac : LaunchAgent). Case de l'accueil, puis
+  « Ouvrir au démarrage de l'ordinateur » dans le menu de l'icône (clic droit). Sans effet en mode
+  développement (sinon la session lancerait le binaire de `target/debug`).
+- **Raccourci global** ⌃⌥G (Mac) / Ctrl+Alt+G (Windows) : ouvre ou ferme le panneau depuis n'importe quelle app
+  (`tauri-plugin-global-shortcut`, `panel_shortcut` dans `main.rs`). Utile quand l'icône est cachée par
+  l'encoche du MacBook ou dans les icônes masquées de Windows. Si un autre logiciel l'a déjà pris, Glaux
+  continue sans.
+- **Icône introuvable** : sans position connue de l'icône, le panneau s'ouvre dans le coin (en haut à droite sur
+  Mac, en bas à droite sur Windows) au lieu de ne pas s'ouvrir.
+- **Une seule instance** : relancer Glaux ouvre le panneau. Mac : `RunEvent::Reopen` (double-clic dans le
+  Finder ou Launchpad) ; Windows : `tauri-plugin-single-instance`, pas de deuxième icône.
+- **Premier téléchargement** : la liste affiche « Premier téléchargement des données de la BCE… » (ou un
+  message d'échec avec le délai de réessai) au lieu d'une colonne de tirets.
+
 ## Tests
 
 ```bash
@@ -40,8 +63,9 @@ Portugal, Belgique, Pays-Bas ; jeu `IRS`, statistiques de convergence : moyennes
   (moyenne quotidienne de la zone euro), courbes superposées en vue détail et à l'export.
 - PIB (v0.5) : croissance en volume sur 1 trimestre (`gdp_qoq`, affichée) et sur 1 an (`gdp_yoy`, masquée par
   défaut), jeu `MNA` (comptes nationaux d'Eurostat), CVS-CJO, zone euro ou un des 8 pays. **Trimestriel** :
-  dates « 2026-Q3 » (`Frequency::Quarterly` dans `data.rs`), affichées « T3 2026 » / « Q3 2026 », variation
-  « sur 1 trimestre ». Zone euro = `I10` (21 pays à composition fixe, Bulgarie comprise depuis le 1er janvier
+  dates « 2026-Q3 » (`Frequency::Quarterly` dans `data.rs`), affichées « T3 2026 » / « Q3 2026 ». Sous la
+  valeur sur 1 trimestre, depuis la v0.6 : la croissance sur 1 an du même trimestre (« +1,3 % sur 1 an »,
+  champ `annual` de `store.rs`), plus parlante que l'écart entre deux trimestres (repli : « sur 1 trimestre »). Zone euro = `I10` (21 pays à composition fixe, Bulgarie comprise depuis le 1er janvier
   2026 : `I9` s'arrête au 1er trimestre 2026), unité `EUR` ; pays : unité `XDC` (la série `EUR` n'existe pas en
   croissance). Les deux clés diffèrent sur deux dimensions : 3 requêtes (zone euro ; pays sur 1 trimestre ;
   pays sur 1 an, `download_group` dans `ecb.rs`).
@@ -123,7 +147,7 @@ Icône « document » dans l'en-tête (ou ⌘N) : écran « Note macro · {mois}
   sur 3 000 caractères.
 - « Enregistrer le PDF » (`save_note`) : pages 4:5 dessinées par `src/export.ts` (couverture, analyse, une page par
   rubrique avec chiffre vedette, page « Sources et méthode » du carrousel), PDF assemblé par Rust dans
-  `Images/Glaux/Glaux_note_macro_{date}.pdf`. Texte de 32 à 24 px selon la place ; au-delà, page « (suite) ».
+  `Images/Glaux/Glaux_note_macro_{date}.pdf`. Texte de 32 à 28 px selon la place ; au-delà, page « (suite) » (plus petit serait illisible sur un téléphone).
 
 ## Export Excel
 
@@ -148,6 +172,8 @@ Icône « réglages » dans l'en-tête (ou ⌘,) : écran « Indicateurs affich�
   services, chômage, PIB sur 1 trimestre et sur 1 an, taux 10 ans par pays), « Calculés par Glaux ».
 - Glisser une ligne (ou ↑ ↓ au clavier) : changer l'ordre, à l'intérieur de sa rubrique. Les séries de la BCE
   restent avant les indicateurs calculés par Glaux, pour ne pas mélanger données officielles et calculs.
+- 9 lignes affichées par défaut depuis la v0.6 (taux de dépôt, taux souverain 10 ans, courbe AAA, EUR/USD,
+  inflation, chômage, PIB sur 1 trimestre, taux réel, écarts de taux) : le panneau tient sans défiler.
 - Lignes masquées par défaut (`DEFAULT_HIDDEN` dans `store.rs`) : prefs.json ne retient que l'écart avec
   l'affichage par défaut (`hidden` : lignes habituelles masquées ; `shown` : lignes masquées par défaut affichées).
 - Taux par pays et écarts de taux : pastilles des pays sous la ligne (3 au plus, au moins 1) ; enregistrées
@@ -277,6 +303,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src/export.ts` | Image exportée : portrait 1080 × 1350, paysage 1200 × 675, story 1080 × 1920 (une table de positions par format), enregistrée dans Images › Glaux ou copiée ; pages du carrousel (couverture, sources) |
 | `src/agenda.ts` | Bandeau d'agenda : compte à rebours (les dates viennent de Rust) |
 | `src/note.ts` | Écran « Note macro » : analyse enregistrée, copie du post, PDF |
+| `src/welcome.ts` | Écran d'accueil du premier lancement : où vit Glaux, raccourci, icônes, démarrage auto, alertes |
 | `src/indicators.ts` | Nom, précision et textes d'explication de chaque indicateur (FR / EN) |
 | `src/i18n.ts` | Tous les textes de l'interface, en français et en anglais |
 | `src/format.ts`, `src/tooltip.ts`, `src/types.ts` | Mise en forme des nombres et dates, infobulle maison, types des données |
@@ -296,4 +323,6 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
     carrousel LinkedIn, fiabilité (DMG universel, calendrier publié, clic sur notification, mises à jour
     toutes les 6 h, actualisation 2,5 fois plus rapide) (v0.4.0)
 11. Note macro mensuelle (faits du mois, analyse, post LinkedIn, PDF 4:5) et PIB par pays (première série
-    trimestrielle : zone euro à 21 + 8 pays) ← **ici** (v0.5.0)
+    trimestrielle : zone euro à 21 + 8 pays) (v0.5.0)
+12. Premier contact sans friction : écran d'accueil, ouverture au démarrage, raccourci ⌃⌥G / Ctrl+Alt+G,
+    une seule instance, 9 lignes par défaut, PIB « sur 1 an » ← **ici** (v0.6.0)

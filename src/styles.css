@@ -924,6 +924,145 @@ body {
   color: var(--creme-doux);
 }
 
+/* ---------- Premier lancement : message de chargement, écran d'accueil ---------- */
+
+.indicators__notice {
+  padding: 14px 18px;
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--creme-doux);
+  border-bottom: 1px solid var(--ligne);
+}
+
+.welcome {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 18px 20px 16px;
+  border-bottom: 1px solid var(--ligne);
+  overflow-y: auto;
+}
+
+.welcome__title {
+  font-family: "Iowan Old Style", Georgia, "Times New Roman", serif;
+  font-size: 22px;
+  font-weight: 600;
+  color: var(--creme);
+}
+
+.welcome__lead {
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--creme-doux);
+}
+
+.welcome__points {
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.welcome__points li {
+  position: relative;
+  padding-left: 14px;
+  font-size: 12px;
+  line-height: 1.45;
+}
+
+/* Tiret or, comme dans la note macro. */
+.welcome__points li::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: 8px;
+  width: 7px;
+  height: 1.5px;
+  background: var(--or);
+}
+
+.welcome__points kbd {
+  padding: 1px 5px;
+  border: 1px solid var(--ligne);
+  border-radius: 4px;
+  background: var(--nuit-clair);
+  font: inherit;
+  font-weight: 600;
+  color: var(--or);
+}
+
+.welcome__icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-top: 5px;
+  color: var(--creme-doux);
+}
+
+.welcome__icon {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.welcome__icon svg,
+.welcome__glyph {
+  color: var(--creme);
+}
+
+.welcome__choices {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding-top: 4px;
+}
+
+.welcome__check {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 12px;
+  line-height: 1.4;
+  cursor: pointer;
+}
+
+.welcome__check input {
+  margin-top: 2px;
+  accent-color: var(--or);
+}
+
+.welcome__start {
+  align-self: flex-start;
+  padding: 7px 18px;
+  border: none;
+  border-radius: 6px;
+  background: var(--or);
+  color: var(--nuit);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.welcome__start:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.welcome__status {
+  font-size: 11px;
+  color: var(--creme-doux);
+}
+
+.welcome__status.is-ready {
+  color: var(--or);
+}
+
+/* Pendant l'accueil, les boutons de l'en-tête ne servent que de légende. */
+.panel.is-welcome .panel__actions .icon-button {
+  pointer-events: none;
+}
+
 /* ---------- Panneau agrandi : liste à gauche, vue détail à droite ---------- */
 
 .panel.is-large {
@@ -952,7 +1091,8 @@ body {
 
 .panel.is-large .detail,
 .panel.is-large .customize,
-.panel.is-large .note {
+.panel.is-large .note,
+.panel.is-large .welcome {
   grid-area: main;
   min-height: 0;
   border-bottom: none;

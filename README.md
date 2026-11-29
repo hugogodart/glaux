@@ -21,7 +21,7 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 
 ## Features
 
-- 15 indicators to choose from: latest value, change over 1 month (1 quarter for GDP) and a 1-year mini chart
+- 15 indicators to choose from: latest value, change over 1 month (year-on-year growth for GDP) and a 1-year mini chart
 - AAA euro area yield curve from 3 months to 30 years, compared with 1 or 5 years ago, and the 2-10 year slope
 - Inflation (headline, core, services), unemployment and GDP growth (quarter on quarter, year on year) for the euro area or a country of your choice (Germany, France, Italy, Spain, Greece, Portugal, Belgium, Netherlands), compared with the euro area on the chart
 - 10-year government bond yields by country (Germany, France, Italy, Spain, Greece, Portugal, Belgium, Netherlands; monthly averages), up to three side by side
@@ -35,6 +35,8 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it
 - Calendar: next ECB decision and next flash inflation release, with a reminder on the day
 - Notifications when the ECB changes rates or a new inflation figure comes out
+- Global shortcut ⌃⌥G (Mac) / Ctrl+Alt+G (Windows) to open the panel from any app, even when the icon is hidden by the notch or in the Windows overflow area
+- Opens at login (optional, set on first launch or from the icon's menu)
 - Works offline with the last downloaded data
 - Signed automatic updates
 
@@ -58,9 +60,13 @@ The first time you open Glaux, macOS asks you to confirm it:
 
 On macOS 14 Sonoma, Control-click Glaux in Applications and choose **Open** instead.
 
+Glaux then opens its panel with a short welcome screen. Its icon lives in the menu bar, at the top right; on a MacBook with a notch it can be hidden when the menu bar is full: use ⌃⌥G.
+
 ### First launch on Windows
 
 On first install, Windows SmartScreen may show "Windows protected your PC": click **More info**, then **Run anyway**.
+
+Glaux then opens its panel with a short welcome screen. If its icon is not visible in the notification area, click the **^** arrow next to the clock and drag the Glaux icon onto the taskbar, or use Ctrl+Alt+G.
 
 ## Privacy
 
