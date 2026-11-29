@@ -89,4 +89,4 @@ Developer notes (in French): [LISEZMOI.md](LISEZMOI.md).
 
 Glaux is an independent project, not affiliated with the European Central Bank. Figures are shown as published by the ECB. Nothing in Glaux is investment advice.
 
-© 2026 Howzen. All rights reserved.
+© 2026 Hugo Godart. All rights reserved.

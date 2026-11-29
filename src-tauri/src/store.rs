@@ -1,8 +1,8 @@
 // Mémoire locale des données : chargée au démarrage, mise à jour depuis la BCE,
 // enregistrée sur le disque pour un affichage immédiat et hors ligne.
 // Emplacement : dossier de données de l'app
-//   Mac     : ~/Library/Application Support/com.howzen.glaux/cache.json
-//   Windows : %APPDATA%\com.howzen.glaux\cache.json
+//   Mac     : ~/Library/Application Support/io.github.hugogodart.glaux/cache.json
+//   Windows : %APPDATA%\io.github.hugogodart.glaux\cache.json
 // Les préférences (alertes activées, rappels déjà envoyés, langue, indicateurs affichés)
 // sont à côté, dans prefs.json ; l'analyse de chaque note macro mensuelle dans notes.json.
 

@@ -101,7 +101,7 @@ Bandeau sous l'en-tête et rappels du jour J. Calendrier en vigueur (`Calendar` 
 - **Chaque année** : ajouter les nouvelles dates dans `agenda.json` (sources dans le fichier), puis
   `git add agenda.json && git commit -m "Calendrier 2028" && git push` : toutes les apps installées les
   reçoivent, sans nouvelle version. Les dates intégrées, elles, se mettent à jour avec la version suivante.
-Cache : `~/Library/Application Support/com.howzen.glaux/cache.json` (Mac), `%APPDATA%\com.howzen.glaux\cache.json` (Windows).
+Cache : `~/Library/Application Support/io.github.hugogodart.glaux/cache.json` (Mac), `%APPDATA%\io.github.hugogodart.glaux\cache.json` (Windows).
 Actualisation automatique si les données ont plus de 6 h (vérification toutes les 5 min), ou via ↻ / ⌘R.
 Préférences (alertes activées, rappels déjà envoyés, langue, indicateurs affichés) : `prefs.json`, dans le même dossier que le cache ;
 analyses de la note macro : `notes.json`, au même endroit.
@@ -248,6 +248,10 @@ bash publier.command                  # ensuite, à chaque version
 Puis : onglet Releases du dépôt › brouillon › vérifier › « Publish release ».
 `.github/workflows/tests.yml` lance les tests (Mac + Windows) à chaque envoi.
 
+Identifiant et éditeur (v0.6.1) : `io.github.hugogodart.glaux` et « Hugo Godart » (`tauri.conf.json`). L'identifiant
+nomme les dossiers de données et sert aux notifications : ne plus le changer (sinon préférences, cache et analyses
+des notes repartent de zéro, et il faut redonner l'identifiant aux raccourcis Windows, comme le fait
+`windows/installer-hooks.nsh`). L'éditeur nomme aussi la clé de registre de l'installeur Windows.
 Signature Mac : « ad hoc » (`signingIdentity: "-"` dans `tauri.conf.json`) ; premier lancement expliqué dans
 `README.md`. Signature Developer ID et notarisation : secrets `APPLE_*` à ajouter dans `release.yml`
 (voir la documentation de tauri-action).
@@ -288,7 +292,8 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src-tauri/src/note.rs` | Note macro mensuelle : faits du mois en phrases FR/EN, texte du post LinkedIn |
 | `src-tauri/src/updates.rs` | Mises à jour automatiques : vérification au lancement, toutes les 6 h et au réveil, installation au clic |
 | `src-tauri/src/store.rs` | Cache local (lecture, écriture, actualisation), indicateurs calculés à la demande (taux réel, pente, écarts), rubriques, préférences (lignes affichées, ordre, pays) ; analyses de la note macro (`notes.json`) |
-| `src-tauri/tauri.conf.json` | Fenêtre, identifiant de l'app, icônes, sécurité, mises à jour |
+| `src-tauri/tauri.conf.json` | Fenêtre, identifiant (`io.github.hugogodart.glaux`) et éditeur (« Hugo Godart ») de l'app, icônes, sécurité, mises à jour |
+| `src-tauri/windows/installer-hooks.nsh` | Crochet de l'installeur Windows : identifiant actuel redonné aux raccourcis (notifications) |
 | `src-tauri/tauri.release.conf.json` | En plus pour les versions publiées : DMG, installeur Windows, fichiers de mise à jour |
 | `.github/workflows/` | GitHub Actions : tests à chaque envoi, compilation et brouillon de version à chaque étiquette |
 | `premiere-mise-en-ligne.command`, `publier.command` | Mise en ligne (une fois) et publication d'une version |
@@ -325,4 +330,6 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 11. Note macro mensuelle (faits du mois, analyse, post LinkedIn, PDF 4:5) et PIB par pays (première série
     trimestrielle : zone euro à 21 + 8 pays) (v0.5.0)
 12. Premier contact sans friction : écran d'accueil, ouverture au démarrage, raccourci ⌃⌥G / Ctrl+Alt+G,
-    une seule instance, 9 lignes par défaut, PIB « sur 1 an » ← **ici** (v0.6.0)
+    une seule instance, 9 lignes par défaut, PIB « sur 1 an » (v0.6.0)
+13. Nouvelle identité : identifiant `io.github.hugogodart.glaux`, éditeur et copyright « Hugo Godart »
+    (liste des applications de Windows, Lire les informations sur Mac) ← **ici** (v0.6.1)

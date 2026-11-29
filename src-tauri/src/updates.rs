@@ -162,6 +162,20 @@ mod tests {
             .ends_with("/releases/latest/download/latest.json"));
     }
 
+    /// Identité publiée : identifiant et éditeur (liste des applications de Windows, copyright).
+    #[test]
+    fn identite_de_l_app() {
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../tauri.conf.json")).unwrap();
+        assert_eq!(conf["identifier"], "io.github.hugogodart.glaux");
+        assert_eq!(conf["bundle"]["publisher"], "Hugo Godart");
+        assert_eq!(
+            conf["bundle"]["windows"]["nsis"]["installerHooks"],
+            "./windows/installer-hooks.nsh"
+        );
+        assert!(include_str!("../windows/installer-hooks.nsh").contains("NSIS_HOOK_POSTINSTALL"));
+    }
+
     #[test]
     fn verification_toutes_les_6_h_et_au_reveil() {
         let now = SystemTime::now();
