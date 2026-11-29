@@ -167,7 +167,7 @@ const fr = {
     "Par pays : chiffres mensuels (PIB : trimestriels) ; taux à 10 ans en moyenne du mois (statistiques de convergence).",
   endDisclaimer: "Ces chiffres informent ; ils ne constituent pas un conseil en investissement.",
   endTagline: "Tableau de bord macro de la zone euro",
-  endLink: "Mac et Windows · github.com/hugogodart41-droid/glaux",
+  endLink: "Mac et Windows · github.com/hugogodart/glaux",
 
   // Note macro mensuelle
   noteAria: "Note macro du mois",
@@ -342,7 +342,7 @@ const en: Strings = {
     "By country: monthly figures (GDP: quarterly); 10-year yields as monthly averages (convergence statistics).",
   endDisclaimer: "These figures are for information only; they are not investment advice.",
   endTagline: "Euro area macro dashboard",
-  endLink: "Mac and Windows · github.com/hugogodart41-droid/glaux",
+  endLink: "Mac and Windows · github.com/hugogodart/glaux",
 
   noteAria: "Monthly macro note",
   noteHint: (keys) => `Monthly macro note: key facts, your analysis, LinkedIn post and PDF (${keys})`,

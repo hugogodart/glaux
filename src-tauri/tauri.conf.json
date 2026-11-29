@@ -51,7 +51,7 @@
     "updater": {
       "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDRCRjRENDFFQUUxOTBDMTEKUldRUkRCbXVIdFQwUzhSVUpML2c5N3J2VHpKNEJVNGZjYU03ZGpEWURNYlRzM2daMndiTEVUcCsK",
       "endpoints": [
-        "https://github.com/hugogodart41-droid/glaux/releases/latest/download/latest.json"
+        "https://github.com/hugogodart/glaux/releases/latest/download/latest.json"
       ],
       "requireSignedVersion": true,
       "windows": {

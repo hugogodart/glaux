@@ -53,7 +53,7 @@ pub const HICP_FLASH: [&str; 14] = [
 
 /// Adresse du calendrier publié avec le code (fichier agenda.json à la racine du dépôt).
 pub const REMOTE_URL: &str =
-    "https://raw.githubusercontent.com/hugogodart41-droid/glaux/main/agenda.json";
+    "https://raw.githubusercontent.com/hugogodart/glaux/main/agenda.json";
 
 /// Dates par liste au plus (garde-fou contre un fichier aberrant).
 const MAX_DATES: usize = 60;
