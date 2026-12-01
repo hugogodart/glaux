@@ -91,16 +91,24 @@ Téléchargement : 80 séries en 15 requêtes (`ecb::downloads`), 4 à la fois (
 ensemble (`combined_key` : « HICP.M.U2+DE+FR+….N.000000.4D0.ANR », courbe « …SR_3M+SR_6M+… », taux par pays,
 crédit) ; la réponse est triée par la colonne `KEY`. Le taux de dépôt reste seul (requête de la valeur d'avant).
 
-## Agenda (décisions BCE, inflation flash)
+## Agenda (décisions BCE, inflation flash, PIB flash)
 
-Bandeau sous l'en-tête et rappels du jour J. Calendrier en vigueur (`Calendar` dans `src-tauri/src/agenda.rs`) :
+Bandeau sous l'en-tête et rappels du jour J. Le bandeau a deux cases : la décision BCE, puis la prochaine
+statistique d'Eurostat (inflation, ou PIB quand il sort avant : 4 fois par an ; `bannerEvents` dans `src/agenda.ts`).
+PIB flash (v0.7) : estimation rapide d'Eurostat vers 30 jours après la fin du trimestre, à 11 h ; rappel le matin
+même, ligne dans la note macro, et alerte quand le nouveau trimestre arrive dans les données de la BCE
+(`new_gdp_alert`, « PIB du 4e trimestre 2026 : +0,3 % », clic : vue détail du PIB). Le jeu `MNA` de la BCE peut
+recevoir le trimestre quelques jours après Eurostat : l'alerte part à l'arrivée des données, pas à 11 h.
+Calendrier en vigueur (`Calendar` dans `src-tauri/src/agenda.rs`) :
 - dates intégrées à l'app (jusqu'à janvier 2028) ;
 - remplacées par celles du fichier **`agenda.json`** à la racine du dépôt GitHub, lu à chaque actualisation
   (adresse `raw.githubusercontent.com/…/main/agenda.json`), dès qu'il va plus loin ou corrige une date ;
   copie locale `agenda.json` dans le dossier de données de Glaux (hors ligne). Fichier invalide : ignoré.
-- **Chaque année** : ajouter les nouvelles dates dans `agenda.json` (sources dans le fichier), puis
+- **Chaque année** : ajouter les nouvelles dates dans `agenda.json` (trois listes, sources dans le fichier), puis
   `git add agenda.json && git commit -m "Calendrier 2028" && git push` : toutes les apps installées les
-  reçoivent, sans nouvelle version. Les dates intégrées, elles, se mettent à jour avec la version suivante.
+  reçoivent, sans nouvelle version. Les dates intégrées, elles, se mettent à jour avec la version suivante
+  (constantes `ECB_DECISIONS`, `HICP_FLASH`, `GDP_FLASH` de `agenda.rs`). La liste `gdp_flash` est ignorée par
+  les versions d'avant la v0.7.
 Cache : `~/Library/Application Support/io.github.hugogodart.glaux/cache.json` (Mac), `%APPDATA%\io.github.hugogodart.glaux\cache.json` (Windows).
 Actualisation automatique si les données ont plus de 6 h (vérification toutes les 5 min), ou via ↻ / ⌘R.
 Préférences (alertes activées, rappels déjà envoyés, langue, indicateurs affichés) : `prefs.json`, dans le même dossier que le cache ;
@@ -206,15 +214,16 @@ Bouton « English / Français » en bas du panneau ; le choix est enregistré.
 
 ## Notifications
 
-Changement du taux de dépôt, nouvelle inflation publiée, rappel le matin d'une décision BCE ou d'une inflation flash.
+Changement du taux de dépôt, nouvelle inflation publiée, nouveau trimestre de PIB, rappel le matin d'une décision
+BCE, d'une inflation flash ou d'un PIB flash.
 Bouton « Alertes : oui/non » en bas du panneau (« Alertes : bloquées » si macOS les refuse, raison au survol).
 
 - **Mac** : système natif d'Apple (`src-tauri/src/macos_notify.rs`, UNUserNotificationCenter). Le module de Tauri
   passe par une API dépréciée depuis macOS 11 qui ne délivre plus rien sur les macOS récents.
   Fonctionne dans l'app compilée (Glaux.app, signée « ad hoc ») ; en mode développement, repli sur `osascript`
   (notification au nom de « Éditeur de script »).
-- **Clic sur une notification (Mac, app compilée)** : le panneau s'ouvre sur l'indicateur concerné (taux de dépôt
-  ou inflation). L'indicateur voyage dans l'identifiant de la notification (« glaux-hicp-3 ») ; un délégué
+- **Clic sur une notification (Mac, app compilée)** : le panneau s'ouvre sur l'indicateur concerné (taux de dépôt,
+  inflation ou PIB). L'indicateur voyage dans l'identifiant de la notification (« glaux-hicp-3 ») ; un délégué
   (`NotificationDelegate`) le transmet à Rust, qui le garde (`take_pending_open`) et prévient l'interface
   (événement `open-indicator`) : ça marche aussi quand le clic relance Glaux.
 - **Windows / Linux** : module de notifications de Tauri.
@@ -256,6 +265,33 @@ Signature Mac : « ad hoc » (`signingIdentity: "-"` dans `tauri.conf.json`) ; p
 `README.md`. Signature Developer ID et notarisation : secrets `APPLE_*` à ajouter dans `release.yml`
 (voir la documentation de tauri-action).
 Version de l'app : `package.json` (une seule source ; `publier.command` l'augmente avec `npm version`).
+
+## Page de téléchargement (GitHub Pages)
+
+`https://hugogodart.github.io/glaux/` : page de présentation pour les visiteurs qui ne connaissent pas GitHub
+(lien à envoyer en message privé, à mettre dans le profil LinkedIn). Fichiers dans **`docs/`** : `index.html`
+(page unique, FR/EN selon le navigateur, styles et script inclus, sans police externe ni mesure d'audience),
+`icon.png`, `favicon.png`, les images du README, `.nojekyll` (page servie telle quelle).
+- Le bouton principal propose le fichier du système du visiteur (Mac : `…_universal.dmg`, Windows :
+  `…_x64-setup.exe`) ; sur téléphone, les deux fichiers et un message « à installer sur ordinateur ».
+- Liens et numéro de version lus par le navigateur du visiteur dans l'API GitHub (dernière version publiée) ;
+  sans réponse (limite de 60 requêtes par heure et par adresse), les liens mènent à la page Releases.
+- Rien à faire à chaque version : la page suit la dernière version publiée. Modifier un texte : éditer
+  `docs/index.html` (blocs `data-lang="fr"` et `data-lang="en"`), commit, push ; en ligne en une minute.
+- Activation (une fois) : GitHub › dépôt › Settings › Pages › Build and deployment › Source « Deploy from a
+  branch » › branche `main`, dossier `/docs` › Save.
+
+## Entretien : les gestes à connaître
+
+| Quand | Quoi | Comment |
+|---|---|---|
+| Chaque année (décembre) | Dates de l'agenda | Compléter les trois listes d'`agenda.json` (sources en tête du fichier), puis `git add agenda.json && git commit -m "Calendrier 2028" && git push`. Le test « Tests » de GitHub vérifie le fichier ; pas de nouvelle version. |
+| Avant chaque version | Vérifications | `cd src-tauri && cargo test && cd .. && npx tsc --noEmit && npm run tauri dev`, puis `bash publier.command` (1 = correctif, 2 = nouveautés). |
+| Tous les 2-3 mois | Failles connues | `npm audit` et `cd src-tauri && cargo audit`. En cas de faille : `cargo update -p <paquet>` ou `npm update <paquet>`, vérifications ci-dessus, puis version corrective. |
+| Un indicateur reste vide (« — ») | Série de la BCE modifiée | `cd src-tauri && cargo test -- --ignored` télécharge toutes les séries et nomme celle qui manque. Chercher sa nouvelle clé sur data.ecb.europa.eu, la remplacer dans `SERIES` (`ecb.rs`), vérifier l'intitulé officiel. |
+| Compilation GitHub en rouge | Lire l'erreur | Onglet Actions › étape en rouge. Machines Mac indisponibles : `gh run rerun <numéro> --failed`. Rien n'est publié tant que le brouillon n'est pas validé. |
+| Toujours | Clé de signature | `~/.tauri/glaux.key` et son mot de passe, sauvegardés hors de l'ordinateur : sans eux, plus aucune mise à jour possible pour les apps installées. |
+| Jamais | — | Changer l'identifiant ou l'éditeur (`tauri.conf.json`), mettre une clé ou un mot de passe dans le dépôt, publier sans les vérifications. |
 
 ## Sécurité
 
@@ -332,4 +368,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 12. Premier contact sans friction : écran d'accueil, ouverture au démarrage, raccourci ⌃⌥G / Ctrl+Alt+G,
     une seule instance, 9 lignes par défaut, PIB « sur 1 an » (v0.6.0)
 13. Nouvelle identité : identifiant `io.github.hugogodart.glaux`, éditeur et copyright « Hugo Godart »
-    (liste des applications de Windows, Lire les informations sur Mac) ← **ici** (v0.6.1)
+    (liste des applications de Windows, Lire les informations sur Mac) (v0.6.1)
+14. PIB flash : date de l'estimation rapide d'Eurostat dans l'agenda et la note macro, rappel du jour J,
+    alerte au nouveau trimestre ; guide d'entretien (v0.7.0)
+15. Page de téléchargement `hugogodart.github.io/glaux` (GitHub Pages, dossier `docs/`) ← **ici**

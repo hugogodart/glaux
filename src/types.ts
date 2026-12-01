@@ -34,7 +34,7 @@ export type RowView = {
 };
 
 /** Dates à venir (« 2026-12-17 »), aujourd'hui compris, définies dans src-tauri/src/agenda.rs. */
-export type AgendaData = { ecb: string[]; hicp: string[] };
+export type AgendaData = { ecb: string[]; hicp: string[]; gdp: string[] };
 
 export type DashboardView = {
   indicators: IndicatorView[];

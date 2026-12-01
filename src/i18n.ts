@@ -241,6 +241,10 @@ const fr = {
   inDays: (n: number) => `dans ${n} jours`,
   nextEcb: (date: string) => `Prochaine décision BCE : ${date}`,
   nextHicp: (date: string) => `Prochaine inflation : ${date}`,
+  gdpLabel: "PIB (flash)",
+  gdpHint: (quarter: string) =>
+    `Estimation rapide du PIB de la zone euro au ${quarter}, publiée par Eurostat à 11 h.`,
+  nextGdp: (date: string) => `Prochaine estimation du PIB : ${date}`,
 
   // Image exportée
   effectiveSince: (date: string) => `en vigueur depuis le ${date}`,
@@ -436,6 +440,9 @@ const en: Strings = {
   inDays: (n) => `in ${n} days`,
   nextEcb: (date) => `Next ECB decision: ${date}`,
   nextHicp: (date) => `Next inflation release: ${date}`,
+  gdpLabel: "Flash GDP",
+  gdpHint: (quarter) => `Eurostat's preliminary flash estimate of euro area GDP for ${quarter}, out at 11:00 CET.`,
+  nextGdp: (date) => `Next GDP flash: ${date}`,
 
   effectiveSince: (date) => `effective since ${date}`,
   dataOf: (date) => `data for ${date}`,

@@ -8,7 +8,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
-import { formatCountdown, formatEventDate, upcomingEvents } from "./agenda";
+import { bannerEvents, formatCountdown, formatEventDate } from "./agenda";
 import { COLORS, renderDetailChart, renderSparkline, type ChartSeries } from "./chart";
 import {
   EXPORT_FORMATS,
@@ -347,11 +347,11 @@ function render(incoming: DashboardView): void {
 
 // ---------- Agenda ----------
 
-/** Bandeau sous l'en-tête : prochaine décision BCE et prochaine inflation. */
+/** Bandeau sous l'en-tête : prochaine décision BCE et prochaine inflation (ou PIB). */
 function renderAgenda(): void {
   const agenda = $("agenda");
   if (!agenda) return;
-  const items = upcomingEvents(dashboard?.agenda).map((event) => {
+  const items = bannerEvents(dashboard?.agenda).map((event) => {
     const item = el("button", `agenda__item agenda__item--${event.kind}`);
     item.type = "button";
     item.dataset.indicator = event.indicatorId;

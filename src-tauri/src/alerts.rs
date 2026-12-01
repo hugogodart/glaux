@@ -1,10 +1,11 @@
 // Textes des notifications (français ou anglais) et détection des nouvelles données
-// qui méritent une alerte : changement du taux de dépôt, nouvelle inflation publiée.
+// qui méritent une alerte : changement du taux de dépôt, nouvelle inflation, nouveau PIB.
 
 use chrono::Datelike;
 
 use crate::data::{parse_period, Observation};
 use crate::i18n::{fr_of_month, month_name, number, Lang};
+use crate::note::quarter_label;
 
 /// Une notification à afficher.
 #[derive(Clone, Debug, PartialEq)]
@@ -90,6 +91,44 @@ pub fn new_inflation_alert(
     })
 }
 
+/// Alerte si un nouveau trimestre de PIB (zone euro, sur 1 trimestre) est apparu.
+/// `annual` : croissance sur 1 an du même trimestre, si elle est déjà publiée.
+pub fn new_gdp_alert(
+    previous_latest: &Observation,
+    latest: &[Observation],
+    annual: Option<&Observation>,
+    lang: Lang,
+) -> Option<Alert> {
+    let newest = latest.last()?;
+    let quarter = parse_period(&newest.date)?;
+    if quarter <= parse_period(&previous_latest.date)? {
+        return None;
+    }
+    let value = number(newest.value, 1, true, lang);
+    let year_on_year = annual
+        .filter(|a| a.date == newest.date)
+        .map(|a| {
+            let value = number(a.value, 1, true, lang);
+            lang.pick(
+                format!(" ({value} % sur 1 an)"),
+                format!(" ({value}% year on year)"),
+            )
+        })
+        .unwrap_or_default();
+    let label = quarter_label(quarter, lang);
+    Some(Alert {
+        title: lang.pick(
+            format!("PIB du {label} : {value} %"),
+            format!("{label} GDP: {value}%"),
+        ),
+        body: lang.pick(
+            format!("Zone euro, sur 1 trimestre{year_on_year}."),
+            format!("Euro area, quarter on quarter{year_on_year}."),
+        ),
+        indicator: Some("gdp_qoq"),
+    })
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -132,6 +171,26 @@ mod tests {
         // Élision : « d'octobre ».
         let october = new_inflation_alert(&obs("2026-09", 3.8), &series[..1], Lang::Fr).unwrap();
         assert_eq!(october.title, "Inflation d'octobre : 4,0 %");
+    }
+
+    #[test]
+    fn nouveau_pib() {
+        let previous = obs("2026-Q2", 0.1);
+        let series = [obs("2026-Q2", 0.1), obs("2026-Q3", 0.41)];
+        let annual = obs("2026-Q3", 1.27);
+        let alert = new_gdp_alert(&previous, &series, Some(&annual), Lang::Fr).unwrap();
+        assert_eq!(alert.title, "PIB du 3e\u{a0}trimestre 2026 : +0,4 %");
+        assert_eq!(alert.body, "Zone euro, sur 1 trimestre (+1,3 % sur 1 an).");
+        assert_eq!(alert.indicator, Some("gdp_qoq"));
+        let en = new_gdp_alert(&previous, &series, None, Lang::En).unwrap();
+        assert_eq!(en.title, "Q3 2026 GDP: +0.4%");
+        assert_eq!(en.body, "Euro area, quarter on quarter.");
+        // Croissance sur 1 an d'un autre trimestre : pas affichée.
+        let stale = obs("2026-Q2", 1.0);
+        let alert = new_gdp_alert(&previous, &series, Some(&stale), Lang::Fr).unwrap();
+        assert_eq!(alert.body, "Zone euro, sur 1 trimestre.");
+        // Même trimestre (révision) : pas d'alerte.
+        assert!(new_gdp_alert(&obs("2026-Q3", 0.3), &series, None, Lang::Fr).is_none());
     }
 
     #[test]

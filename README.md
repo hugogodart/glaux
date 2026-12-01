@@ -5,6 +5,8 @@ ECB deposit rate, inflation (headline, core, services), €STR, 10-year sovereig
 
 Data comes straight from the European Central Bank's official API. No account, no tracking.
 
+**Download page / Page de téléchargement : [hugogodart.github.io/glaux](https://hugogodart.github.io/glaux/)**
+
 > **En français.** Glaux est un tableau de bord macro de la zone euro, dans la barre des menus (Mac) ou la zone de notification (Windows) : taux de la BCE, inflation, €STR, taux à 10 ans, EUR/USD, chômage, croissance du PIB, taux réel, pente des taux, taux à 10 ans et écarts avec l'Allemagne par pays (3 au choix). Données officielles de la BCE, sans compte ni pistage. Installation ci-dessous ; sur Mac, la première ouverture passe par Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
 
 ## Screenshots / Aperçu
@@ -33,8 +35,8 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Excel export of all historical series (daily, monthly, by country, quarterly and yield curve sheets, sources), in one click
 - Choose which indicators to show and drag them into your own order; the panel shrinks to fit
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it
-- Calendar: next ECB decision and next flash inflation release, with a reminder on the day
-- Notifications when the ECB changes rates or a new inflation figure comes out
+- Calendar: next ECB decision and next flash inflation and GDP releases (Eurostat), with a reminder on the day
+- Notifications when the ECB changes rates or a new inflation or GDP figure comes out
 - Global shortcut ⌃⌥G (Mac) / Ctrl+Alt+G (Windows) to open the panel from any app, even when the icon is hidden by the notch or in the Windows overflow area
 - Opens at login (optional, set on first launch or from the icon's menu)
 - Works offline with the last downloaded data
@@ -71,7 +73,7 @@ Glaux then opens its panel with a short welcome screen. If its icon is not visib
 ## Privacy
 
 - No account, no analytics, no tracking.
-- Glaux only connects to the ECB Data Portal (data, at most every 6 hours) and to GitHub (every 6 hours, to check whether a new version exists and to read the ECB and inflation release calendar).
+- Glaux only connects to the ECB Data Portal (data, at most every 6 hours) and to GitHub (every 6 hours, to check whether a new version exists and to read the ECB, inflation and GDP release calendar).
 - Data and settings stay on your computer.
 
 ## Build from source

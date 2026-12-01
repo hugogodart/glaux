@@ -116,7 +116,7 @@ fn full_date(date: NaiveDate, lang: Lang) -> String {
 }
 
 /// « 3e trimestre 2026 », « 1er trimestre 2026 » / « Q3 2026 » (`date` : 1er jour du trimestre).
-fn quarter_label(date: NaiveDate, lang: Lang) -> String {
+pub(crate) fn quarter_label(date: NaiveDate, lang: Lang) -> String {
     let quarter = date.month().div_ceil(3);
     match (lang, quarter) {
         (Lang::Fr, 1) => format!("1er\u{a0}trimestre {}", date.year()),
@@ -958,6 +958,17 @@ pub fn build(
         true,
         lang,
     ));
+    if let Some(date) = next_date(&calendar.gdp, today) {
+        let date = full_date(date, lang);
+        activity.sentences.push(lang.pick(
+            format!("Prochaine estimation rapide du PIB (Eurostat) : le {date}."),
+            format!("Next flash GDP estimate (Eurostat): {date}."),
+        ));
+        activity.post_lines.push(lang.pick(
+            format!("Prochain PIB (estimation rapide) : le {date}"),
+            format!("Next GDP (flash estimate): {date}"),
+        ));
+    }
     let unemployment = monthly_fact(&get("unemployment"), &UNEMPLOYMENT, lang);
     push(&mut activity, unemployment.clone());
     activity.sentences.extend(country_range(
@@ -1040,6 +1051,7 @@ mod tests {
         Calendar {
             ecb: vec!["2026-10-29".into(), "2026-12-17".into()],
             hicp: vec!["2026-12-01".into(), "2027-01-07".into()],
+            gdp: vec!["2027-01-29".into()],
         }
     }
 

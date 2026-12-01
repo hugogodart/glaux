@@ -122,7 +122,7 @@ pub fn request_authorization() {
 }
 
 /// Indicateurs qu'un clic sur une notification peut ouvrir.
-const CLICKABLE: [&str; 2] = ["deposit_rate", "hicp"];
+const CLICKABLE: [&str; 3] = ["deposit_rate", "hicp", "gdp_qoq"];
 
 /// Identifiant d'une notification : « glaux-{indicateur}-{numéro} » (« glaux-info-4 » sans
 /// indicateur). Unique pour macOS, et porteur de l'indicateur à ouvrir au clic.
@@ -255,6 +255,7 @@ mod tests {
     fn identifiant_porte_l_indicateur() {
         assert_eq!(notification_id(Some("hicp"), 3), "glaux-hicp-3");
         assert_eq!(indicator_of("glaux-hicp-3"), Some("hicp"));
+        assert_eq!(indicator_of("glaux-gdp_qoq-5"), Some("gdp_qoq"));
         assert_eq!(
             indicator_of(&notification_id(Some("deposit_rate"), 12)),
             Some("deposit_rate")

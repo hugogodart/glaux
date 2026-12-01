@@ -1,4 +1,4 @@
-// Agenda : décisions de la BCE et estimations rapides de l'inflation.
+// Agenda : décisions de la BCE, estimations rapides de l'inflation et du PIB.
 // Le bandeau de l'interface et les rappels du jour J lisent tous les deux le calendrier
 // en vigueur (`Calendar`) :
 // - dates intégrées ci-dessous (relevées le 24/11/2026) ;
@@ -10,6 +10,9 @@
 //   https://www.ecb.europa.eu/press/calendars/mgcgc/html/index.en.html
 // - estimations rapides de l'inflation :
 //   https://www.ecb.europa.eu/press/calendars/statscal/ges/html/sthicp.en.html
+// - estimations rapides du PIB (Eurostat, « preliminary flash », vers T+30, relevées le
+//   30/11/2026 ; provisoires jusqu'au calendrier hebdomadaire d'Eurostat) :
+//   https://ec.europa.eu/eurostat/documents/24987/6642470/QNA_release_calendar.pdf
 //
 // À METTRE À JOUR chaque année dans agenda.json (la BCE publie ses dates environ un an
 // à l'avance) ; les dates intégrées, à la prochaine version de Glaux.
@@ -19,6 +22,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::alerts::Alert;
 use crate::i18n::{fr_of_month, month_name, Lang};
+use crate::note::quarter_label;
 
 /// Décisions de politique monétaire (annonce à 14 h 15, conférence de presse à 14 h 45).
 pub const ECB_DECISIONS: [&str; 9] = [
@@ -51,21 +55,34 @@ pub const HICP_FLASH: [&str; 14] = [
     "2028-01-05",
 ];
 
+/// Estimations rapides du PIB de la zone euro (Eurostat, 11 h ; elles portent sur le
+/// trimestre précédent).
+pub const GDP_FLASH: [&str; 5] = [
+    "2027-01-29",
+    "2027-04-30",
+    "2027-07-30",
+    "2027-10-29",
+    "2028-01-31",
+];
+
 /// Adresse du calendrier publié avec le code (fichier agenda.json à la racine du dépôt).
-pub const REMOTE_URL: &str =
-    "https://raw.githubusercontent.com/hugogodart/glaux/main/agenda.json";
+pub const REMOTE_URL: &str = "https://raw.githubusercontent.com/hugogodart/glaux/main/agenda.json";
 
 /// Dates par liste au plus (garde-fou contre un fichier aberrant).
 const MAX_DATES: usize = 60;
 
-/// Calendrier en vigueur : décisions de la BCE et estimations rapides de l'inflation,
-/// dates « AAAA-MM-JJ » triées. Même forme que le fichier agenda.json.
+/// Calendrier en vigueur : décisions de la BCE, estimations rapides de l'inflation et du
+/// PIB, dates « AAAA-MM-JJ » triées. Même forme que le fichier agenda.json.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Calendar {
     #[serde(rename = "ecb_decisions")]
     pub ecb: Vec<String>,
     #[serde(rename = "hicp_flash")]
     pub hicp: Vec<String>,
+    /// Absent des agenda.json d'avant la v0.7 (liste vide) ; les versions d'avant la v0.7
+    /// ignorent ce champ.
+    #[serde(rename = "gdp_flash", default)]
+    pub gdp: Vec<String>,
 }
 
 impl Calendar {
@@ -74,16 +91,22 @@ impl Calendar {
         Self {
             ecb: ECB_DECISIONS.iter().map(|d| d.to_string()).collect(),
             hicp: HICP_FLASH.iter().map(|d| d.to_string()).collect(),
+            gdp: GDP_FLASH.iter().map(|d| d.to_string()).collect(),
         }
     }
 
     /// Lit un fichier agenda.json (champs en plus ignorés, ex. « comment ») et le vérifie :
-    /// listes non vides, dates valides entre 2024 et 2100, strictement croissantes.
+    /// décisions et inflation non vides (le PIB peut manquer), dates valides entre 2024 et
+    /// 2100, strictement croissantes.
     pub fn parse(json: &str) -> Result<Self, String> {
         let calendar: Self =
             serde_json::from_str(json).map_err(|e| format!("agenda.json illisible : {e}"))?;
-        for list in [&calendar.ecb, &calendar.hicp] {
-            if list.is_empty() || list.len() > MAX_DATES {
+        for (list, required) in [
+            (&calendar.ecb, true),
+            (&calendar.hicp, true),
+            (&calendar.gdp, false),
+        ] {
+            if (required && list.is_empty()) || list.len() > MAX_DATES {
                 return Err("agenda.json : liste vide ou trop longue".into());
             }
             let mut previous: Option<NaiveDate> = None;
@@ -112,6 +135,7 @@ impl Calendar {
         Self {
             ecb: pick(&self.ecb, &other.ecb),
             hicp: pick(&self.hicp, &other.hicp),
+            gdp: pick(&self.gdp, &other.gdp),
         }
     }
 }
@@ -139,6 +163,7 @@ pub fn fetch_remote(agent: &ureq::Agent) -> Result<String, String> {
 pub struct AgendaView {
     pub ecb: Vec<String>,
     pub hicp: Vec<String>,
+    pub gdp: Vec<String>,
 }
 
 fn upcoming(dates: &[String], today: NaiveDate) -> Vec<String> {
@@ -153,6 +178,7 @@ pub fn agenda_view(calendar: &Calendar, today: NaiveDate) -> AgendaView {
     AgendaView {
         ecb: upcoming(&calendar.ecb, today),
         hicp: upcoming(&calendar.hicp, today),
+        gdp: upcoming(&calendar.gdp, today),
     }
 }
 
@@ -167,7 +193,7 @@ pub struct Reminder {
 const REMINDER_FROM: NaiveTime = NaiveTime::from_hms_opt(8, 0, 0).unwrap();
 /// …et avant l'annonce de la BCE (14 h 15)…
 const ECB_UNTIL: NaiveTime = NaiveTime::from_hms_opt(14, 15, 0).unwrap();
-/// …ou avant midi pour l'inflation (publiée par Eurostat en fin de matinée).
+/// …ou avant midi pour l'inflation et le PIB (publiés par Eurostat à 11 h).
 const HICP_UNTIL: NaiveTime = NaiveTime::from_hms_opt(12, 0, 0).unwrap();
 
 /// Rappels à envoyer maintenant : événement du jour, dans la bonne plage horaire.
@@ -231,7 +257,41 @@ pub fn due_reminders(
         });
     }
 
+    if calendar.gdp.contains(&iso) && now >= REMINDER_FROM && now < HICP_UNTIL {
+        reminders.push(Reminder {
+            key: format!("gdp:{iso}"),
+            alert: Alert {
+                title: lang
+                    .pick("PIB publié aujourd'hui", "Euro area GDP out today")
+                    .into(),
+                body: lang.pick(
+                    format!(
+                        "Estimation rapide du PIB du {} dans la zone euro, à 11 h.",
+                        quarter_label(previous_quarter(today), lang)
+                    ),
+                    format!(
+                        "Preliminary flash estimate of {} GDP for the euro area, at 11:00 CET.",
+                        quarter_label(previous_quarter(today), lang)
+                    ),
+                ),
+                indicator: Some("gdp_qoq"),
+            },
+        });
+    }
+
     reminders
+}
+
+/// Premier jour du trimestre précédant `date` (publication de janvier : 4e trimestre).
+fn previous_quarter(date: NaiveDate) -> NaiveDate {
+    let first_month = (date.month() - 1) / 3 * 3 + 1;
+    let start = NaiveDate::from_ymd_opt(date.year(), first_month, 1).unwrap_or(date);
+    let (year, month) = if first_month == 1 {
+        (start.year() - 1, 10)
+    } else {
+        (start.year(), first_month - 3)
+    };
+    NaiveDate::from_ymd_opt(year, month, 1).unwrap_or(start)
 }
 
 #[cfg(test)]
@@ -252,7 +312,7 @@ mod tests {
 
     #[test]
     fn calendrier_trie_et_valide() {
-        for list in [&ECB_DECISIONS[..], &HICP_FLASH[..]] {
+        for list in [&ECB_DECISIONS[..], &HICP_FLASH[..], &GDP_FLASH[..]] {
             let dates: Vec<NaiveDate> = list.iter().map(|d| day(d)).collect();
             assert!(
                 dates.windows(2).all(|w| w[0] < w[1]),
@@ -266,8 +326,9 @@ mod tests {
         let view = agenda_view(&cal(), day("2026-12-17"));
         assert_eq!(view.ecb.first().map(String::as_str), Some("2026-12-17"));
         assert_eq!(view.hicp.first().map(String::as_str), Some("2027-01-06"));
+        assert_eq!(view.gdp.first().map(String::as_str), Some("2027-01-29"));
         let empty = agenda_view(&cal(), day("2028-02-01"));
-        assert!(empty.ecb.is_empty() && empty.hicp.is_empty());
+        assert!(empty.ecb.is_empty() && empty.hicp.is_empty() && empty.gdp.is_empty());
     }
 
     #[test]
@@ -301,9 +362,13 @@ mod tests {
         let mut fixed = cal();
         fixed.ecb[0] = "2026-12-18".into();
         assert_eq!(cal().merged_with(&fixed).ecb[0], "2026-12-18");
-        // Le fichier du dépôt est valide.
-        let repo = include_str!("../../agenda.json");
-        assert_eq!(Calendar::parse(repo).unwrap(), cal());
+        // agenda.json d'avant la v0.7 (sans PIB) : lu, dates du PIB intégrées gardées.
+        assert!(remote.gdp.is_empty());
+        assert_eq!(cal().merged_with(&remote).gdp, cal().gdp);
+        // Le fichier du dépôt est valide et jamais en retard sur les dates intégrées (il peut
+        // aller plus loin : mise à jour annuelle sans nouvelle version de Glaux).
+        let repo = Calendar::parse(include_str!("../../agenda.json")).unwrap();
+        assert_eq!(cal().merged_with(&repo), repo);
     }
 
     #[test]
@@ -316,6 +381,20 @@ mod tests {
         assert!(due_reminders(&cal(), today, at(15, 0), Lang::Fr).is_empty()); // après l'annonce
         assert!(due_reminders(&cal(), day("2026-12-16"), at(9, 0), Lang::Fr).is_empty());
         // la veille
+    }
+
+    #[test]
+    fn rappel_pib_avec_le_trimestre_concerne() {
+        let january = due_reminders(&cal(), day("2027-01-29"), at(9, 0), Lang::Fr);
+        assert_eq!(january.len(), 1);
+        assert_eq!(january[0].key, "gdp:2027-01-29");
+        assert!(january[0].alert.body.contains("4e\u{a0}trimestre 2026"));
+        assert_eq!(january[0].alert.indicator, Some("gdp_qoq"));
+        let october = due_reminders(&cal(), day("2027-10-29"), at(9, 0), Lang::En);
+        assert!(october[0].alert.body.contains("Q3 2027"));
+        assert!(due_reminders(&cal(), day("2027-01-29"), at(12, 30), Lang::Fr).is_empty());
+        assert_eq!(previous_quarter(day("2027-04-30")), day("2027-01-01"));
+        assert_eq!(previous_quarter(day("2028-01-31")), day("2027-10-01"));
     }
 
     #[test]

@@ -1,0 +1,807 @@
+<!doctype html>
+<!--
+  Page de présentation de Glaux, publiée par GitHub Pages : https://hugogodart.github.io/glaux/
+  Fichier unique (styles et script inclus), sans police externe ni mesure d'audience.
+  Les liens de téléchargement pointent vers la dernière version publiée (API GitHub, lue par le
+  navigateur du visiteur) ; sans réponse, ils mènent à la page Releases.
+  Textes en français et en anglais : blocs data-lang="fr" / data-lang="en".
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glaux · La zone euro en un coup d'œil</title>
+    <meta
+      name="description"
+      content="Application gratuite pour Mac et Windows : taux de la BCE, inflation, chômage, PIB et taux souverains de la zone euro, dans la barre des menus. Données officielles de la BCE, sans compte ni pistage."
+    />
+    <meta property="og:title" content="Glaux · La zone euro en un coup d'œil" />
+    <meta
+      property="og:description"
+      content="Taux de la BCE, inflation, chômage, PIB et taux souverains, dans la barre des menus du Mac ou de Windows. Gratuit, sans compte ni pistage."
+    />
+    <meta property="og:image" content="https://hugogodart.github.io/glaux/eurusd.png" />
+    <meta property="og:url" content="https://hugogodart.github.io/glaux/" />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <style>
+      :root {
+        --nuit: #0e1a2b;
+        --nuit-clair: #16263d;
+        --ligne: #22344f;
+        --creme: #f5f1e8;
+        --creme-doux: #b9b4a8;
+        --or: #c9a24a;
+        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        background: var(--nuit);
+        color: var(--creme);
+        font: 16px/1.6 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Une langue à la fois. */
+      html[lang="fr"] [data-lang="en"],
+      html[lang="en"] [data-lang="fr"] {
+        display: none !important;
+      }
+
+      a {
+        color: var(--or);
+      }
+
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* ---------- En-tête ---------- */
+      .top {
+        border-bottom: 1px solid var(--ligne);
+      }
+
+      .top .wrap {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        height: 64px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--or);
+        font: 600 24px var(--serif);
+        text-decoration: none;
+      }
+
+      .brand img {
+        width: 34px;
+        height: 34px;
+      }
+
+      .top nav {
+        display: flex;
+        gap: 20px;
+        margin-left: auto;
+        font-size: 14px;
+      }
+
+      .top nav a {
+        color: var(--creme-doux);
+        text-decoration: none;
+      }
+
+      .top nav a:hover {
+        color: var(--creme);
+      }
+
+      .lang {
+        border: 1px solid var(--ligne);
+        border-radius: 6px;
+        background: none;
+        color: var(--creme);
+        font: 600 13px var(--sans);
+        padding: 5px 10px;
+        cursor: pointer;
+      }
+
+      .lang:hover {
+        border-color: var(--or);
+      }
+
+      /* ---------- Accroche ---------- */
+      .hero .wrap {
+        display: grid;
+        grid-template-columns: 1fr 1.15fr;
+        gap: 48px;
+        align-items: center;
+        padding-top: 64px;
+        padding-bottom: 64px;
+      }
+
+      h1 {
+        font: 600 48px/1.1 var(--serif);
+        letter-spacing: -0.01em;
+      }
+
+      h1 em {
+        color: var(--or);
+        font-style: normal;
+      }
+
+      .lead {
+        margin-top: 18px;
+        font-size: 18px;
+        color: var(--creme-doux);
+      }
+
+      .download {
+        margin-top: 32px;
+      }
+
+      .button {
+        display: inline-block;
+        padding: 13px 26px;
+        border-radius: 8px;
+        background: var(--or);
+        color: var(--nuit);
+        font-weight: 700;
+        font-size: 16px;
+        text-decoration: none;
+      }
+
+      .button:hover {
+        filter: brightness(1.08);
+      }
+
+      .download .other {
+        margin-top: 12px;
+        font-size: 14px;
+        color: var(--creme-doux);
+      }
+
+      .download .meta {
+        margin-top: 6px;
+        font-size: 13px;
+        color: var(--creme-doux);
+      }
+
+      .download .mobile {
+        display: none;
+        margin-bottom: 14px;
+        padding: 12px 14px;
+        border: 1px solid var(--ligne);
+        border-radius: 8px;
+        background: var(--nuit-clair);
+        font-size: 14px;
+      }
+
+      .download.is-mobile .mobile {
+        display: block;
+      }
+
+      /* Téléphone : les deux fichiers en boutons, faute de bouton principal. */
+      .download.is-mobile .other {
+        display: flex;
+        gap: 10px;
+        font-size: 0;
+      }
+
+      .download.is-mobile .other a {
+        flex: 1;
+        padding: 11px 0;
+        border: 1px solid var(--or);
+        border-radius: 8px;
+        font: 700 15px var(--sans);
+        text-align: center;
+        text-decoration: none;
+      }
+
+      .shot {
+        width: 100%;
+        height: auto;
+        border: 1px solid var(--ligne);
+        border-radius: 10px;
+        box-shadow: 0 24px 60px rgba(0, 0, 0, 0.45);
+      }
+
+      /* ---------- Rubriques ---------- */
+      section.band {
+        padding: 72px 0;
+        border-top: 1px solid var(--ligne);
+      }
+
+      h2 {
+        font: 600 32px/1.2 var(--serif);
+      }
+
+      .intro {
+        margin-top: 10px;
+        max-width: 680px;
+        color: var(--creme-doux);
+      }
+
+      .features {
+        display: grid;
+        grid-template-columns: repeat(3, 1fr);
+        gap: 20px;
+        margin-top: 36px;
+      }
+
+      .feature {
+        padding: 22px;
+        border: 1px solid var(--ligne);
+        border-radius: 10px;
+        background: var(--nuit-clair);
+      }
+
+      .feature h3 {
+        font-size: 16px;
+        color: var(--or);
+      }
+
+      .feature p {
+        margin-top: 8px;
+        font-size: 14.5px;
+        color: var(--creme-doux);
+      }
+
+      .gallery {
+        display: grid;
+        gap: 36px;
+        max-width: 900px;
+        margin-top: 36px;
+      }
+
+      figcaption {
+        margin-top: 10px;
+        font-size: 13.5px;
+        color: var(--creme-doux);
+      }
+
+      .steps {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 24px;
+        margin-top: 36px;
+      }
+
+      .steps h3 {
+        font: 600 22px var(--serif);
+      }
+
+      .steps ol {
+        margin: 14px 0 0 20px;
+      }
+
+      .steps li {
+        margin-top: 8px;
+        color: var(--creme-doux);
+      }
+
+      .steps li strong {
+        color: var(--creme);
+      }
+
+      .note {
+        margin-top: 14px;
+        font-size: 14px;
+        color: var(--creme-doux);
+      }
+
+      kbd {
+        padding: 1px 6px;
+        border: 1px solid var(--ligne);
+        border-radius: 4px;
+        background: var(--nuit);
+        font: 600 13px var(--sans);
+        color: var(--or);
+      }
+
+      .faq {
+        margin-top: 28px;
+        max-width: 780px;
+      }
+
+      details {
+        border-bottom: 1px solid var(--ligne);
+        padding: 16px 0;
+      }
+
+      summary {
+        cursor: pointer;
+        font-weight: 600;
+      }
+
+      details p {
+        margin-top: 10px;
+        color: var(--creme-doux);
+      }
+
+      footer {
+        padding: 36px 0 48px;
+        border-top: 1px solid var(--ligne);
+        font-size: 13.5px;
+        color: var(--creme-doux);
+      }
+
+      footer p + p {
+        margin-top: 6px;
+      }
+
+      /* ---------- Téléphone et tablette ---------- */
+      @media (max-width: 860px) {
+        .hero .wrap {
+          grid-template-columns: 1fr;
+          gap: 36px;
+          padding-top: 40px;
+          padding-bottom: 48px;
+        }
+
+        h1 {
+          font-size: 36px;
+        }
+
+        .features,
+        .steps {
+          grid-template-columns: 1fr;
+        }
+
+        .top nav a {
+          display: none;
+        }
+
+        section.band {
+          padding: 56px 0;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="#"><img src="icon.png" alt="" />Glaux</a>
+        <nav>
+          <a href="#fonctions"><span data-lang="fr">Fonctions</span><span data-lang="en">Features</span></a>
+          <a href="#installer"><span data-lang="fr">Installer</span><span data-lang="en">Install</span></a>
+          <a href="#questions"><span data-lang="fr">Questions</span><span data-lang="en">FAQ</span></a>
+        </nav>
+        <button class="lang" id="lang" type="button" aria-label="Changer de langue / Change language">EN</button>
+      </div>
+    </header>
+
+    <main>
+      <!-- Accroche et téléchargement -->
+      <section class="hero">
+        <div class="wrap">
+          <div>
+            <h1 data-lang="fr">La zone euro <em>en un coup d'œil</em></h1>
+            <h1 data-lang="en">The euro area <em>at a glance</em></h1>
+            <p class="lead" data-lang="fr">
+              Taux de la BCE, inflation, chômage, PIB et taux souverains, dans la barre des menus du Mac ou la
+              barre des tâches de Windows. Données officielles de la BCE, sans compte ni pistage. Gratuit.
+            </p>
+            <p class="lead" data-lang="en">
+              ECB rates, inflation, unemployment, GDP and sovereign yields, in the Mac menu bar or the Windows
+              taskbar. Official ECB data, no account, no tracking. Free.
+            </p>
+
+            <div class="download" id="download">
+              <p class="mobile">
+                <span data-lang="fr">Glaux s'installe sur un ordinateur Mac ou Windows : ouvrez cette page depuis votre ordinateur, ou choisissez le fichier ci-dessous pour plus tard.</span>
+                <span data-lang="en">Glaux runs on a Mac or Windows computer: open this page on your computer, or pick the file below for later.</span>
+              </p>
+              <a class="button" id="dl-main" href="https://github.com/hugogodart/glaux/releases/latest"
+                ><span data-lang="fr" id="dl-main-fr">Télécharger Glaux</span
+                ><span data-lang="en" id="dl-main-en">Download Glaux</span></a
+              >
+              <p class="other" id="dl-other">
+                <a id="dl-mac" href="https://github.com/hugogodart/glaux/releases/latest">Mac</a> ·
+                <a id="dl-win" href="https://github.com/hugogodart/glaux/releases/latest">Windows</a>
+              </p>
+              <p class="meta">
+                <span data-lang="fr"><span class="version"></span>macOS 14 ou plus récent (puce Apple ou Intel) · Windows 10 ou 11 (64 bits)</span>
+                <span data-lang="en"><span class="version"></span>macOS 14 or later (Apple chip or Intel) · Windows 10 or 11 (64-bit)</span>
+              </p>
+            </div>
+          </div>
+          <img
+            class="shot"
+            src="eurusd.png"
+            width="1200"
+            height="675"
+            alt="Image exportée par Glaux : EUR/USD sur 5 ans, cours de référence de la BCE"
+          />
+        </div>
+      </section>
+
+      <!-- Fonctions -->
+      <section class="band" id="fonctions">
+        <div class="wrap">
+          <h2 data-lang="fr">Ce que fait Glaux</h2>
+          <h2 data-lang="en">What Glaux does</h2>
+          <p class="intro" data-lang="fr">
+            Un clic sur la chouette, ou <kbd>⌃⌥G</kbd> (<kbd>Ctrl+Alt+G</kbd> sous Windows) depuis n'importe quelle
+            app, et le tableau de bord s'ouvre. Un clic sur un indicateur affiche sa courbe sur 1 ou 5 ans.
+          </p>
+          <p class="intro" data-lang="en">
+            Click the owl, or press <kbd>⌃⌥G</kbd> (<kbd>Ctrl+Alt+G</kbd> on Windows) from any app, and the dashboard
+            opens. Click an indicator to see its 1- or 5-year chart.
+          </p>
+
+          <div class="features">
+            <div class="feature">
+              <h3 data-lang="fr">15 indicateurs au choix</h3>
+              <h3 data-lang="en">15 indicators to choose from</h3>
+              <p data-lang="fr">
+                Taux de dépôt, €STR, taux souverains à 10 ans, courbe des taux AAA, EUR/USD, inflation (globale,
+                sous-jacente, services), chômage, PIB, M3, crédit, taux directeur réel.
+              </p>
+              <p data-lang="en">
+                Deposit rate, €STR, 10-year sovereign yields, AAA yield curve, EUR/USD, inflation (headline, core,
+                services), unemployment, GDP, M3, bank lending, real policy rate.
+              </p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Zone euro ou pays par pays</h3>
+              <h3 data-lang="en">Euro area or country by country</h3>
+              <p data-lang="fr">
+                Inflation, chômage et PIB de 8 pays comparés à la zone euro ; taux à 10 ans et écarts de taux face
+                à l'Allemagne.
+              </p>
+              <p data-lang="en">
+                Inflation, unemployment and GDP for 8 countries against the euro area; 10-year yields and spreads
+                against Germany.
+              </p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Alertes et agenda</h3>
+              <h3 data-lang="en">Alerts and calendar</h3>
+              <p data-lang="fr">
+                Une notification quand la BCE change ses taux ou qu'un nouveau chiffre d'inflation ou de PIB est
+                publié ; dates de la prochaine décision de la BCE et des prochains chiffres d'Eurostat.
+              </p>
+              <p data-lang="en">
+                A notification when the ECB changes rates or a new inflation or GDP figure comes out; dates of the
+                next ECB decision and of Eurostat's next releases.
+              </p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Prêt pour LinkedIn</h3>
+              <h3 data-lang="en">Ready for LinkedIn</h3>
+              <p data-lang="fr">
+                Graphiques en portrait, paysage ou story, carrousel PDF, et tout l'historique dans Excel en un clic.
+              </p>
+              <p data-lang="en">
+                Charts in portrait, landscape or story format, a PDF carousel, and the full history in Excel in one
+                click.
+              </p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Note macro mensuelle</h3>
+              <h3 data-lang="en">Monthly macro note</h3>
+              <p data-lang="fr">
+                Les faits du mois rédigés à partir des données, chaque chiffre daté, à compléter avec votre analyse,
+                puis en PDF.
+              </p>
+              <p data-lang="en">
+                The month's key facts written from the data, every figure dated, to complete with your own analysis,
+                then as a PDF.
+              </p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Vos données restent chez vous</h3>
+              <h3 data-lang="en">Your data stays with you</h3>
+              <p data-lang="fr">
+                Pas de compte, pas de pistage. Glaux ne se connecte qu'à la BCE et à GitHub (mises à jour signées).
+                Elle fonctionne aussi hors ligne.
+              </p>
+              <p data-lang="en">
+                No account, no tracking. Glaux only connects to the ECB and to GitHub (signed updates). It also works
+                offline.
+              </p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Aperçu -->
+      <section class="band" id="apercu">
+        <div class="wrap">
+          <h2 data-lang="fr">Ce que vous pouvez publier</h2>
+          <h2 data-lang="en">What you can publish</h2>
+          <p class="intro" data-lang="fr">Images exportées telles quelles depuis Glaux, avec les données officielles de la BCE.</p>
+          <p class="intro" data-lang="en">Images exported as-is from Glaux, with official ECB data.</p>
+          <div class="gallery">
+            <figure>
+              <img
+                class="shot"
+                src="chomage-france.png"
+                width="1200"
+                height="675"
+                loading="lazy"
+                alt="Chômage en France sur 5 ans, comparé à la zone euro"
+              />
+              <figcaption data-lang="fr">Chômage en France sur 5 ans, zone euro en pointillés.</figcaption>
+              <figcaption data-lang="en">Unemployment in France over 5 years, euro area dashed.</figcaption>
+            </figure>
+            <figure>
+              <img
+                class="shot"
+                src="note-macro.jpg"
+                width="1652"
+                height="675"
+                loading="lazy"
+                alt="Note macro mensuelle : couverture, page des prix, page des taux"
+              />
+              <figcaption data-lang="fr">Note macro mensuelle : couverture et quatre chiffres clés, puis une page par thème.</figcaption>
+              <figcaption data-lang="en">Monthly macro note: cover with four key figures, then one page per theme.</figcaption>
+            </figure>
+          </div>
+        </div>
+      </section>
+
+      <!-- Installation -->
+      <section class="band" id="installer">
+        <div class="wrap">
+          <h2 data-lang="fr">Installer Glaux</h2>
+          <h2 data-lang="en">Install Glaux</h2>
+          <p class="intro" data-lang="fr">
+            Glaux n'est pas encore signée par Apple ni par Microsoft (certificats payants). Votre ordinateur demande
+            donc une confirmation à la première ouverture, une seule fois. Ensuite, les mises à jour s'installent
+            d'elles-mêmes.
+          </p>
+          <p class="intro" data-lang="en">
+            Glaux is not yet signed by Apple or Microsoft (paid certificates), so your computer asks you to confirm
+            the first time you open it, once. After that, updates install by themselves.
+          </p>
+          <div class="steps">
+            <div>
+              <h3>Mac</h3>
+              <ol data-lang="fr">
+                <li>Ouvrez le fichier <strong>.dmg</strong> et glissez Glaux dans <strong>Applications</strong>.</li>
+                <li>Ouvrez Glaux. macOS indique qu'il ne peut pas vérifier l'app : cliquez sur <strong>Terminé</strong>.</li>
+                <li>
+                  Ouvrez <strong>Réglages Système › Confidentialité et sécurité</strong>, descendez jusqu'à
+                  <strong>Sécurité</strong>, cliquez sur <strong>Ouvrir quand même</strong> à côté de Glaux, puis
+                  confirmez avec votre mot de passe.
+                </li>
+                <li>La chouette s'installe en haut à droite, dans la barre des menus. <kbd>⌃⌥G</kbd> l'ouvre de partout.</li>
+              </ol>
+              <ol data-lang="en">
+                <li>Open the <strong>.dmg</strong> file and drag Glaux into <strong>Applications</strong>.</li>
+                <li>Open Glaux. macOS says it cannot verify the app: click <strong>Done</strong>.</li>
+                <li>
+                  Open <strong>System Settings › Privacy &amp; Security</strong>, scroll down to <strong>Security</strong>,
+                  click <strong>Open Anyway</strong> next to Glaux, then confirm with your password.
+                </li>
+                <li>The owl sits at the top right, in the menu bar. <kbd>⌃⌥G</kbd> opens it from anywhere.</li>
+              </ol>
+              <p class="note" data-lang="fr">Sur macOS 14 Sonoma : Ctrl-clic sur Glaux dans Applications, puis <strong>Ouvrir</strong>.</p>
+              <p class="note" data-lang="en">On macOS 14 Sonoma: Control-click Glaux in Applications, then <strong>Open</strong>.</p>
+            </div>
+            <div>
+              <h3>Windows</h3>
+              <ol data-lang="fr">
+                <li>Lancez le fichier <strong>…_x64-setup.exe</strong>.</li>
+                <li>
+                  Si Windows affiche « Windows a protégé votre ordinateur », cliquez sur
+                  <strong>Informations complémentaires</strong>, puis sur <strong>Exécuter quand même</strong>.
+                </li>
+                <li>
+                  La chouette s'installe en bas à droite, près de l'horloge. Invisible ? Cliquez sur la flèche
+                  <strong>^</strong> et glissez-la dans la barre des tâches, ou utilisez <kbd>Ctrl+Alt+G</kbd>.
+                </li>
+              </ol>
+              <ol data-lang="en">
+                <li>Run the <strong>…_x64-setup.exe</strong> file.</li>
+                <li>
+                  If Windows shows "Windows protected your PC", click <strong>More info</strong>, then
+                  <strong>Run anyway</strong>.
+                </li>
+                <li>
+                  The owl sits at the bottom right, next to the clock. Can't see it? Click the <strong>^</strong> arrow
+                  and drag it onto the taskbar, or use <kbd>Ctrl+Alt+G</kbd>.
+                </li>
+              </ol>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Questions -->
+      <section class="band" id="questions">
+        <div class="wrap">
+          <h2 data-lang="fr">Questions</h2>
+          <h2 data-lang="en">Questions</h2>
+          <div class="faq" data-lang="fr">
+            <details>
+              <summary>Glaux est-elle vraiment gratuite ?</summary>
+              <p>Oui : pas d'abonnement, pas de publicité, pas de compte.</p>
+            </details>
+            <details>
+              <summary>D'où viennent les chiffres ?</summary>
+              <p>
+                De l'API officielle de la Banque centrale européenne, actualisée automatiquement. Les dates des
+                publications viennent des calendriers de la BCE et d'Eurostat. Chaque image exportée cite sa source.
+              </p>
+            </details>
+            <details>
+              <summary>Quelles données sur moi Glaux collecte-t-elle ?</summary>
+              <p>
+                Aucune. Pas de mesure d'audience, pas de pistage. Vos réglages et vos analyses restent sur votre
+                ordinateur. Le code est public sur GitHub : chacun peut le vérifier.
+              </p>
+            </details>
+            <details>
+              <summary>Pourquoi mon ordinateur affiche-t-il un avertissement ?</summary>
+              <p>
+                Parce que Glaux n'est pas encore signée par un certificat payant d'Apple ou de Microsoft. Les mises à
+                jour, elles, sont signées : Glaux vérifie chaque nouvelle version avant de l'installer.
+              </p>
+            </details>
+            <details>
+              <summary>Est-ce un conseil en investissement ?</summary>
+              <p>Non. Glaux présente des statistiques publiques ; elle ne recommande aucune décision financière.</p>
+            </details>
+            <details>
+              <summary>Qui développe Glaux ?</summary>
+              <p>
+                Hugo Godart, étudiant en M1 Finance, avec l'aide de l'IA. Une idée, un bug ? Écrivez-moi sur
+                <a href="https://github.com/hugogodart/glaux/issues">GitHub</a>.
+              </p>
+            </details>
+          </div>
+          <div class="faq" data-lang="en">
+            <details>
+              <summary>Is Glaux really free?</summary>
+              <p>Yes: no subscription, no ads, no account.</p>
+            </details>
+            <details>
+              <summary>Where do the figures come from?</summary>
+              <p>
+                From the European Central Bank's official API, refreshed automatically. Release dates come from the ECB
+                and Eurostat calendars. Every exported image cites its source.
+              </p>
+            </details>
+            <details>
+              <summary>What data does Glaux collect about me?</summary>
+              <p>
+                None. No analytics, no tracking. Your settings and analyses stay on your computer. The code is public
+                on GitHub for anyone to check.
+              </p>
+            </details>
+            <details>
+              <summary>Why does my computer show a warning?</summary>
+              <p>
+                Because Glaux is not yet signed with a paid Apple or Microsoft certificate. Updates are signed: Glaux
+                checks every new version before installing it.
+              </p>
+            </details>
+            <details>
+              <summary>Is this investment advice?</summary>
+              <p>No. Glaux presents public statistics; it does not recommend any financial decision.</p>
+            </details>
+            <details>
+              <summary>Who builds Glaux?</summary>
+              <p>
+                Hugo Godart, a master's student in finance, with the help of AI. An idea, a bug? Get in touch on
+                <a href="https://github.com/hugogodart/glaux/issues">GitHub</a>.
+              </p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>
+          © 2026 Hugo Godart ·
+          <a href="https://github.com/hugogodart/glaux"><span data-lang="fr">Code source sur GitHub</span><span data-lang="en">Source code on GitHub</span></a>
+        </p>
+        <p data-lang="fr">Données : Banque centrale européenne ; calendriers : BCE et Eurostat. Pas un conseil en investissement.</p>
+        <p data-lang="en">Data: European Central Bank; calendars: ECB and Eurostat. Not investment advice.</p>
+      </div>
+    </footer>
+
+    <script>
+      (() => {
+        const REPO = "hugogodart/glaux";
+        const RELEASES = `https://github.com/${REPO}/releases/latest`;
+
+        // ---------- Langue : choix enregistré, sinon celle du navigateur ----------
+        const root = document.documentElement;
+        const button = document.getElementById("lang");
+        let saved = null;
+        try {
+          saved = localStorage.getItem("glaux-lang");
+        } catch {}
+        const setLang = (lang) => {
+          root.lang = lang;
+          button.textContent = lang === "fr" ? "EN" : "FR";
+          document.title =
+            lang === "fr" ? "Glaux · La zone euro en un coup d'œil" : "Glaux · The euro area at a glance";
+        };
+        const browserLang = (navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+        setLang(saved === "fr" || saved === "en" ? saved : browserLang);
+        button.addEventListener("click", () => {
+          const next = root.lang === "fr" ? "en" : "fr";
+          setLang(next);
+          try {
+            localStorage.setItem("glaux-lang", next);
+          } catch {}
+        });
+
+        // ---------- Système du visiteur : bouton principal adapté ----------
+        const ua = navigator.userAgent;
+        const touchMac = /Macintosh/.test(ua) && navigator.maxTouchPoints > 1; // iPad
+        const system = /iPhone|iPad|iPod|Android/i.test(ua) || touchMac
+          ? "mobile"
+          : /Mac/.test(ua)
+            ? "mac"
+            : /Win/.test(ua)
+              ? "windows"
+              : "other";
+        const links = { mac: RELEASES, windows: RELEASES };
+        const labels = {
+          mac: { fr: "Télécharger pour Mac", en: "Download for Mac" },
+          windows: { fr: "Télécharger pour Windows", en: "Download for Windows" },
+        };
+        const main = document.getElementById("dl-main");
+        const render = () => {
+          document.getElementById("dl-mac").href = links.mac;
+          document.getElementById("dl-win").href = links.windows;
+          if (system === "mac" || system === "windows") {
+            main.href = links[system];
+            document.getElementById("dl-main-fr").textContent = labels[system].fr;
+            document.getElementById("dl-main-en").textContent = labels[system].en;
+          } else {
+            // Téléphone ou autre système : pas de bouton principal, les deux fichiers au choix.
+            main.style.display = "none";
+          }
+        };
+        if (system === "mobile") document.getElementById("download").classList.add("is-mobile");
+        render();
+
+        // ---------- Dernière version publiée (sinon : page Releases) ----------
+        fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+          headers: { Accept: "application/vnd.github+json" },
+        })
+          .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
+          .then((release) => {
+            const asset = (suffix) => release.assets.find((a) => a.name.endsWith(suffix));
+            const dmg = asset("_universal.dmg");
+            const exe = asset("_x64-setup.exe");
+            if (dmg) links.mac = dmg.browser_download_url;
+            if (exe) links.windows = exe.browser_download_url;
+            const version = String(release.tag_name || "").replace(/^v/, "");
+            if (version) {
+              for (const node of document.querySelectorAll(".version")) {
+                node.textContent = `Version ${version} · `;
+              }
+            }
+            render();
+          })
+          .catch(() => {});
+      })();
+    </script>
+  </body>
+</html>

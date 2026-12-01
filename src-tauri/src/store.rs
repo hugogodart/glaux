@@ -18,7 +18,7 @@ use chrono::{Local, Months, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::agenda::{self, agenda_view, due_reminders, AgendaView, Calendar};
-use crate::alerts::{new_inflation_alert, rate_change_alert, Alert};
+use crate::alerts::{new_gdp_alert, new_inflation_alert, rate_change_alert, Alert};
 use crate::data::{
     history, real_rate, sparkline, spread, summarize, Frequency, Observation, Summary,
 };
@@ -639,6 +639,7 @@ impl Store {
             // pas d'alerte pour des données que l'utilisateur n'avait jamais vues).
             let previous_rate = cached(&cache, "deposit_rate").last().cloned();
             let previous_inflation = cached(&cache, "hicp").last().cloned();
+            let previous_gdp = cached(&cache, "gdp_qoq").last().cloned();
 
             cache.version = CACHE_VERSION;
             for series in fresh {
@@ -651,6 +652,10 @@ impl Store {
             }
             if let Some(old) = previous_inflation {
                 alerts.extend(new_inflation_alert(&old, cached(&cache, "hicp"), lang));
+            }
+            if let Some(old) = previous_gdp {
+                let annual = cached(&cache, "gdp_yoy").last();
+                alerts.extend(new_gdp_alert(&old, cached(&cache, "gdp_qoq"), annual, lang));
             }
             if errors.is_empty() {
                 cache.last_success = Some(Utc::now().timestamp());
