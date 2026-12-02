@@ -60,10 +60,39 @@ const FORMATS: Record<string, Format> = {
   spread_pt: { kind: "bp", decimals: 2, monthly: true },
   spread_be: { kind: "bp", decimals: 2, monthly: true },
   spread_nl: { kind: "bp", decimals: 2, monthly: true },
+  // États-Unis (v0.8) : comparés à la zone euro (US_REFERENCE).
+  us_policy_rate: { kind: "rate", decimals: 2, monthly: false, step: true },
+  us_cpi: { kind: "rate", decimals: 1, monthly: true },
+  us_unemployment: { kind: "rate", decimals: 1, monthly: true },
+  us_yield_10y: { kind: "rate", decimals: 2, monthly: true },
 };
 
 const TEXTS: Record<Lang, Record<string, Texts>> = {
   fr: {
+    us_policy_rate: {
+      label: "Taux de la Fed",
+      hint: "Haut de la fourchette cible des fonds fédéraux, fixée par la Réserve fédérale (données de la Fed de New York).",
+      explanation:
+        "Le taux directeur américain, comparé au taux de dépôt de la BCE (pointillés). L'écart entre les deux pèse sur l'euro face au dollar.",
+    },
+    us_cpi: {
+      label: "Inflation États-Unis",
+      hint: "Prix à la consommation (CPI-U), sur 1 an, calculé par Glaux sur l'indice du Bureau of Labor Statistics.",
+      explanation:
+        "Comparée à l'inflation de la zone euro (pointillés). Le CPI américain compte les loyers imputés des propriétaires, l'IPCH européen non.",
+    },
+    us_unemployment: {
+      label: "Chômage États-Unis",
+      hint: "Taux de chômage, 16 ans et plus, corrigé des variations saisonnières (Bureau of Labor Statistics).",
+      explanation:
+        "Comparé au chômage de la zone euro (pointillés, 15-74 ans). Un marché du travail tendu pousse la Fed à garder des taux élevés.",
+    },
+    us_yield_10y: {
+      label: "Taux 10 ans États-Unis",
+      hint: "Rendement des emprunts d'État américains à 10 ans, moyenne mensuelle (données de marché publiées par la BCE).",
+      explanation:
+        "Comparé au Bund allemand à 10 ans (pointillés). L'écart reflète surtout la différence de politique monétaire et de croissance.",
+    },
     deposit_rate: {
       label: "Taux de dépôt BCE",
       hint: "Taux de la facilité de dépôt : le taux directeur de référence de la BCE.",
@@ -232,6 +261,30 @@ const TEXTS: Record<Lang, Record<string, Texts>> = {
     },
   },
   en: {
+    us_policy_rate: {
+      label: "Fed funds rate",
+      hint: "Upper limit of the federal funds target range set by the Federal Reserve (New York Fed data).",
+      explanation:
+        "The US policy rate, compared with the ECB deposit rate (dashed). The gap between the two weighs on the euro against the dollar.",
+    },
+    us_cpi: {
+      label: "US inflation",
+      hint: "Consumer prices (CPI-U), year on year, computed by Glaux from the Bureau of Labor Statistics index.",
+      explanation:
+        "Compared with euro area inflation (dashed). The US CPI includes owners' equivalent rent; the euro area HICP does not.",
+    },
+    us_unemployment: {
+      label: "US unemployment",
+      hint: "Unemployment rate, ages 16 and over, seasonally adjusted (Bureau of Labor Statistics).",
+      explanation:
+        "Compared with euro area unemployment (dashed, ages 15–74). A tight labour market keeps the Fed cautious about cutting rates.",
+    },
+    us_yield_10y: {
+      label: "US 10-year yield",
+      hint: "US government 10-year bond yield, monthly average (market data published by the ECB).",
+      explanation:
+        "Compared with the German 10-year Bund (dashed). The gap mostly reflects differences in monetary policy and growth.",
+    },
     deposit_rate: {
       label: "ECB deposit rate",
       hint: "Deposit facility rate: the ECB's main policy rate.",
@@ -406,6 +459,39 @@ export function displayFor(id: string): Display | undefined {
   const texts = TEXTS[lang()][id];
   if (format && texts) return { ...format, ...texts };
   return countryDisplay(id);
+}
+
+// ---------- États-Unis (v0.8) ----------
+// Chaque série américaine est comparée à son équivalent européen, en pointillés (vue détail,
+// image exportée) : taux de la Fed / taux de dépôt, CPI / IPCH, chômage, 10 ans / Bund.
+
+export const US_REFERENCE: Record<string, string> = {
+  us_policy_rate: "deposit_rate",
+  us_cpi: "hicp",
+  us_unemployment: "unemployment",
+  us_yield_10y: "yield_de",
+};
+
+/** Indicateur de la rubrique « États-Unis ». */
+export function isUs(id: string): boolean {
+  return id in US_REFERENCE;
+}
+
+/** Nom de la courbe de comparaison : « Allemagne » pour le 10 ans, sinon « zone euro ». */
+export function usReferenceName(id: string): string {
+  if (US_REFERENCE[id] === "yield_de") return COUNTRY_NAMES[lang()].de;
+  return countryName(undefined).toLowerCase();
+}
+
+/** Bas de l'image exportée : source de la série américaine, puis celle de la comparaison. */
+export function usSource(id: string): string {
+  const fr = lang() === "fr";
+  const origin: Record<string, [string, string]> = {
+    us_policy_rate: ["Réserve fédérale de New York", "Federal Reserve Bank of New York"],
+    us_yield_10y: ["BCE (données de marché)", "ECB (market data)"],
+  };
+  const [frName, enName] = origin[id] ?? ["Bureau of Labor Statistics", "Bureau of Labor Statistics"];
+  return fr ? `Sources : ${frName} ; zone euro : BCE` : `Sources: ${enName}; euro area: ECB`;
 }
 
 // ---------- Zone euro ou par pays ----------

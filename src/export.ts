@@ -24,7 +24,15 @@ import {
   shortValue,
 } from "./format";
 import { locale, t } from "./i18n";
-import { curveDisplay, curveSlopeDisplay, type Display, type GroupDisplay, type GroupMember } from "./indicators";
+import {
+  curveDisplay,
+  curveSlopeDisplay,
+  isUs,
+  usSource,
+  type Display,
+  type GroupDisplay,
+  type GroupMember,
+} from "./indicators";
 import type { AgendaData, IndicatorView, Observation } from "./types";
 
 export type ExportFormat = "portrait" | "landscape" | "story";
@@ -180,7 +188,7 @@ function newCanvas(layout: Layout): { canvas: HTMLCanvasElement; ctx: CanvasRend
 }
 
 /** En-tête : marque + date du jour, filet or. */
-function drawHeader(ctx: CanvasRenderingContext2D, layout: Layout): void {
+function drawHeader(ctx: CanvasRenderingContext2D, layout: Layout, tagline = t().tagline): void {
   const { margin, width, header } = layout;
   ctx.textAlign = "left";
   ctx.fillStyle = COLORS.or;
@@ -189,7 +197,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, layout: Layout): void {
   const brandWidth = ctx.measureText("Glaux").width;
   ctx.fillStyle = COLORS.cremeDoux;
   ctx.font = `${header.tag}px ${SANS}`;
-  ctx.fillText(t().tagline, margin + brandWidth + header.tag * 0.65, header.y - 2);
+  ctx.fillText(tagline, margin + brandWidth + header.tag * 0.65, header.y - 2);
   ctx.textAlign = "right";
   ctx.fillText(
     new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date()),
@@ -266,24 +274,24 @@ function drawChartBlock(
 }
 
 /** Explication puis pied de page : source et marque. */
-function drawFooter(ctx: CanvasRenderingContext2D, layout: Layout, explanation: string): void {
+function drawFooter(ctx: CanvasRenderingContext2D, layout: Layout, explanation: string, source = t().source): void {
   const { explanation: block } = layout;
   ctx.textAlign = "left";
   ctx.fillStyle = COLORS.creme;
   ctx.font = `${block.size}px ${SANS}`;
   drawBlock(ctx, explanation, block);
-  drawSourceLine(ctx, layout);
+  drawSourceLine(ctx, layout, source);
 }
 
-/** Bas de page : filet, source (BCE) à gauche, marque à droite. */
-function drawSourceLine(ctx: CanvasRenderingContext2D, layout: Layout): void {
+/** Bas de page : filet, source (BCE, ou sources d'une série américaine) à gauche, marque à droite. */
+function drawSourceLine(ctx: CanvasRenderingContext2D, layout: Layout, source = t().source): void {
   const { margin, width, footer } = layout;
   ctx.textAlign = "left";
   ctx.fillStyle = COLORS.ligne;
   ctx.fillRect(margin, footer.rule, width - 2 * margin, 2);
   ctx.fillStyle = COLORS.cremeDoux;
   ctx.font = `${footer.size}px ${SANS}`;
-  ctx.fillText(t().source, margin, footer.y);
+  ctx.fillText(source, margin, footer.y);
   ctx.textAlign = "right";
   ctx.fillStyle = COLORS.or;
   ctx.font = `600 ${footer.brand}px ${SERIF}`;
@@ -329,13 +337,17 @@ export async function renderExportImage(
   months: number,
   agenda: AgendaData | undefined,
   format: ExportFormat,
-  /** Indicateur d'un pays : titre avec le pays, zone euro en pointillés. */
-  country?: { title: string; reference: Observation[] },
+  /**
+   * Comparaison en pointillés : zone euro pour un pays (titre avec le pays), équivalent
+   * européen pour une série américaine (`dashedLabel` : « pointillés : Allemagne »).
+   */
+  country?: { title: string; reference: Observation[]; dashedLabel?: string },
   encoding: Encoding = "png",
 ): Promise<Uint8Array> {
   const layout = LAYOUTS[format];
   const { canvas, ctx } = newCanvas(layout);
-  drawHeader(ctx, layout);
+  const us = isUs(indicator.id);
+  drawHeader(ctx, layout, us ? t().usTagline : undefined);
   drawTitle(ctx, layout, country?.title ?? display.label, display.hint);
 
   // Valeur, puis variation et date de la donnée (sur deux lignes si besoin).
@@ -357,8 +369,8 @@ export async function renderExportImage(
   // Pays : zone euro en pointillés, dessinée d'abord pour rester sous la courbe du pays.
   const series: ChartSeries[] = [{ points, color: COLORS.or }];
   if (country) series.unshift({ points: country.reference, color: COLORS.cremeDoux, dashed: true });
-  drawChartBlock(ctx, layout, series, display, months, country ? t().euroDashed : undefined);
-  drawFooter(ctx, layout, display.explanation);
+  drawChartBlock(ctx, layout, series, display, months, country ? (country.dashedLabel ?? t().euroDashed) : undefined);
+  drawFooter(ctx, layout, display.explanation, us ? usSource(indicator.id) : undefined);
   return encode(canvas, encoding);
 }
 

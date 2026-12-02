@@ -40,7 +40,7 @@ impl SeriesDef {
 ///   servent aussi aux écarts de taux (calculés dans store.rs) ;
 /// - les taux de la courbe AAA (3 mois → 30 ans), affichés ensemble sur la ligne
 ///   « Courbe des taux ».
-pub const SERIES: [SeriesDef; 32] = [
+pub const SERIES: [SeriesDef; 33] = [
     // Taux de la facilité de dépôt : le taux directeur de référence de la BCE.
     SeriesDef {
         id: "deposit_rate",
@@ -321,6 +321,16 @@ pub const SERIES: [SeriesDef; 32] = [
     },
     // Taux d'emprunt à 10 ans par pays : statistiques de convergence (critères de Maastricht),
     // moyennes mensuelles publiées par la BCE, environ 3 semaines après la fin du mois.
+    // États-Unis (v0.8) : taux souverain à 10 ans, moyenne mensuelle (jeu FM de la BCE, même
+    // fournisseur que les taux de marché de la zone euro). Comparé au Bund allemand.
+    SeriesDef {
+        id: "us_yield_10y",
+        flow: "FM",
+        key: "M.US.USD.4F.BB.US10YT_RR.YLDA",
+        frequency: Frequency::Monthly,
+        step: false,
+        shown: true,
+    },
 ];
 
 /// Pays proposés pour les indicateurs « zone euro ou par pays » (codes ISO en minuscules,
@@ -439,8 +449,12 @@ pub struct SeriesInfo {
     pub step: bool,
 }
 
-/// Clé, fréquence et forme d'une série de `SERIES` ou de `BY_COUNTRY` (None : inconnue).
+/// Clé, fréquence et forme d'une série de `SERIES`, de `BY_COUNTRY` ou des États-Unis
+/// (usa.rs ; None : inconnue).
 pub fn series_info(id: &str) -> Option<SeriesInfo> {
+    if let Some(info) = crate::usa::series_info(id) {
+        return Some(info);
+    }
     if let Some(def) = SERIES.iter().find(|d| d.id == id) {
         return Some(SeriesInfo {
             key: def.full_key(),
@@ -851,7 +865,7 @@ mod tests {
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), total);
-        assert_eq!(total, 32 + 6 * 8);
+        assert_eq!(total, 33 + 6 * 8);
         // Chaque indicateur par pays a sa série zone euro, de même fréquence.
         for def in &BY_COUNTRY {
             let euro = SERIES.iter().find(|s| s.id == def.base).unwrap();
@@ -917,9 +931,9 @@ mod tests {
     #[test]
     fn requetes_groupees() {
         let plan = downloads();
-        // 5 séries seules + 10 groupes (inflation, sous-jacente, services, chômage — zone euro
-        // et pays —, PIB zone euro, taux par pays, courbe, crédit, PIB des pays sur 1 trimestre
-        // et sur 1 an) = 15 requêtes.
+        // 6 séries seules (dont le taux à 10 ans américain) + 10 groupes (inflation,
+        // sous-jacente, services, chômage — zone euro et pays —, PIB zone euro, taux par pays,
+        // courbe, crédit, PIB des pays sur 1 trimestre et sur 1 an) = 16 requêtes BCE.
         let names: Vec<_> = plan.iter().map(|d| d.name).collect();
         assert_eq!(
             names,
@@ -937,6 +951,7 @@ mod tests {
                 "eurusd",
                 "m3",
                 "loans",
+                "us_yield_10y",
                 "gdp_qoq_countries",
                 "gdp_yoy_countries"
             ]

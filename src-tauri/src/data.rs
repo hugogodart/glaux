@@ -180,12 +180,17 @@ pub fn sparkline(observations: &[Observation], frequency: Frequency, today: Naiv
 /// - série quotidienne : 1 point par jour jusqu'à 1 an, 1 point par semaine au-delà
 ///   (≈ 260 points sur 5 ans : courbe nette et légère) ; chaque point est la valeur
 ///   en vigueur ce jour-là, ce qui garde la forme en escalier du taux directeur ;
-/// - série mensuelle ou trimestrielle : les périodes publiées sur la période.
+/// - série mensuelle ou trimestrielle : les périodes publiées sur la période ;
+/// - `until` : fin de la période imposée pour une série mensuelle ou trimestrielle. Pour
+///   comparer deux séries (pays et zone euro, États-Unis et zone euro) sur la même fenêtre,
+///   celle de la donnée la plus récente des deux : sinon la moins à jour commencerait plus
+///   tôt sur le graphique. None : dernière donnée de la série.
 pub fn history(
     observations: &[Observation],
     frequency: Frequency,
     months: u32,
     today: NaiveDate,
+    until: Option<NaiveDate>,
 ) -> Vec<Observation> {
     let Some(latest) = observations.last() else {
         return Vec::new();
@@ -220,11 +225,13 @@ pub fn history(
                 .collect()
         }
         Frequency::Monthly | Frequency::Quarterly => {
-            let last = parse_period(&latest.date).unwrap_or(today);
+            let last = until
+                .or_else(|| parse_period(&latest.date))
+                .unwrap_or(today);
             let start = last.checked_sub_months(Months::new(months)).unwrap_or(last);
             observations
                 .iter()
-                .filter(|o| parse_period(&o.date).is_some_and(|d| d >= start))
+                .filter(|o| parse_period(&o.date).is_some_and(|d| d >= start && d <= last))
                 .cloned()
                 .collect()
         }
@@ -416,12 +423,12 @@ mod tests {
         let data = [obs("2020-01-01", 1.0), obs("2026-11-20", 2.0)];
         let today = day("2026-11-24");
 
-        let one_year = history(&data, Frequency::Daily, 12, today);
+        let one_year = history(&data, Frequency::Daily, 12, today, None);
         assert_eq!(one_year.len(), 366); // du 24/11/2025 au 24/11/2026 inclus
         assert_eq!(one_year.first().unwrap().date, "2025-11-24");
         assert_eq!(one_year.last().unwrap(), &obs("2026-11-24", 2.0));
 
-        let five_years = history(&data, Frequency::Daily, 60, today);
+        let five_years = history(&data, Frequency::Daily, 60, today, None);
         assert_eq!(five_years.len(), 261); // un point par semaine
         assert_eq!(five_years.last().unwrap().date, "2026-11-24");
         assert_eq!(five_years.first().unwrap().value, 1.0);
@@ -433,11 +440,21 @@ mod tests {
             .map(|m| obs(&format!("2025-{m:02}"), m as f64))
             .chain([obs("2026-01", 13.0)])
             .collect();
-        let h = history(&data, Frequency::Monthly, 6, day("2026-11-24"));
+        let h = history(&data, Frequency::Monthly, 6, day("2026-11-24"), None);
         // De juillet 2025 à janvier 2026 inclus.
         assert_eq!(h.len(), 7);
         assert_eq!(h.first().unwrap().date, "2025-07");
-        assert!(history(&[], Frequency::Monthly, 6, day("2026-11-24")).is_empty());
+        assert!(history(&[], Frequency::Monthly, 6, day("2026-11-24"), None).is_empty());
+        // Comparaison : fenêtre de la série la plus récente (novembre) pour une série arrêtée
+        // en octobre, qui commence alors au même mois que l'autre.
+        let compared = history(
+            &data,
+            Frequency::Monthly,
+            6,
+            day("2026-11-24"),
+            Some(day("2026-11-01")),
+        );
+        assert!(compared.iter().all(|o| o.date.as_str() >= "2026-05"));
     }
 
     #[test]
@@ -528,7 +545,7 @@ mod tests {
             vec![0.3, 0.2, 0.0, 0.6, 0.4]
         );
         assert_eq!(
-            history(&data, Frequency::Quarterly, 6, day("2026-11-27")).len(),
+            history(&data, Frequency::Quarterly, 6, day("2026-11-27"), None).len(),
             3
         );
     }

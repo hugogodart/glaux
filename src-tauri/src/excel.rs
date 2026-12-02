@@ -1,7 +1,8 @@
 // Export Excel des historiques (bouton du panneau) : un fichier .xlsx construit à partir du
 // cache, sans réseau, avec ces feuilles :
-// - « Quotidien » : taux de dépôt, €STR, taux souverain 10 ans, EUR/USD, pente ;
-// - « Mensuel » : inflation, chômage, taux réel, taux 10 ans par pays, écarts avec l'Allemagne ;
+// - « Quotidien » : taux de dépôt, €STR, taux souverain 10 ans, EUR/USD, pente, taux de la Fed ;
+// - « Mensuel » : inflation, chômage, taux réel, taux 10 ans par pays, écarts avec l'Allemagne,
+//   inflation, chômage et taux à 10 ans des États-Unis ;
 // - « Par pays » : inflation (totale, sous-jacente, services) et chômage des 8 pays ;
 // - « Trimestriel » : croissance du PIB (sur 1 trimestre, sur 1 an), zone euro et 8 pays ;
 // - « Courbe des taux AAA » : taux de chaque échéance ;
@@ -66,7 +67,7 @@ const fn calc(def: ColumnDef, formula_fr: &'static str, formula_en: &'static str
     }
 }
 
-const DAILY: [ColumnDef; 5] = [
+const DAILY: [ColumnDef; 6] = [
     col(
         "deposit_rate",
         "Taux de dépôt BCE (%)",
@@ -100,9 +101,20 @@ const DAILY: [ColumnDef; 5] = [
         "Taux AAA à 10 ans − taux AAA à 2 ans (courbe de la BCE), en points de base",
         "AAA 10-year rate − AAA 2-year rate (ECB yield curve), in basis points",
     ),
+    calc(
+        col(
+            "us_policy_rate",
+            "Taux de la Fed, haut de la fourchette cible (%)",
+            "Fed funds target range, upper limit (%)",
+            Unit::Percent,
+            2,
+        ),
+        "Réserve fédérale de New York (markets.newyorkfed.org) : haut de la fourchette cible des fonds fédéraux",
+        "Federal Reserve Bank of New York (markets.newyorkfed.org): upper limit of the federal funds target range",
+    ),
 ];
 
-const MONTHLY: [ColumnDef; 23] = [
+const MONTHLY: [ColumnDef; 26] = [
     col(
         "hicp",
         "Inflation sur 1 an (%)",
@@ -296,6 +308,36 @@ const MONTHLY: [ColumnDef; 23] = [
         "Taux 10 ans Pays-Bas − taux 10 ans Allemagne, en points de base",
         "10-year yield Netherlands − Germany, in basis points",
     ),
+    // États-Unis (v0.8)
+    calc(
+        col(
+            "us_cpi",
+            "États-Unis : inflation sur 1 an (%)",
+            "United States: inflation, year on year (%)",
+            Unit::Percent,
+            1,
+        ),
+        "Indice CPI-U du Bureau of Labor Statistics (CUUR0000SA0) : indice / indice un an plus tôt − 1",
+        "Bureau of Labor Statistics CPI-U index (CUUR0000SA0): index / index a year earlier − 1",
+    ),
+    calc(
+        col(
+            "us_unemployment",
+            "États-Unis : chômage (%)",
+            "United States: unemployment (%)",
+            Unit::Percent,
+            1,
+        ),
+        "Bureau of Labor Statistics (LNS14000000) : 16 ans et plus, corrigé des variations saisonnières",
+        "Bureau of Labor Statistics (LNS14000000): 16 and over, seasonally adjusted",
+    ),
+    col(
+        "us_yield_10y",
+        "États-Unis : taux à 10 ans, moyenne mensuelle (%)",
+        "United States: 10-year yield, monthly average (%)",
+        Unit::Percent,
+        2,
+    ),
 ];
 
 /// Présentation des dates en colonne A.
@@ -455,8 +497,8 @@ fn write_sources(
         1,
         0,
         lang.pick(
-            "Source : Banque centrale européenne, ECB Data Portal (data.ecb.europa.eu).",
-            "Source: European Central Bank, ECB Data Portal (data.ecb.europa.eu).",
+            "Sources : Banque centrale européenne, ECB Data Portal (data.ecb.europa.eu) ; États-Unis : Réserve fédérale de New York et Bureau of Labor Statistics.",
+            "Sources: European Central Bank, ECB Data Portal (data.ecb.europa.eu); United States: Federal Reserve Bank of New York and Bureau of Labor Statistics.",
         ),
     )?;
     sheet.write_string(
@@ -469,8 +511,13 @@ fn write_sources(
     )?;
 
     let titles = lang.pick(
-        ["Feuille", "Colonne", "Série BCE ou calcul", "Unité"],
-        ["Sheet", "Column", "ECB series or calculation", "Unit"],
+        ["Feuille", "Colonne", "Série BCE, source ou calcul", "Unité"],
+        [
+            "Sheet",
+            "Column",
+            "ECB series, source or calculation",
+            "Unit",
+        ],
     );
     for (c, title) in titles.iter().enumerate() {
         sheet.write_string_with_format(4, c as u16, *title, &header)?;

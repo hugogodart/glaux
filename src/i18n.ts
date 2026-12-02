@@ -76,6 +76,12 @@ const fr = {
 
   // Liste
   derivedSection: "Calculés par Glaux",
+  usSection: "États-Unis",
+  usHint: "Comparés à la zone euro : ouvrez un indicateur, la zone euro est en pointillés.",
+  usName: "États-Unis",
+  usTagline: "États-Unis",
+  /** Légende de la courbe de comparaison : « pointillés : Allemagne ». */
+  dashedOf: (name: string) => `pointillés : ${name}`,
   euroSection: "Zone euro",
   euroHint: "Indicateurs de la zone euro dans son ensemble (taux de la BCE, marchés, monnaie et crédit).",
   countrySection: "Zone euro ou par pays",
@@ -189,6 +195,8 @@ const fr = {
   endTitle: "Sources et méthode",
   endSources: (downloaded: string) =>
     `Données : Banque centrale européenne, API publique (data.ecb.europa.eu), téléchargées le ${downloaded}.`,
+  endUsSources:
+    "États-Unis : taux de la Fed publié par la Réserve fédérale de New York (markets.newyorkfed.org), inflation et chômage par le Bureau of Labor Statistics (api.bls.gov, inflation sur 1 an calculée par Glaux sur l'indice CPI-U), taux à 10 ans par la BCE.",
   endComputed:
     "Calculés par Glaux : taux directeur réel = taux de dépôt − inflation ; pente 2-10 ans = taux AAA à 10 ans − taux AAA à 2 ans ; écarts = taux à 10 ans du pays − taux allemand.",
   endMonthly:
@@ -292,6 +300,11 @@ const en: Strings = {
   updateFailed: (error) => `Update failed (${error}). Click to try again.`,
 
   derivedSection: "Computed by Glaux",
+  usSection: "United States",
+  usHint: "Compared with the euro area: open an indicator, the euro area is dashed.",
+  usName: "United States",
+  usTagline: "United States",
+  dashedOf: (name) => `dashed: ${name}`,
   euroSection: "Euro area",
   euroHint: "Indicators for the euro area as a whole (ECB rates, markets, money and credit).",
   countrySection: "Euro area or by country",
@@ -393,6 +406,8 @@ const en: Strings = {
   endTitle: "Sources and method",
   endSources: (downloaded) =>
     `Data: European Central Bank, public API (data.ecb.europa.eu), downloaded on ${downloaded}.`,
+  endUsSources:
+    "United States: Fed rate from the Federal Reserve Bank of New York (markets.newyorkfed.org), inflation and unemployment from the Bureau of Labor Statistics (api.bls.gov, year-on-year inflation computed by Glaux from the CPI-U index), 10-year yield from the ECB.",
   endComputed:
     "Computed by Glaux: real policy rate = deposit rate − inflation; 2-10Y slope = AAA 10-year yield − AAA 2-year yield; spreads = country 10-year yield − German yield.",
   endMonthly:

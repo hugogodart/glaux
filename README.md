@@ -39,6 +39,7 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Notifications when the ECB changes rates or a new inflation or GDP figure comes out
 - Global shortcut ⌃⌥G (Mac) / Ctrl+Alt+G (Windows) to open the panel from any app, even when the icon is hidden by the notch or in the Windows overflow area
 - Opens at login (optional, set on first launch or from the icon's menu)
+- United States section (optional, off by default): Fed funds rate, US inflation, US unemployment and 10-year Treasury yield, each charted against its euro area counterpart (deposit rate, HICP, unemployment, German Bund)
 - Works offline with the last downloaded data
 - Signed automatic updates
 
@@ -74,6 +75,7 @@ Glaux then opens its panel with a short welcome screen. If its icon is not visib
 
 - No account, no analytics, no tracking.
 - Glaux only connects to the ECB Data Portal (data, at most every 6 hours) and to GitHub (every 6 hours, to check whether a new version exists and to read the ECB, inflation and GDP release calendar).
+- Only if you show the United States section, it also connects to the Federal Reserve Bank of New York (Fed rate) and the US Bureau of Labor Statistics (inflation, unemployment), at most every 2 hours.
 - Data and settings stay on your computer.
 
 ## Build from source

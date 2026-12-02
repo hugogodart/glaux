@@ -12,7 +12,7 @@ use std::fs;
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use chrono::{Local, Months, NaiveDate, NaiveTime, Utc};
 use serde::{Deserialize, Serialize};
@@ -20,11 +20,12 @@ use serde::{Deserialize, Serialize};
 use crate::agenda::{self, agenda_view, due_reminders, AgendaView, Calendar};
 use crate::alerts::{new_gdp_alert, new_inflation_alert, rate_change_alert, Alert};
 use crate::data::{
-    history, real_rate, sparkline, spread, summarize, Frequency, Observation, Summary,
+    history, parse_period, real_rate, sparkline, spread, summarize, Frequency, Observation, Summary,
 };
 use crate::ecb::{self, BY_COUNTRY, COUNTRIES, SERIES};
 use crate::i18n::Lang;
 use crate::note::{self, NoteView, MAX_ANALYSIS_CHARS};
+use crate::usa::{self, US_ROWS, US_SERIES};
 
 /// Au-delà de cet âge, les données sont retéléchargées.
 pub const MAX_AGE: Duration = Duration::from_secs(6 * 60 * 60);
@@ -34,6 +35,10 @@ const HISTORY_MONTHS: u32 = 5 * 12 + 1;
 
 /// Période maximale affichable dans la vue détail.
 pub const MAX_DETAIL_MONTHS: u32 = 5 * 12;
+
+/// Données américaines (usa.rs) : au plus une demande toutes les 2 h, même si l'utilisateur
+/// actualise plus souvent. L'API du BLS sans inscription accepte 25 requêtes par jour.
+const US_MIN_INTERVAL: Duration = Duration::from_secs(2 * 60 * 60);
 
 /// Téléchargements simultanés (29 séries : une à une, l'actualisation prendrait trop longtemps).
 const PARALLEL_DOWNLOADS: usize = 4;
@@ -127,8 +132,13 @@ const DERIVED: [(&str, Frequency); 9] = [
 /// Lignes masquées tant que l'utilisateur ne les affiche pas (écran « Indicateurs affichés ») :
 /// 9 lignes par défaut, l'essentiel sans faire défiler le panneau. €STR (proche du taux de
 /// dépôt), taux à 10 ans par pays (les écarts avec l'Allemagne disent l'essentiel) et pente
-/// 2-10 ans (visible sur la ligne de la courbe) : masqués depuis la v0.6.
-const DEFAULT_HIDDEN: [&str; 9] = [
+/// 2-10 ans (visible sur la ligne de la courbe) : masqués depuis la v0.6. Rubrique
+/// « États-Unis » (v0.8) : masquée, à afficher au besoin.
+const DEFAULT_HIDDEN: [&str; 13] = [
+    "us_policy_rate",
+    "us_cpi",
+    "us_unemployment",
+    "us_yield_10y",
     "estr",
     "yields",
     "slope",
@@ -213,6 +223,7 @@ pub fn default_rows() -> Vec<&'static str> {
     let mut rows: Vec<&'static str> = Vec::new();
     let candidates = SERIES
         .iter()
+        .filter(|def| !US_ROWS.contains(&def.id))
         .filter_map(|def| {
             if def.shown {
                 Some(def.id)
@@ -220,7 +231,8 @@ pub fn default_rows() -> Vec<&'static str> {
                 group_of(def.id)
             }
         })
-        .chain(DERIVED.iter().map(|(id, _)| group_of(id).unwrap_or(id)));
+        .chain(DERIVED.iter().map(|(id, _)| group_of(id).unwrap_or(id)))
+        .chain(US_ROWS);
     for row in candidates {
         if !rows.contains(&row) {
             rows.push(row);
@@ -240,6 +252,8 @@ pub enum Section {
     Country,
     /// « Calculés par Glaux ».
     Derived,
+    /// « États-Unis » (v0.8) : comparés à la zone euro.
+    Us,
 }
 
 /// Rubrique d'une ligne : calculée par Glaux, disponible par pays, ou zone euro seulement.
@@ -247,7 +261,9 @@ fn section_of(row: &str) -> Section {
     let derived = DERIVED
         .iter()
         .any(|(id, _)| *id == row || group_of(id) == Some(row));
-    if derived {
+    if US_ROWS.contains(&row) {
+        Section::Us
+    } else if derived {
         Section::Derived
     } else if row == "yields" || BY_COUNTRY.iter().any(|def| def.base == row) {
         Section::Country
@@ -461,6 +477,8 @@ pub struct Store {
     calendar_path: PathBuf,
     refreshing: AtomicBool,
     last_error: Mutex<Option<String>>,
+    /// Dernière demande des données américaines (voir `US_MIN_INTERVAL`).
+    us_requested: Mutex<Option<Instant>>,
     /// Analyse écrite pour chaque note macro (« 2026-12 » → texte), dans notes.json.
     notes: Mutex<BTreeMap<String, String>>,
     notes_path: PathBuf,
@@ -515,6 +533,7 @@ impl Store {
             calendar_path,
             refreshing: AtomicBool::new(false),
             last_error: Mutex::new(None),
+            us_requested: Mutex::new(None),
             notes: Mutex::new(notes),
             notes_path,
             system_lang,
@@ -550,7 +569,10 @@ impl Store {
         download: &ecb::Download,
         start: NaiveDate,
     ) -> Result<DownloadResult, String> {
-        let (received, missing) = ecb::fetch_download(&self.agent, download, start)?;
+        let (received, missing) = match usa::fetch(&self.agent, download, start) {
+            Some(result) => result?,
+            None => ecb::fetch_download(&self.agent, download, start)?,
+        };
         let series = received
             .into_iter()
             .filter_map(|(id, observations)| {
@@ -562,6 +584,39 @@ impl Store {
             })
             .collect();
         Ok((series, missing))
+    }
+
+    /// Une ligne de la rubrique « États-Unis » est affichée.
+    pub fn us_shown(&self) -> bool {
+        self.rows()
+            .iter()
+            .any(|row| row.section == Section::Us && !row.hidden)
+    }
+
+    /// Rubrique « États-Unis » affichée sans données de la Fed ou du BLS en cache (elle vient
+    /// d'être activée) : main.rs lance alors une actualisation.
+    pub fn us_missing(&self) -> bool {
+        let Ok(cache) = self.cache.lock() else {
+            return false;
+        };
+        let missing = US_SERIES
+            .iter()
+            .any(|def| cached(&cache, def.id).is_empty());
+        drop(cache);
+        missing && self.us_shown()
+    }
+
+    /// Vrai si les données américaines peuvent être redemandées (voir `US_MIN_INTERVAL`) ;
+    /// la demande est alors comptée, qu'elle réussisse ou non.
+    fn us_due(&self) -> bool {
+        let Ok(mut last) = self.us_requested.lock() else {
+            return false;
+        };
+        if last.is_some_and(|t| t.elapsed() < US_MIN_INTERVAL) {
+            return false;
+        }
+        *last = Some(Instant::now());
+        true
     }
 
     /// Réserve l'actualisation. `None` si une actualisation est déjà en cours.
@@ -584,7 +639,12 @@ impl Store {
         // Réseau d'abord, sans bloquer le cache (l'interface reste réactive) :
         // `PARALLEL_DOWNLOADS` fils se partagent les requêtes (séries seules ou groupées,
         // voir `ecb::downloads`), chacun prend la suivante libre.
-        let plan = ecb::downloads();
+        let mut plan = ecb::downloads();
+        // Fed de New York et BLS : seulement si une ligne « États-Unis » est affichée (sinon
+        // Glaux ne se connecte qu'à la BCE et à GitHub).
+        if self.us_shown() && self.us_due() {
+            plan.extend(usa::downloads());
+        }
         let tasks = plan.len();
         let next = AtomicUsize::new(0);
         let mut results: Vec<(usize, Result<DownloadResult, String>)> =
@@ -622,6 +682,13 @@ impl Store {
                             .iter()
                             .map(|id| format!("{id} : absente de la réponse")),
                     );
+                }
+                // États-Unis : échec discret (anciennes données gardées, rien dans le panneau).
+                Err(e) if plan[i].name.starts_with("us_") => {
+                    eprintln!(
+                        "Données américaines non mises à jour ({}) : {e}",
+                        plan[i].name
+                    )
                 }
                 Err(e) => errors.push(format!("{} : {e}", plan[i].name)),
             }
@@ -915,11 +982,14 @@ impl Store {
     }
 
     /// Historique d'un indicateur pour la vue détail (`months` limité à 5 ans).
+    /// `until` : fin de la période (« 2026-11 »), pour comparer deux séries sur la même
+    /// fenêtre ; None : dernière donnée de la série.
     pub fn history(
         &self,
         id: &str,
         months: u32,
         today: NaiveDate,
+        until: Option<&str>,
     ) -> Result<Vec<Observation>, String> {
         let cache = self
             .cache
@@ -932,6 +1002,7 @@ impl Store {
             frequency,
             months.clamp(1, MAX_DETAIL_MONTHS),
             today,
+            until.and_then(parse_period),
         ))
     }
 
@@ -945,6 +1016,7 @@ impl Store {
             .map(|def| def.id)
             .chain(BY_COUNTRY.iter().flat_map(|def| def.ids))
             .chain(DERIVED.iter().map(|(id, _)| *id))
+            .chain(US_SERIES.iter().map(|def| def.id))
             .filter_map(|id| {
                 let (observations, _, step) = series_data(&cache, id)?;
                 Some(ExportSeries {
@@ -1025,7 +1097,8 @@ impl Store {
                     .flat_map(|def| def.ids)
                     .map(|id| (id, false)),
             )
-            .chain(DERIVED.iter().map(|(id, _)| (*id, true)));
+            .chain(DERIVED.iter().map(|(id, _)| (*id, true)))
+            .chain(US_SERIES.iter().map(|def| (def.id, false)));
         let indicators = ids
             .filter_map(|(id, derived)| {
                 let (observations, frequency, step) = series_data(data, id)?;
@@ -1255,6 +1328,28 @@ mod tests {
     }
 
     #[test]
+    fn etats_unis_telecharges_seulement_si_affiches() {
+        let dir = temp_dir("etats-unis");
+        let store = Store::load(dir.clone(), Lang::Fr);
+        // Par défaut, rubrique masquée : ni Fed de New York ni BLS.
+        assert!(!store.us_shown() && !store.us_missing());
+        let rows = store.rows();
+        let order: Vec<String> = rows.iter().map(|r| r.id.to_string()).collect();
+        let hidden: Vec<String> = rows
+            .iter()
+            .filter(|r| r.hidden && r.id != "us_cpi")
+            .map(|r| r.id.to_string())
+            .collect();
+        store.set_layout(&order, &hidden).unwrap();
+        assert!(store.us_shown());
+        assert!(store.us_missing()); // affichée, rien en cache : actualisation à lancer
+                                     // Deux demandes rapprochées : la seconde attend (limite du BLS).
+        assert!(store.us_due());
+        assert!(!store.us_due());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
     fn accueil_au_premier_lancement_seulement() {
         let dir = temp_dir("accueil");
         let store = Store::load(dir.clone(), Lang::Fr);
@@ -1413,7 +1508,12 @@ mod tests {
                 // Calculés par Glaux
                 "real_rate",
                 "slope",
-                "spreads"
+                "spreads",
+                // États-Unis (v0.8)
+                "us_policy_rate",
+                "us_cpi",
+                "us_unemployment",
+                "us_yield_10y"
             ]
         );
         let rows = arrange_rows(&[], &[], &[]);
@@ -1445,6 +1545,9 @@ mod tests {
         assert_eq!(section("yields"), Section::Country);
         assert_eq!(section("real_rate"), Section::Derived); // calculé avec l'inflation zone euro
         assert_eq!(section("spreads"), Section::Derived);
+        assert_eq!(section("us_cpi"), Section::Us);
+        assert_eq!(section("us_yield_10y"), Section::Us); // série BCE, rubrique États-Unis
+        assert_eq!(serde_json::to_string(&Section::Us).unwrap(), "\"us\"");
         assert_eq!(
             serde_json::to_string(&Section::Country).unwrap(),
             "\"country\""
@@ -1477,7 +1580,11 @@ mod tests {
                 "yields",
                 "spreads", // les calculés restent en dernier
                 "slope",
-                "real_rate"
+                "real_rate",
+                "us_policy_rate",
+                "us_cpi",
+                "us_unemployment",
+                "us_yield_10y"
             ]
         );
     }
@@ -1723,7 +1830,8 @@ mod tests {
                 .history(
                     "hicp_fr",
                     12,
-                    NaiveDate::from_ymd_opt(2026, 11, 25).unwrap()
+                    NaiveDate::from_ymd_opt(2026, 11, 25).unwrap(),
+                    None
                 )
                 .unwrap()
                 .len(),

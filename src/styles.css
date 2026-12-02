@@ -257,6 +257,12 @@ body {
   color: var(--creme);
 }
 
+/* Mois de la dernière donnée, quand les deux séries comparées n'en sont pas au même. */
+.legend-item__date {
+  font-size: 11px;
+  color: var(--creme-doux);
+}
+
 /* Zone euro en pointillés (indicateur affiché pour un pays) : un tiret à la place du point. */
 .legend-item--dashed::before {
   width: 12px;

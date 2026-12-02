@@ -114,6 +114,36 @@ Actualisation automatique si les données ont plus de 6 h (vérification toutes 
 Préférences (alertes activées, rappels déjà envoyés, langue, indicateurs affichés) : `prefs.json`, dans le même dossier que le cache ;
 analyses de la note macro : `notes.json`, au même endroit.
 
+## États-Unis (v0.8)
+
+Rubrique « États-Unis », masquée par défaut (« Indicateurs affichés » pour l'afficher). Chaque série est comparée à son
+équivalent européen, en pointillés, dans la vue détail et l'image exportée (`US_REFERENCE` dans `src/indicators.ts`) :
+
+| Ligne | Source | Comparée à |
+|---|---|---|
+| Taux de la Fed (`us_policy_rate`) | Réserve fédérale de New York, API publique (`markets.newyorkfed.org`, EFFR) : haut de la fourchette cible, chaque jour ouvré | Taux de dépôt BCE |
+| Inflation États-Unis (`us_cpi`) | Bureau of Labor Statistics, API v1 sans inscription (`api.bls.gov`) : indice CPI-U `CUUR0000SA0`, glissement annuel calculé par Glaux | Inflation zone euro (IPCH) |
+| Chômage États-Unis (`us_unemployment`) | BLS : `LNS14000000` (16 ans et plus, CVS) | Chômage zone euro (15-74 ans) |
+| Taux 10 ans États-Unis (`us_yield_10y`) | BCE, jeu FM : `FM.M.US.USD.4F.BB.US10YT_RR.YLDA` (moyenne mensuelle) | Bund allemand à 10 ans |
+
+- Code : `src-tauri/src/usa.rs` (définitions, requêtes, lecture des réponses) ; même cache que la BCE.
+- **Vie privée** : la Fed de New York et le BLS ne sont contactés que si une ligne « États-Unis » est affichée
+  (`us_shown`). À l'activation, actualisation immédiate (`set_layout` › `us_missing`).
+- **Limite du BLS** (25 requêtes par jour et par adresse sans inscription) : une seule requête pour les deux séries,
+  et au plus une demande américaine toutes les 2 h (`US_MIN_INTERVAL`). Échec : anciennes données gardées, rien
+  dans le panneau (message dans la console seulement).
+- Octobre 2025 : ni CPI ni chômage publiés (budget fédéral voté en retard ; valeur « - » chez le BLS). Le BLS ne
+  publie donc pas l'inflation sur 1 an d'octobre 2026 (avis officiel : bls.gov/cpi/notices/2026/12m-changes-202610.htm) ;
+  Glaux non plus (pas d'estimation) : septembre 2026 reste la dernière inflation américaine jusqu'à celle de novembre.
+- Comparaisons (États-Unis et pays) : les deux courbes ont la même fenêtre, celle de la donnée la plus récente des deux
+  (`comparisonEnd` dans `main.ts`, paramètre `until` de `get_history`) ; quand leurs derniers mois diffèrent, la
+  légende les indique (« États-Unis 5,04 % nov. · Allemagne 3,42 % oct. »).
+- Décalages de publication normaux (les chiffres d'un mois sortent quelques semaines plus tard, à des dates qui
+  diffèrent selon la source) : le 1er décembre 2026, le taux à 10 ans US de novembre était publié, pas encore celui
+  de l'Allemagne ; le chômage de la zone euro en était à septembre.
+- Export Excel : taux de la Fed dans « Quotidien », les trois autres dans « Mensuel » ; source décrite dans « Sources ».
+- Vérifier les vrais téléchargements : `cd src-tauri && cargo test -- --ignored` (BCE et États-Unis).
+
 ## Image exportée
 
 Vue détail : choix du format (retenu d'une fois sur l'autre), « Copier » (⌘C) et « Enregistrer » (⌘E).
@@ -301,7 +331,9 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
   reste passe par les commandes de `main.rs`, qui vérifient leurs entrées (PNG et JPEG reconnus par leur signature,
   noms de fichiers construits à partir de valeurs connues, mois de la note au format « AAAA-MM », texte limité).
 - Réseau : HTTPS uniquement, vers la BCE et GitHub (`agenda.json` validé : dates, ordre, nombre ; fichier invalide
-  ignoré), délai maximal de 20 s. Aucune donnée personnelle envoyée.
+  ignoré), délai maximal de 20 s ; vers la Fed de New York et le BLS seulement si la rubrique « États-Unis » est
+  affichée (réponses JSON lues par des structures typées, valeurs non numériques ignorées). Aucune donnée
+  personnelle envoyée.
 - Mises à jour : signées (minisign), vérifiées avant installation, jamais sans clic (`requireSignedVersion`).
 - Publication (`.github/workflows/`) : actions figées sur une empreinte SHA, jeton GitHub non conservé sur le disque
   (`persist-credentials: false`), droits en lecture seule sauf la création de la version, secrets de signature
@@ -323,6 +355,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src-tauri/src/macos_notify.rs` | Notifications Mac (UNUserNotificationCenter, repli osascript en mode dev) |
 | `src-tauri/src/alerts.rs` | Textes des notifications : changement de taux BCE, nouvelle inflation |
 | `src-tauri/src/i18n.rs` | Langue (système ou choix), noms des mois et nombres en FR / EN |
+| `src-tauri/src/usa.rs` | Données américaines (v0.8) : Fed de New York, Bureau of Labor Statistics |
 | `src-tauri/src/excel.rs` | Export Excel des historiques (feuilles quotidienne, mensuelle, par pays, courbe des taux, sources) |
 | `src-tauri/src/pdf.rs` | Carrousel LinkedIn et note macro : PDF minimal, une image JPEG par page |
 | `src-tauri/src/note.rs` | Note macro mensuelle : faits du mois en phrases FR/EN, texte du post LinkedIn |
@@ -371,4 +404,5 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
     (liste des applications de Windows, Lire les informations sur Mac) (v0.6.1)
 14. PIB flash : date de l'estimation rapide d'Eurostat dans l'agenda et la note macro, rappel du jour J,
     alerte au nouveau trimestre ; guide d'entretien (v0.7.0)
-15. Page de téléchargement `hugogodart.github.io/glaux` (GitHub Pages, dossier `docs/`) ← **ici**
+15. Page de téléchargement `hugogodart.github.io/glaux` (GitHub Pages, dossier `docs/`)
+16. Rubrique « États-Unis » : taux de la Fed, inflation, chômage, taux à 10 ans, comparés à la zone euro ← **ici** (v0.8.0)

@@ -23,7 +23,7 @@ export type IndicatorView = {
 
 /** Une ligne du panneau : indicateur ou groupe (« yields », « spreads », « curve »), dans l'ordre choisi. */
 /** Rubrique d'une ligne : zone euro seulement, zone euro ou par pays, calculée par Glaux. */
-export type Section = "euro" | "country" | "derived";
+export type Section = "euro" | "country" | "derived" | "us";
 
 export type RowView = {
   id: string;

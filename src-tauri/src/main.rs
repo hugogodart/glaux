@@ -18,6 +18,7 @@ mod note;
 mod pdf;
 mod store;
 mod updates;
+mod usa;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -364,14 +365,21 @@ fn dashboard_view(app: &AppHandle) -> DashboardView {
     view
 }
 
-/// Historique d'un indicateur pour la vue détail (`months` : 12 ou 60).
+/// Historique d'un indicateur pour la vue détail (`months` : 12 ou 60). `until` : fin de la
+/// période d'une série mensuelle (comparaison de deux séries sur la même fenêtre).
 #[tauri::command]
 fn get_history(
     store: State<'_, Store>,
     id: String,
     months: u32,
+    until: Option<String>,
 ) -> Result<Vec<Observation>, String> {
-    store.history(&id, months, chrono::Local::now().date_naive())
+    store.history(
+        &id,
+        months,
+        chrono::Local::now().date_naive(),
+        until.as_deref(),
+    )
 }
 
 /// Image PNG reçue de l'interface en binaire brut (pas de JSON).
@@ -724,8 +732,13 @@ async fn install_update(app: AppHandle) -> Result<(), String> {
 /// `hidden` : toutes les lignes masquées à l'écran.
 #[tauri::command]
 fn set_layout(app: AppHandle, order: Vec<String>, hidden: Vec<String>) -> Result<(), String> {
-    app.state::<Store>().set_layout(&order, &hidden)?;
+    let store = app.state::<Store>();
+    store.set_layout(&order, &hidden)?;
     notify(&app);
+    // Rubrique « États-Unis » tout juste affichée : ses données arrivent sans attendre.
+    if store.us_missing() {
+        std::thread::spawn(move || refresh_and_notify(&app));
+    }
     Ok(())
 }
 

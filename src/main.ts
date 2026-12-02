@@ -31,6 +31,7 @@ import {
   formatDateLine,
   formatFullPeriod,
   formatNumber,
+  formatPeriod,
   formatUpdate,
   formatValue,
   shortChange,
@@ -52,9 +53,12 @@ import {
   groupCandidates,
   groupFor,
   hasCountries,
+  isUs,
   MAX_MEMBERS,
   setGroupSelection,
   tenorName,
+  US_REFERENCE,
+  usReferenceName,
   type Display,
   type GroupDisplay,
 } from "./indicators";
@@ -272,6 +276,7 @@ function sectionTexts(section: Section): [string, string] {
   const strings = t();
   if (section === "euro") return [strings.euroSection, strings.euroHint];
   if (section === "country") return [strings.countrySection, strings.countryHint];
+  if (section === "us") return [strings.usSection, strings.usHint];
   return [strings.derivedSection, strings.derivedHint];
 }
 
@@ -370,13 +375,26 @@ function renderAgenda(): void {
 
 // ---------- Vue détail ----------
 
-async function loadHistory(id: string, months: number): Promise<Observation[]> {
-  const key = `${id}:${months}`;
+/**
+ * Historique d'une série sur `months` mois. `until` : fin de la période d'une série mensuelle,
+ * pour comparer deux séries sur la même fenêtre (voir `comparisonEnd`).
+ */
+async function loadHistory(id: string, months: number, until?: string): Promise<Observation[]> {
+  const key = until ? `${id}:${months}:${until}` : `${id}:${months}`;
   const cached = historyCache.get(key);
   if (cached) return cached;
-  const points = await invoke<Observation[]>("get_history", { id, months });
+  const points = await invoke<Observation[]>("get_history", { id, months, until: until ?? null });
   historyCache.set(key, points);
   return points;
+}
+
+/**
+ * Fin commune de deux séries comparées : la donnée la plus récente des deux (« 2026-11 »
+ * l'emporte sur « 2026-10 »). Sinon, la moins à jour commencerait un mois plus tôt.
+ */
+function comparisonEnd(a: IndicatorView, b: IndicatorView | undefined): string | undefined {
+  const dates = [a.latest?.date, b?.latest?.date].filter((d): d is string => !!d);
+  return dates.length === 2 ? dates.sort().at(-1) : undefined;
 }
 
 /** Affiche l'écran du moment (liste, détail ou « Indicateurs affichés ») et ajuste la hauteur. */
@@ -566,11 +584,17 @@ async function renderDetail(): Promise<void> {
     return;
   }
   const byCountry = hasCountries(id);
-  const euro = byCountry && country ? dashboard?.indicators.find((i) => i.id === id) : undefined;
+  // Courbe de comparaison en pointillés : la zone euro pour un pays, l'équivalent européen
+  // pour une série américaine (taux de dépôt, IPCH, chômage, Bund).
+  const referenceId = byCountry && country ? id : US_REFERENCE[id];
+  const euro = referenceId ? dashboard?.indicators.find((i) => i.id === referenceId) : undefined;
+  const names = isUs(id)
+    ? { name: t().usName, reference: usReferenceName(id) }
+    : { name: countryName(country), reference: countryName(undefined).toLowerCase() };
 
   // Vue d'un seul indicateur : valeur à droite ; par pays : pastilles et légende pays / zone euro.
   renderCountrySwitch(byCountry ? id : null);
-  renderCountryLegend(euro ? { indicator, display, country, euro } : null);
+  renderCountryLegend(euro ? { indicator, display, euro, ...names } : null);
   document.querySelector(".detail__right")?.removeAttribute("hidden");
   const set = setText;
   const date = formatDateLine(indicator, display);
@@ -583,16 +607,20 @@ async function renderDetail(): Promise<void> {
 
   const months = detailMonths;
   const request = ++detailRequest;
+  const until = comparisonEnd(indicator, euro);
   const history = async (seriesToLoad: string): Promise<Observation[]> => {
     try {
-      return await loadHistory(seriesToLoad, months);
+      return await loadHistory(seriesToLoad, months, until);
     } catch (err) {
       console.error("Historique indisponible :", err);
       return [];
     }
   };
   // Pays choisi : la zone euro en pointillés, pour comparer.
-  const [points, euroPoints] = await Promise.all([history(seriesId), euro ? history(id) : Promise.resolve([])]);
+  const [points, euroPoints] = await Promise.all([
+    history(seriesId),
+    euro && referenceId ? history(referenceId) : Promise.resolve([]),
+  ]);
   if (request !== detailRequest) return; // l'utilisateur a changé d'indicateur, de pays ou de période
 
   const readout = $("detail-readout");
@@ -617,11 +645,7 @@ async function renderDetail(): Promise<void> {
     const euroValue = euro ? hovered[0] : null;
     const text =
       euro && euroValue !== null && euroValue !== undefined
-        ? t().countryReadout(
-            formatValue(value, display),
-            countryName(undefined).toLowerCase(),
-            formatValue(euroValue, display),
-          )
+        ? t().countryReadout(formatValue(value, display), names.reference, formatValue(euroValue, display))
         : formatValue(value, display);
     readout.textContent = t().readout(formatFullPeriod(date, display.monthly), text);
   };
@@ -663,9 +687,12 @@ function renderCountrySwitch(row: string | null): void {
   if (focused !== undefined) chips.find((chip) => chip.dataset.country === focused)?.focus();
 }
 
-/** Légende quand un pays est affiché : le pays (trait or) et la zone euro (pointillés). */
+/**
+ * Légende d'une comparaison : le pays ou les États-Unis (trait or), et la zone euro ou
+ * l'Allemagne (pointillés).
+ */
 function renderCountryLegend(
-  shown: { indicator: IndicatorView; display: Display; country?: string; euro: IndicatorView } | null,
+  shown: { indicator: IndicatorView; display: Display; name: string; reference: string; euro: IndicatorView } | null,
 ): void {
   const legend = $("detail-legend");
   if (!legend) return;
@@ -674,18 +701,27 @@ function renderCountryLegend(
     legend.replaceChildren();
     return;
   }
-  const { indicator, display, country, euro } = shown;
+  const { indicator, display, name, reference, euro } = shown;
+  // Dernières données de mois différents (ex. novembre et octobre) : le mois de chacune.
+  const showDates =
+    display.monthly && !!indicator.latest && !!euro.latest && indicator.latest.date !== euro.latest.date;
   const item = (name: string, view: IndicatorView, color: string, dashed: boolean) => {
     const node = el("span", dashed ? "legend-item legend-item--dashed" : "legend-item");
     node.style.setProperty("--serie", color);
     const value = view.latest ? formatValue(view.latest.value, display) : "—";
     node.setAttribute("data-tooltip", `${t().memberHint(name, value, formatChange(view, display))}`);
     node.append(el("span", "", name), el("span", "legend-item__value", value));
+    if (showDates && view.latest) {
+      // « nov. », sans l'année : les deux séries n'ont qu'un ou deux mois d'écart.
+      const month = formatPeriod(view.latest.date, true).replace(/\s*\d{4}$/, "");
+      node.append(el("span", "legend-item__date", month));
+    }
     return node;
   };
+  const capitalized = reference.charAt(0).toUpperCase() + reference.slice(1);
   legend.replaceChildren(
-    item(countryName(country), indicator, COLORS.or, false),
-    item(countryName(undefined), euro, COLORS.cremeDoux, true),
+    item(name, indicator, COLORS.or, false),
+    item(capitalized, euro, COLORS.cremeDoux, true),
   );
   legend.removeAttribute("hidden");
 }
@@ -892,12 +928,25 @@ async function buildImage(id: string, format: ExportFormat, encoding: Encoding =
   const indicator = dashboard?.indicators.find((i) => i.id === seriesId);
   const display = displayFor(seriesId);
   if (!indicator || !display) throw new Error("indicateur inconnu");
-  const points = await loadHistory(seriesId, detailMonths);
+  // Comparaison (États-Unis ou pays) : même fenêtre pour les deux courbes.
+  const usReference = US_REFERENCE[id];
+  const referenceId = usReference ?? (seriesId !== id ? id : undefined);
+  const referenceView = referenceId ? dashboard?.indicators.find((i) => i.id === referenceId) : undefined;
+  const until = comparisonEnd(indicator, referenceView);
+  const points = await loadHistory(seriesId, detailMonths, until);
+  if (usReference) {
+    const reference = {
+      title: display.label,
+      reference: await loadHistory(usReference, detailMonths, until),
+      dashedLabel: t().dashedOf(usReferenceName(id)),
+    };
+    return renderExportImage(indicator, display, points, detailMonths, dashboard?.agenda, format, reference, encoding);
+  }
   if (seriesId === id) {
     return renderExportImage(indicator, display, points, detailMonths, dashboard?.agenda, format, undefined, encoding);
   }
   // Pays : son nom dans le titre, la zone euro en pointillés pour comparer.
-  const euroPoints = await loadHistory(id, detailMonths);
+  const euroPoints = await loadHistory(id, detailMonths, until);
   const reference = { title: `${display.label} · ${countryName(country)}`, reference: euroPoints };
   return renderExportImage(indicator, display, points, detailMonths, dashboard?.agenda, format, reference, encoding);
 }
@@ -927,7 +976,8 @@ function endParagraphs(): string[] {
   const downloaded = updated
     ? new Intl.DateTimeFormat(locale(), { dateStyle: "long", timeStyle: "short" }).format(new Date(updated))
     : "—";
-  return [strings.endSources(downloaded), strings.endComputed, strings.endMonthly, strings.endDisclaimer];
+  const us = visibleRowIds().some(isUs) ? [strings.endUsSources] : [];
+  return [strings.endSources(downloaded), ...us, strings.endComputed, strings.endMonthly, strings.endDisclaimer];
 }
 
 /** Nombre de pages du carrousel : couverture, indicateurs affichés, sources. */
@@ -1076,7 +1126,7 @@ function renderCustomize(): void {
   if (!container || !dashboard || drag) return; // jamais pendant un glisser
   const rows = dashboard.rows;
   const lastVisible = rows.filter((row) => !row.hidden).length <= 1;
-  const sections: Section[] = ["euro", "country", "derived"];
+  const sections: Section[] = ["euro", "country", "derived", "us"];
   const nodes = sections.flatMap((section) => {
     const [title] = sectionTexts(section);
     const items = rows.filter((row) => row.section === section);
