@@ -107,31 +107,80 @@ pub fn fetch(
             .and_then(|body| parse_fed(&body))
             .map(|rate| (vec![("us_policy_rate", rate)], Vec::new())),
         ),
-        "us_bls" => {
-            // Un an de plus que la période affichée, pour le glissement annuel de l'inflation.
-            let request = serde_json::json!({
-                "seriesid": [BLS_CPI, BLS_UNEMPLOYMENT],
-                "startyear": (start.year() - 1).to_string(),
-                "endyear": today.year().to_string(),
-            });
-            Some(
-                get_text(
-                    agent
-                        .post(BLS_URL)
-                        .header("Content-Type", "application/json")
-                        .send(request.to_string()),
+        "us_bls" => Some(
+            fetch_bls(agent, start, today.year()).map(|(cpi, unemployment)| {
+                (
+                    vec![("us_cpi", cpi), ("us_unemployment", unemployment)],
+                    Vec::new(),
                 )
-                .and_then(|body| parse_bls(&body, start))
-                .map(|(cpi, unemployment)| {
-                    (
-                        vec![("us_cpi", cpi), ("us_unemployment", unemployment)],
-                        Vec::new(),
-                    )
-                }),
-            )
+            }),
+        ),
+        _ => None,
+    }
+}
+
+/// Inflation et chômage du BLS, de `start` à la fin de l'année `last_year`.
+fn fetch_bls(
+    agent: &ureq::Agent,
+    start: NaiveDate,
+    last_year: i32,
+) -> Result<(Vec<Observation>, Vec<Observation>), String> {
+    // Un an de plus que la période affichée, pour le glissement annuel de l'inflation.
+    let request = serde_json::json!({
+        "seriesid": [BLS_CPI, BLS_UNEMPLOYMENT],
+        "startyear": (start.year() - 1).to_string(),
+        "endyear": last_year.to_string(),
+    });
+    get_text(
+        agent
+            .post(BLS_URL)
+            .header("Content-Type", "application/json")
+            .send(request.to_string()),
+    )
+    .and_then(|body| parse_bls(&body, start))
+}
+
+/// Années affichées par requête d'historique long : l'API du BLS sans inscription donne 10 ans
+/// au plus, dont un sert de base au glissement annuel.
+const BLS_BLOCK_YEARS: i32 = 9;
+/// Requêtes d'historique long : 27 ans, comme les séries de la zone euro (depuis 1999-2000).
+const BLS_BLOCKS: i32 = 3;
+
+/// Historique long d'une requête américaine (vue « 10 ans » et « Max ») ; None si `download`
+/// n'en est pas une. Fed de New York : depuis juillet 2000, début de sa série.
+pub fn fetch_long(agent: &ureq::Agent, download: &Download) -> Option<Result<Received, String>> {
+    match download.name {
+        "us_fed" => fetch(agent, download, NaiveDate::from_ymd_opt(2000, 7, 3)?),
+        "us_bls" => {
+            let mut cpi = Vec::new();
+            let mut unemployment = Vec::new();
+            for (first_year, last_year) in bls_blocks(Local::now().year()) {
+                match fetch_bls(agent, NaiveDate::from_ymd_opt(first_year, 1, 1)?, last_year) {
+                    Ok((prices, jobless)) => {
+                        cpi.extend(prices);
+                        unemployment.extend(jobless);
+                    }
+                    Err(e) => return Some(Err(e)),
+                }
+            }
+            Some(Ok((
+                vec![("us_cpi", cpi), ("us_unemployment", unemployment)],
+                Vec::new(),
+            )))
         }
         _ => None,
     }
+}
+
+/// Années de chaque requête d'historique long, de la plus ancienne à la plus récente.
+fn bls_blocks(this_year: i32) -> Vec<(i32, i32)> {
+    (0..BLS_BLOCKS)
+        .rev()
+        .map(|back| {
+            let last = this_year - back * BLS_BLOCK_YEARS;
+            (last - BLS_BLOCK_YEARS + 1, last)
+        })
+        .collect()
 }
 
 /// Corps d'une réponse HTTP 200, sinon message d'erreur.
@@ -162,6 +211,9 @@ struct FedRate {
     /// Haut de la fourchette cible fixée par le FOMC (« 3,75-4,00 % » → 4,00).
     #[serde(rename = "targetRateTo")]
     target_to: Option<f64>,
+    /// Bas de la fourchette ; avant le 16 décembre 2008, la cible unique (sans fourchette).
+    #[serde(rename = "targetRateFrom")]
+    target_from: Option<f64>,
 }
 
 /// Réponse de la Fed de New York : haut de la fourchette cible, un point par jour ouvré, trié.
@@ -175,7 +227,7 @@ pub fn parse_fed(body: &str) -> Result<Vec<Observation>, String> {
             NaiveDate::parse_from_str(&rate.date, "%Y-%m-%d").ok()?;
             Some(Observation {
                 date: rate.date,
-                value: rate.target_to?,
+                value: rate.target_to.or(rate.target_from)?,
             })
         })
         .collect();
@@ -372,6 +424,21 @@ mod tests {
                 assert!((-5.0..20.0).contains(&last.value), "{id} : valeur suspecte");
             }
         }
+    }
+
+    #[test]
+    fn historique_long_par_blocs_de_10_ans() {
+        let blocks = bls_blocks(2026);
+        assert_eq!(blocks, [(2000, 2008), (2009, 2017), (2018, 2026)]);
+        // Avec l'année de base, jamais plus de 10 ans par requête.
+        assert!(blocks.iter().all(|(first, last)| last - (first - 1) < 10));
+        // Avant décembre 2008 : une cible unique, sans fourchette.
+        let body = r#"{ "refRates": [
+            { "effectiveDate": "2008-12-16", "targetRateFrom": 0.00, "targetRateTo": 0.25 },
+            { "effectiveDate": "2008-12-15", "targetRateFrom": 1.00 }
+        ] }"#;
+        let rate = parse_fed(body).unwrap();
+        assert_eq!((rate[0].value, rate[1].value), (1.0, 0.25));
     }
 
     #[test]

@@ -7,34 +7,54 @@
 // sont à côté, dans prefs.json ; l'analyse de chaque note macro mensuelle dans notes.json.
 
 use std::borrow::Cow;
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap};
 use std::fs;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 
-use chrono::{Local, Months, NaiveDate, NaiveTime, Utc};
+use chrono::{Local, Months, NaiveDate, NaiveTime, TimeZone, Utc};
 use serde::{Deserialize, Serialize};
 
 use crate::agenda::{self, agenda_view, due_reminders, AgendaView, Calendar};
-use crate::alerts::{new_gdp_alert, new_inflation_alert, rate_change_alert, Alert};
-use crate::data::{
-    history, parse_period, real_rate, sparkline, spread, summarize, Frequency, Observation, Summary,
+use crate::alerts::{
+    announced_rate_alert, new_gdp_alert, new_inflation_alert, rate_change_alert, Alert,
 };
-use crate::ecb::{self, BY_COUNTRY, COUNTRIES, SERIES};
+use crate::data::{
+    history, parse_period, real_rate, sparkline, spread, summarize, with_extremes, Frequency,
+    Observation, Summary,
+};
+use crate::ecb::{self, COUNTRIES, SERIES};
+use crate::eurostat::{self, EUROSTAT};
+use crate::forecasts::{self, ForecastSet};
 use crate::i18n::Lang;
-use crate::note::{self, NoteView, MAX_ANALYSIS_CHARS};
+use crate::key_rates::{self, AnnouncedRate};
+use crate::note::{self, NoteView, Outlook, MAX_ANALYSIS_CHARS};
 use crate::usa::{self, US_ROWS, US_SERIES};
 
 /// Au-delà de cet âge, les données sont retéléchargées.
 pub const MAX_AGE: Duration = Duration::from_secs(6 * 60 * 60);
 
-/// Historique conservé : 5 ans (vue détail) + 1 mois (variation).
+/// Historique téléchargé à chaque actualisation : 5 ans (vue détail) + 1 mois (variation).
 const HISTORY_MONTHS: u32 = 5 * 12 + 1;
 
-/// Période maximale affichable dans la vue détail.
+/// Période maximale affichable sans télécharger d'historique long.
 pub const MAX_DETAIL_MONTHS: u32 = 5 * 12;
+
+/// Vue « Max » : tout l'historique (100 ans, plus qu'aucune série).
+const MAX_LONG_MONTHS: u32 = 100 * 12;
+
+/// Historiques longs (vues « 10 ans » et « Max », v0.9) : téléchargés à la demande, seulement
+/// pour l'indicateur ouvert, puis gardés une semaine. Le passé ne change que par révisions ;
+/// les 5 dernières années viennent toujours des données à jour.
+const LONG_MAX_AGE_SECS: i64 = 7 * 24 * 60 * 60;
+
+/// Début demandé pour un historique long (chaque série commence où elle commence).
+const LONG_START: &str = "1980-01-01";
+
+/// Prévisions (forecasts.rs) : une demande par jour suffit.
+const FORECASTS_MAX_AGE_SECS: i64 = 20 * 60 * 60;
 
 /// Données américaines (usa.rs) : au plus une demande toutes les 2 h, même si l'utilisateur
 /// actualise plus souvent. L'API du BLS sans inscription accepte 25 requêtes par jour.
@@ -63,7 +83,26 @@ struct CacheFile {
     /// Dernière actualisation où toutes les séries ont été téléchargées (secondes Unix).
     last_success: Option<i64>,
     series: Vec<CachedSeries>,
+    /// Dernier taux de dépôt annoncé par la BCE (key_rates.rs), en vigueur ou non.
+    #[serde(default)]
+    announced: Option<AnnouncedRate>,
+    /// Dernières prévisions reçues, et leur date de téléchargement (secondes Unix).
+    #[serde(default)]
+    forecasts: Vec<ForecastSet>,
+    #[serde(default)]
+    forecasts_at: Option<i64>,
 }
+
+/// Historique long d'une série, gardé dans history.json.
+#[derive(Clone, Serialize, Deserialize)]
+struct LongSeries {
+    key: String,
+    /// Date du téléchargement (secondes Unix).
+    fetched_at: i64,
+    observations: Vec<Observation>,
+}
+
+type LongHistories = HashMap<String, LongSeries>;
 
 /// Préférences de l'utilisateur, enregistrées dans prefs.json.
 #[derive(Clone, Serialize, Deserialize)]
@@ -134,7 +173,7 @@ const DERIVED: [(&str, Frequency); 9] = [
 /// dépôt), taux à 10 ans par pays (les écarts avec l'Allemagne disent l'essentiel) et pente
 /// 2-10 ans (visible sur la ligne de la courbe) : masqués depuis la v0.6. Rubrique
 /// « États-Unis » (v0.8) : masquée, à afficher au besoin.
-const DEFAULT_HIDDEN: [&str; 13] = [
+const DEFAULT_HIDDEN: [&str; 19] = [
     "us_policy_rate",
     "us_cpi",
     "us_unemployment",
@@ -148,7 +187,37 @@ const DEFAULT_HIDDEN: [&str; 13] = [
     "m3",
     "loans_nfc",
     "loans_hh",
+    // Eurostat (v0.9) : le climat économique (« esi ») est affiché, les autres au choix.
+    "energy_inflation",
+    "food_inflation",
+    "goods_inflation",
+    "consumer_confidence",
+    "industry",
+    "retail",
 ];
+
+/// Ordre par défaut de la rubrique « zone euro ou par pays » : prix, activité, emploi, taux.
+const COUNTRY_ORDER: [&str; 14] = [
+    "hicp",
+    "core_inflation",
+    "services_inflation",
+    "goods_inflation",
+    "food_inflation",
+    "energy_inflation",
+    "gdp_qoq",
+    "gdp_yoy",
+    "esi",
+    "consumer_confidence",
+    "industry",
+    "retail",
+    "unemployment",
+    "yields",
+];
+
+/// Vrai si une ligne existe aussi par pays : toutes celles d'Eurostat.
+fn has_countries(row: &str) -> bool {
+    EUROSTAT.iter().any(|def| def.base == row)
+}
 
 /// Lignes dont l'utilisateur choisit les pays, avec le choix par défaut :
 /// - « yields » : taux à 10 ans par pays (Allemagne, France, Italie) ;
@@ -231,6 +300,7 @@ pub fn default_rows() -> Vec<&'static str> {
                 group_of(def.id)
             }
         })
+        .chain(EUROSTAT.iter().map(|def| def.base))
         .chain(DERIVED.iter().map(|(id, _)| group_of(id).unwrap_or(id)))
         .chain(US_ROWS);
     for row in candidates {
@@ -238,7 +308,11 @@ pub fn default_rows() -> Vec<&'static str> {
             rows.push(row);
         }
     }
-    rows.sort_by_key(|row| section_of(row)); // tri stable : ordre de SERIES dans chaque rubrique
+    // Tri stable : ordre de SERIES dans chaque rubrique, sauf « par pays » (COUNTRY_ORDER).
+    rows.sort_by_key(|row| {
+        let place = COUNTRY_ORDER.iter().position(|id| id == row).unwrap_or(0);
+        (section_of(row), place)
+    });
     rows
 }
 
@@ -265,7 +339,7 @@ fn section_of(row: &str) -> Section {
         Section::Us
     } else if derived {
         Section::Derived
-    } else if row == "yields" || BY_COUNTRY.iter().any(|def| def.base == row) {
+    } else if row == "yields" || has_countries(row) {
         Section::Country
     } else {
         Section::Euro
@@ -325,7 +399,8 @@ pub fn export_name(id: &str) -> Option<&'static str> {
         .iter()
         .filter(|def| def.shown)
         .map(|def| def.id)
-        .chain(BY_COUNTRY.iter().flat_map(|def| def.ids))
+        .chain(eurostat::ids())
+        .chain(US_SERIES.iter().map(|def| def.id))
         .chain(DERIVED.iter().map(|(derived, _)| *derived))
         .chain(["yields", "spreads", "curve"])
         .find(|known| *known == id)
@@ -445,6 +520,10 @@ pub struct DashboardView {
     pub countries: BTreeMap<&'static str, &'static str>,
     /// Prochaines décisions BCE et inflations flash.
     pub agenda: AgendaView,
+    /// Taux de dépôt décidé mais pas encore en vigueur (None : rien en attente).
+    pub announced: Option<AnnouncedRate>,
+    /// Prévisions pour la zone euro : projections de la BCE, enquête auprès des prévisionnistes.
+    pub forecasts: Vec<ForecastSet>,
     /// Notifications activées.
     pub notifications: bool,
     /// Refus ou erreur du système de notifications (Mac), rempli par main.rs.
@@ -477,11 +556,17 @@ pub struct Store {
     calendar_path: PathBuf,
     refreshing: AtomicBool,
     last_error: Mutex<Option<String>>,
+    /// Dernière actualisation complète et ses requêtes en échec (voir `retry_only`).
+    last_attempt: Mutex<Option<Attempt>>,
     /// Dernière demande des données américaines (voir `US_MIN_INTERVAL`).
     us_requested: Mutex<Option<Instant>>,
     /// Analyse écrite pour chaque note macro (« 2026-12 » → texte), dans notes.json.
     notes: Mutex<BTreeMap<String, String>>,
     notes_path: PathBuf,
+    /// Historiques longs, lus dans history.json à la première demande (None : pas encore lus).
+    /// Verrou gardé pendant un téléchargement : deux demandes de la même série n'en font qu'une.
+    long: Mutex<Option<LongHistories>>,
+    long_path: PathBuf,
     /// Langue du système, utilisée tant que l'utilisateur n'en a pas choisi une.
     system_lang: Lang,
 }
@@ -524,6 +609,8 @@ impl Store {
             .unwrap_or_default();
 
         Self {
+            long: Mutex::new(None),
+            long_path: dir.join("history.json"),
             path,
             prefs_path,
             prefs: Mutex::new(prefs),
@@ -533,6 +620,7 @@ impl Store {
             calendar_path,
             refreshing: AtomicBool::new(false),
             last_error: Mutex::new(None),
+            last_attempt: Mutex::new(None),
             us_requested: Mutex::new(None),
             notes: Mutex::new(notes),
             notes_path,
@@ -542,7 +630,9 @@ impl Store {
 
     /// Vrai si les données ont plus de 6 h, s'il n'y en a jamais eu, ou s'il manque une série
     /// (nouvelle version de Glaux qui suit une série de plus : téléchargée sans attendre 6 h).
+    /// Un jour de publication (décision de la BCE, inflation, PIB), dès l'heure prévue.
     pub fn needs_refresh(&self) -> bool {
+        let release = self.last_release_check();
         let Ok(cache) = self.cache.lock() else {
             return true;
         };
@@ -551,15 +641,26 @@ impl Store {
                 .series
                 .iter()
                 .any(|s| s.id == def.id && s.key == def.full_key())
-        }) || BY_COUNTRY.iter().any(|def| {
-            // Par pays : au moins un pays en cache (un pays sans donnée ne relance rien).
-            !def.ids.iter().any(|id| !cached(&cache, id).is_empty())
-        });
+        }) || EUROSTAT
+            .iter()
+            // La zone euro seulement : un pays sans donnée ne relance rien.
+            .any(|def| cached(&cache, def.base).is_empty());
         match cache.last_success {
             None => true,
             Some(_) if missing => true,
+            Some(t) if release.is_some_and(|check| t < check) => true,
             Some(t) => Utc::now().timestamp() - t > MAX_AGE.as_secs() as i64,
         }
+    }
+
+    /// Dernière heure de passage atteinte aujourd'hui (agenda.rs), en secondes Unix.
+    fn last_release_check(&self) -> Option<i64> {
+        let now = Local::now();
+        let check = agenda::last_release_check(&self.calendar(), now.date_naive(), now.time())?;
+        Local
+            .from_local_datetime(&now.date_naive().and_time(check))
+            .earliest()
+            .map(|t| t.timestamp())
     }
 
     /// Une requête BCE : séries reçues, prêtes pour le cache, et séries de `SERIES` absentes
@@ -569,10 +670,9 @@ impl Store {
         download: &ecb::Download,
         start: NaiveDate,
     ) -> Result<DownloadResult, String> {
-        let (received, missing) = match usa::fetch(&self.agent, download, start) {
-            Some(result) => result?,
-            None => ecb::fetch_download(&self.agent, download, start)?,
-        };
+        let (received, missing) = usa::fetch(&self.agent, download, start)
+            .or_else(|| eurostat::fetch(&self.agent, download, start))
+            .unwrap_or_else(|| ecb::fetch_download(&self.agent, download, start))?;
         let series = received
             .into_iter()
             .filter_map(|(id, observations)| {
@@ -640,35 +740,49 @@ impl Store {
         // `PARALLEL_DOWNLOADS` fils se partagent les requêtes (séries seules ou groupées,
         // voir `ecb::downloads`), chacun prend la suivante libre.
         let mut plan = ecb::downloads();
+        plan.extend(eurostat::downloads());
         // Fed de New York et BLS : seulement si une ligne « États-Unis » est affichée (sinon
         // Glaux ne se connecte qu'à la BCE et à GitHub).
         if self.us_shown() && self.us_due() {
             plan.extend(usa::downloads());
         }
+        // La BCE n'a pas répondu à tout il y a quelques minutes : seulement ce qui manque.
+        let now = Utc::now().timestamp();
+        let release = self.last_release_check();
+        let retry = self
+            .last_attempt
+            .lock()
+            .ok()
+            .and_then(|last| retry_only(last.as_ref(), release, now));
+        if let Some(names) = &retry {
+            plan.retain(|d| names.contains(&d.name) || d.name.starts_with("us_"));
+        }
+        let mut failed: Vec<&'static str> = Vec::new();
         let tasks = plan.len();
         let next = AtomicUsize::new(0);
-        let mut results: Vec<(usize, Result<DownloadResult, String>)> =
-            std::thread::scope(|scope| {
-                let workers: Vec<_> = (0..PARALLEL_DOWNLOADS)
-                    .map(|_| {
-                        scope.spawn(|| {
-                            let mut done = Vec::new();
-                            loop {
-                                let i = next.fetch_add(1, Ordering::SeqCst);
-                                if i >= tasks {
-                                    break;
-                                }
-                                done.push((i, self.download_task(&plan[i], start)));
+        let (mut results, extras): (Vec<NumberedResult>, Extras) = std::thread::scope(|scope| {
+            let extras = scope.spawn(|| self.download_extras(today));
+            let workers: Vec<_> = (0..PARALLEL_DOWNLOADS)
+                .map(|_| {
+                    scope.spawn(|| {
+                        let mut done = Vec::new();
+                        loop {
+                            let i = next.fetch_add(1, Ordering::SeqCst);
+                            if i >= tasks {
+                                break;
                             }
-                            done
-                        })
+                            done.push((i, self.download_task(&plan[i], start)));
+                        }
+                        done
                     })
-                    .collect();
-                workers
-                    .into_iter()
-                    .flat_map(|worker| worker.join().unwrap_or_default())
-                    .collect()
-            });
+                })
+                .collect();
+            let results = workers
+                .into_iter()
+                .flat_map(|worker| worker.join().unwrap_or_default())
+                .collect();
+            (results, extras.join().unwrap_or_default())
+        });
         results.sort_by_key(|(i, _)| *i);
 
         let mut fresh = Vec::new();
@@ -690,8 +804,19 @@ impl Store {
                         plan[i].name
                     )
                 }
-                Err(e) => errors.push(format!("{} : {e}", plan[i].name)),
+                Err(e) => {
+                    failed.push(plan[i].name);
+                    errors.push(format!("{} : {e}", plan[i].name));
+                }
             }
+        }
+
+        if let Ok(mut last) = self.last_attempt.lock() {
+            let full_at = match (&retry, last.as_ref()) {
+                (Some(_), Some(previous)) => previous.full_at,
+                _ => now,
+            };
+            *last = Some(Attempt { full_at, failed });
         }
 
         // Calendrier publié (agenda.json sur GitHub) : facultatif, une erreur n'est pas signalée.
@@ -714,8 +839,35 @@ impl Store {
                 cache.series.push(series);
             }
 
-            if let (Some(old), Some(new)) = (previous_rate, cached(&cache, "deposit_rate").last()) {
-                alerts.extend(rate_change_alert(&old, new, lang));
+            // Taux annoncé (avant sa date d'effet) : alerte à la première lecture. Quand il entre
+            // en vigueur dans la série, l'alerte habituelle ne le répète pas.
+            let already_known = cache.announced.clone();
+            if let Some(announced) = extras.announced {
+                cache.announced = Some(announced);
+            }
+            let current = cached(&cache, "deposit_rate");
+            if let (Some(old), Some(new)) = (previous_rate, current.last()) {
+                let told = already_known
+                    .as_ref()
+                    .is_some_and(|a| (a.value - new.value).abs() < 1e-9);
+                if !told {
+                    alerts.extend(rate_change_alert(&old, new, lang));
+                }
+                let pending = key_rates::pending(cache.announced.as_ref(), current);
+                if let Some(announced) = pending.filter(|a| already_known.as_ref() != Some(*a)) {
+                    alerts.extend(announced_rate_alert(new, announced, lang));
+                }
+            }
+            if let Some(sets) = extras.forecasts {
+                // Une source en échec garde ses anciennes prévisions.
+                for set in sets {
+                    cache.forecasts.retain(|old| old.source != set.source);
+                    cache.forecasts.push(set);
+                }
+                cache.forecasts.sort_by_key(|set| set.source as u8);
+                if extras.forecasts_complete {
+                    cache.forecasts_at = Some(Utc::now().timestamp());
+                }
             }
             if let Some(old) = previous_inflation {
                 alerts.extend(new_inflation_alert(&old, cached(&cache, "hicp"), lang));
@@ -736,6 +888,37 @@ impl Store {
             *last_error = (!errors.is_empty()).then(|| errors.join(" ; "));
         }
         alerts
+    }
+
+    /// Compléments d'une actualisation, sans message d'erreur dans le panneau (anciennes données
+    /// gardées) : taux annoncé dans les jours qui suivent une décision, prévisions une fois par
+    /// jour (et de nouveau après une décision, jour où la BCE publie ses projections).
+    fn download_extras(&self, today: NaiveDate) -> Extras {
+        let mut extras = Extras::default();
+        let decision = key_rates::recent_decision(&self.calendar(), today);
+        if let Some(decided) = decision {
+            match key_rates::fetch(&self.agent, decided) {
+                Ok(announced) => extras.announced = announced,
+                Err(e) => eprintln!("Taux annoncé non lu : {e}"),
+            }
+        }
+        let forecasts_at = self.cache.lock().ok().and_then(|cache| cache.forecasts_at);
+        let after_decision = (decision == Some(today))
+            .then(|| self.last_release_check())
+            .flatten();
+        let due = forecasts_at.is_none_or(|t| {
+            Utc::now().timestamp() - t > FORECASTS_MAX_AGE_SECS
+                || after_decision.is_some_and(|check| t < check)
+        });
+        if due {
+            let (sets, errors) = forecasts::fetch(&self.agent, today);
+            extras.forecasts_complete = errors.is_empty();
+            for e in errors {
+                eprintln!("Prévisions non mises à jour : {e}");
+            }
+            extras.forecasts = (!sets.is_empty()).then_some(sets);
+        }
+        extras
     }
 
     /// Notifications activées ?
@@ -838,7 +1021,7 @@ impl Store {
         let Ok(prefs) = self.prefs.lock() else {
             return BTreeMap::new();
         };
-        BY_COUNTRY
+        EUROSTAT
             .iter()
             .filter_map(|def| {
                 let chosen = prefs.countries.get(def.base)?;
@@ -851,7 +1034,7 @@ impl Store {
     /// Choisit le pays d'un indicateur (`None` : zone euro). Refuse un indicateur ou un
     /// pays inconnu.
     pub fn set_country(&self, row: &str, country: Option<&str>) -> Result<(), String> {
-        if !BY_COUNTRY.iter().any(|def| def.base == row) {
+        if !has_countries(row) {
             return Err(format!("indicateur sans choix de pays : {row}"));
         }
         if country.is_some_and(|c| !COUNTRIES.contains(&c)) {
@@ -972,16 +1155,11 @@ impl Store {
     /// Écrit le cache dans un fichier temporaire puis le renomme :
     /// un arrêt brutal ne laisse jamais un cache.json à moitié écrit.
     fn save(&self, cache: &CacheFile) -> Result<(), String> {
-        if let Some(dir) = self.path.parent() {
-            fs::create_dir_all(dir).map_err(|e| e.to_string())?;
-        }
-        let json = serde_json::to_string(cache).map_err(|e| e.to_string())?;
-        let tmp = self.path.with_extension("json.tmp");
-        fs::write(&tmp, json).map_err(|e| e.to_string())?;
-        fs::rename(&tmp, &self.path).map_err(|e| e.to_string())
+        write_json(&self.path, cache)
     }
 
-    /// Historique d'un indicateur pour la vue détail (`months` limité à 5 ans).
+    /// Historique d'un indicateur pour la vue détail. Au-delà de 5 ans (« 10 ans », « Max »),
+    /// l'historique long est d'abord téléchargé s'il manque (bloquant : hors du fil principal).
     /// `until` : fin de la période (« 2026-11 »), pour comparer deux séries sur la même
     /// fenêtre ; None : dernière donnée de la série.
     pub fn history(
@@ -991,19 +1169,138 @@ impl Store {
         today: NaiveDate,
         until: Option<&str>,
     ) -> Result<Vec<Observation>, String> {
+        if months > MAX_DETAIL_MONTHS {
+            return self.long_history(id, months, today, until.and_then(parse_period));
+        }
         let cache = self
             .cache
             .lock()
             .map_err(|_| "cache indisponible".to_string())?;
-        let (observations, frequency, _) =
-            series_data(&cache, id).ok_or_else(|| format!("indicateur inconnu : {id}"))?;
-        Ok(history(
-            &observations,
-            frequency,
+        chart_points(
+            &cache,
+            id,
             months.clamp(1, MAX_DETAIL_MONTHS),
             today,
             until.and_then(parse_period),
-        ))
+        )
+    }
+
+    /// Historique au-delà de 5 ans : historiques longs des séries utiles (deux pour un indicateur
+    /// calculé), prolongés par les données à jour, puis même calcul que la vue habituelle.
+    fn long_history(
+        &self,
+        id: &str,
+        months: u32,
+        today: NaiveDate,
+        until: Option<NaiveDate>,
+    ) -> Result<Vec<Observation>, String> {
+        let sources = source_series(id).ok_or_else(|| format!("indicateur inconnu : {id}"))?;
+        let long = self.long_series(&sources)?;
+        let cache = self
+            .cache
+            .lock()
+            .map_err(|_| "cache indisponible".to_string())?;
+        let merged = CacheFile {
+            series: long
+                .into_iter()
+                .map(|mut series| {
+                    series.observations =
+                        extend_history(series.observations, cached(&cache, &series.id));
+                    series
+                })
+                .collect(),
+            ..CacheFile::default()
+        };
+        drop(cache);
+        chart_points(&merged, id, months.min(MAX_LONG_MONTHS), today, until)
+    }
+
+    /// Historiques longs de ces séries : ceux gardés sur le disque s'ils ont moins d'une
+    /// semaine, sinon téléchargés. Hors ligne, un historique plus ancien fait l'affaire.
+    fn long_series(&self, ids: &[&'static str]) -> Result<Vec<CachedSeries>, String> {
+        let mut guard = self
+            .long
+            .lock()
+            .map_err(|_| "historique indisponible".to_string())?;
+        let known = guard.get_or_insert_with(|| {
+            fs::read_to_string(&self.long_path)
+                .ok()
+                .and_then(|text| serde_json::from_str(&text).ok())
+                .unwrap_or_default()
+        });
+        let now = Utc::now().timestamp();
+        let key_of = |id: &str| ecb::series_info(id).map(|info| info.key);
+        let fresh = |known: &LongHistories, id: &str| {
+            known.get(id).is_some_and(|series| {
+                key_of(id).as_ref() == Some(&series.key)
+                    && now - series.fetched_at < LONG_MAX_AGE_SECS
+            })
+        };
+        let mut failure = None;
+        let mut changed = false;
+        for id in ids {
+            if fresh(known, id) {
+                continue; // aussi : reçu avec le groupe de la série précédente
+            }
+            match self.download_long(id) {
+                Ok(received) => {
+                    for (id, observations) in received {
+                        let Some(key) = key_of(id) else { continue };
+                        let series = LongSeries {
+                            key,
+                            fetched_at: now,
+                            observations,
+                        };
+                        known.insert(id.to_string(), series);
+                        changed = true;
+                    }
+                }
+                Err(e) => failure = Some(e),
+            }
+        }
+        if changed {
+            if let Err(e) = write_json(&self.long_path, known) {
+                eprintln!("Historique long non enregistré : {e}");
+            }
+        }
+        ids.iter()
+            .map(|id| {
+                let series = known
+                    .get(*id)
+                    .filter(|s| key_of(id).as_ref() == Some(&s.key));
+                series
+                    .map(|series| CachedSeries {
+                        id: id.to_string(),
+                        key: series.key.clone(),
+                        observations: series.observations.clone(),
+                    })
+                    .ok_or_else(|| {
+                        failure
+                            .clone()
+                            .unwrap_or_else(|| format!("historique absent : {id}"))
+                    })
+            })
+            .collect()
+    }
+
+    /// Télécharge l'historique complet d'une série, avec celles de sa requête (les pays d'un
+    /// même indicateur arrivent ensemble). Courbe des taux : seulement l'échéance demandée.
+    fn download_long(&self, id: &str) -> Result<LongReceived, String> {
+        let agent = ecb::new_patient_agent();
+        let start = parse_period(LONG_START).ok_or("date de début invalide")?;
+        let mut download = ecb::downloads()
+            .into_iter()
+            .chain(eurostat::downloads())
+            .chain(usa::downloads())
+            .find(|download| download.series.iter().any(|(series, _)| *series == id))
+            .ok_or_else(|| format!("série inconnue : {id}"))?;
+        if CURVE.contains(&id) {
+            download.series.retain(|(series, _)| *series == id);
+        }
+        let (received, _) = usa::fetch_long(&agent, &download)
+            .or_else(|| eurostat::fetch(&agent, &download, start))
+            .unwrap_or_else(|| ecb::fetch_download(&agent, &download, start))?;
+        Ok(received)
     }
 
     /// Toutes les séries (affichées, par pays, calculées) pour l'export Excel.
@@ -1014,7 +1311,7 @@ impl Store {
         SERIES
             .iter()
             .map(|def| def.id)
-            .chain(BY_COUNTRY.iter().flat_map(|def| def.ids))
+            .chain(eurostat::ids())
             .chain(DERIVED.iter().map(|(id, _)| *id))
             .chain(US_SERIES.iter().map(|def| def.id))
             .filter_map(|id| {
@@ -1027,6 +1324,14 @@ impl Store {
                 })
             })
             .collect()
+    }
+
+    /// Prévisions à afficher et à exporter (années passées retirées).
+    pub fn forecasts(&self, today: NaiveDate) -> Vec<ForecastSet> {
+        self.cache
+            .lock()
+            .map(|cache| forecasts::current(&cache.forecasts, today))
+            .unwrap_or_default()
     }
 
     /// Note macro du mois de `today` : faits tirés du cache (séries BCE et calculées),
@@ -1049,7 +1354,11 @@ impl Store {
                 .map(|(observations, _, _)| observations.into_owned())
                 .unwrap_or_default()
         };
-        note::build(&get, &calendar, today, &analysis, lang)
+        let outlook = Outlook {
+            announced: key_rates::pending(data.announced.as_ref(), cached(data, "deposit_rate")),
+            forecasts: &data.forecasts,
+        };
+        note::build(&get, &calendar, today, &analysis, &outlook, lang)
     }
 
     /// Enregistre l'analyse d'une note (`month` : « 2026-12 »), coupée à `MAX_ANALYSIS_CHARS`
@@ -1091,12 +1400,7 @@ impl Store {
             .iter()
             .filter(|def| def.shown || group_of(def.id).is_some())
             .map(|def| (def.id, false))
-            .chain(
-                BY_COUNTRY
-                    .iter()
-                    .flat_map(|def| def.ids)
-                    .map(|id| (id, false)),
-            )
+            .chain(eurostat::ids().map(|id| (id, false)))
             .chain(DERIVED.iter().map(|(id, _)| (*id, true)))
             .chain(US_SERIES.iter().map(|def| (def.id, false)));
         let indicators = ids
@@ -1129,6 +1433,9 @@ impl Store {
             selections: self.selections(),
             countries: self.countries(),
             agenda: agenda_view(&self.calendar(), today),
+            announced: key_rates::pending(data.announced.as_ref(), cached(data, "deposit_rate"))
+                .cloned(),
+            forecasts: forecasts::current(&data.forecasts, today),
             notifications: self.notifications_enabled(),
             notification_error: None,
             language: self.lang(),
@@ -1141,6 +1448,101 @@ impl Store {
         }
     }
 }
+
+/// Points de la courbe d'un indicateur (voir `history`), avec ses vrais extrêmes pour une série
+/// quotidienne allégée. Pas pour un taux en escalier : ses paliers durent des semaines, et la
+/// comparaison Fed / BCE demande les mêmes dates aux deux courbes.
+fn chart_points(
+    cache: &CacheFile,
+    id: &str,
+    months: u32,
+    today: NaiveDate,
+    until: Option<NaiveDate>,
+) -> Result<Vec<Observation>, String> {
+    let (observations, frequency, step) =
+        series_data(cache, id).ok_or_else(|| format!("indicateur inconnu : {id}"))?;
+    let points = history(&observations, frequency, months, today, until);
+    if frequency == Frequency::Daily && !step {
+        Ok(with_extremes(points, &observations))
+    } else {
+        Ok(points)
+    }
+}
+
+/// Écrit un fichier JSON à côté puis le renomme : jamais de fichier à moitié écrit.
+fn write_json<T: Serialize>(path: &Path, content: &T) -> Result<(), String> {
+    if let Some(dir) = path.parent() {
+        fs::create_dir_all(dir).map_err(|e| e.to_string())?;
+    }
+    let json = serde_json::to_string(content).map_err(|e| e.to_string())?;
+    let tmp = path.with_extension("json.tmp");
+    fs::write(&tmp, json).map_err(|e| e.to_string())?;
+    fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+/// Une actualisation : heure de la dernière complète (secondes Unix), requêtes encore en échec.
+struct Attempt {
+    full_at: i64,
+    failed: Vec<&'static str>,
+}
+
+/// Reprise des seules requêtes en échec pendant une heure, puis actualisation complète.
+const RETRY_WINDOW_SECS: i64 = 60 * 60;
+
+/// Requêtes à reprendre si la dernière actualisation complète, faite il y a moins d'une heure et
+/// après la dernière publication attendue (`release`), en a laissé en échec. None : tout reprendre.
+fn retry_only(last: Option<&Attempt>, release: Option<i64>, now: i64) -> Option<Vec<&'static str>> {
+    let last = last?;
+    let recent = now - last.full_at < RETRY_WINDOW_SECS;
+    let after_release = release.is_none_or(|check| last.full_at >= check);
+    (recent && after_release && !last.failed.is_empty()).then(|| last.failed.clone())
+}
+
+/// Compléments d'une actualisation (voir `Store::download_extras`).
+#[derive(Default)]
+struct Extras {
+    announced: Option<AnnouncedRate>,
+    forecasts: Option<Vec<ForecastSet>>,
+    /// Les deux sources ont répondu (sinon : nouvel essai à la prochaine actualisation).
+    forecasts_complete: bool,
+}
+
+/// Historique long suivi des données à jour, à partir de la première date de celles-ci.
+fn extend_history(mut long: Vec<Observation>, recent: &[Observation]) -> Vec<Observation> {
+    if let Some(first) = recent.first() {
+        // Dates du même format dans une série (« 2026-11 », « 2026-Q3 »…) : ordre du texte.
+        long.retain(|o| o.date < first.date);
+        long.extend_from_slice(recent);
+    }
+    long
+}
+
+/// Séries téléchargées dont dépend un indicateur : lui-même, ou les deux d'un indicateur calculé.
+fn source_series(id: &str) -> Option<Vec<&'static str>> {
+    match id {
+        "real_rate" => return Some(vec!["deposit_rate", "hicp"]),
+        "slope" => return Some(vec!["yc_10y", "yc_2y"]),
+        _ => {}
+    }
+    let downloaded = |id: &str| {
+        SERIES
+            .iter()
+            .map(|def| def.id)
+            .chain(eurostat::ids())
+            .chain(US_SERIES.iter().map(|def| def.id))
+            .find(|known| *known == id)
+    };
+    if let Some(country) = id.strip_prefix("spread_") {
+        return Some(vec![downloaded(&format!("yield_{country}"))?, "yield_de"]);
+    }
+    downloaded(id).map(|id| vec![id])
+}
+
+/// Séries reçues : (identifiant, observations).
+type LongReceived = Vec<(&'static str, Vec<Observation>)>;
+
+/// Rang d'une requête dans le plan, et son résultat.
+type NumberedResult = (usize, Result<DownloadResult, String>);
 
 /// Résultat d'une requête : séries pour le cache, séries attendues mais absentes.
 type DownloadResult = (Vec<CachedSeries>, Vec<&'static str>);
@@ -1206,8 +1608,8 @@ mod tests {
     fn cache_with(series: Vec<CachedSeries>) -> CacheFile {
         CacheFile {
             version: CACHE_VERSION,
-            last_success: None,
             series,
+            ..CacheFile::default()
         }
     }
 
@@ -1215,13 +1617,13 @@ mod tests {
     fn indicateurs_calcules_depuis_le_cache() {
         let cache = CacheFile {
             version: CACHE_VERSION,
-            last_success: None,
             series: vec![
                 series("deposit_rate", &[("2025-06-11", 2.0)]),
                 series("hicp", &[("2026-09", 3.8), ("2026-10", 4.0)]),
                 series("yc_10y", &[("2026-11-23", 3.3209), ("2026-11-24", 3.3121)]),
                 series("yc_2y", &[("2026-11-23", 3.03), ("2026-11-24", 3.0168)]),
             ],
+            ..CacheFile::default()
         };
 
         let (real, frequency, step) = series_data(&cache, "real_rate").unwrap();
@@ -1251,13 +1653,13 @@ mod tests {
     fn ecarts_de_taux_avec_l_allemagne() {
         let cache = CacheFile {
             version: CACHE_VERSION,
-            last_success: Some(Utc::now().timestamp()),
             series: vec![
                 series("yield_de", &[("2026-09", 3.473), ("2026-10", 3.416)]),
                 series("yield_fr", &[("2026-09", 4.44), ("2026-10", 4.89)]),
                 series("yield_it", &[("2026-09", 4.362), ("2026-10", 4.68)]),
                 series("yield_gr", &[("2026-10", 4.41)]),
             ],
+            ..CacheFile::default()
         };
         let (fr, frequency, _) = series_data(&cache, "spread_fr").unwrap();
         assert_eq!(frequency, Frequency::Monthly);
@@ -1419,11 +1821,10 @@ mod tests {
         if let Ok(mut cache) = store.cache.lock() {
             cache.series = SERIES.iter().map(|d| series(d.id, &[])).collect();
         }
-        assert!(store.needs_refresh()); // séries par pays absentes (cache de la v0.2)
+        assert!(store.needs_refresh()); // séries d'Eurostat absentes (cache de la v0.8)
         if let Ok(mut cache) = store.cache.lock() {
-            // Un seul pays reçu par indicateur suffit (un pays sans donnée ne relance rien).
-            for def in &BY_COUNTRY {
-                cache.series.push(series(def.ids[1], &[("2026-10", 1.0)]));
+            for def in &EUROSTAT {
+                cache.series.push(series(def.base, &[("2026-11", 1.0)]));
             }
         }
         assert!(!store.needs_refresh());
@@ -1501,9 +1902,16 @@ mod tests {
                 "hicp",
                 "core_inflation",
                 "services_inflation",
-                "unemployment",
+                "goods_inflation",
+                "food_inflation",
+                "energy_inflation",
                 "gdp_qoq",
                 "gdp_yoy",
+                "esi",
+                "consumer_confidence",
+                "industry",
+                "retail",
+                "unemployment",
                 "yields",
                 // Calculés par Glaux
                 "real_rate",
@@ -1518,7 +1926,7 @@ mod tests {
         );
         let rows = arrange_rows(&[], &[], &[]);
         assert_eq!(ids(&rows), default_rows());
-        // Affichées par défaut : 9 lignes, l'essentiel sans défiler (v0.6) ; les 9 autres
+        // Affichées par défaut : 10 lignes, l'essentiel sans défiler (v0.6) ; les autres
         // s'ajoutent dans « Indicateurs affichés ».
         let visible: Vec<_> = rows.iter().filter(|r| !r.hidden).map(|r| r.id).collect();
         assert_eq!(
@@ -1529,8 +1937,9 @@ mod tests {
                 "curve",
                 "eurusd",
                 "hicp",
-                "unemployment",
                 "gdp_qoq",
+                "esi",
+                "unemployment",
                 "real_rate",
                 "spreads"
             ]
@@ -1574,9 +1983,16 @@ mod tests {
                 "hicp", // l'inflation reste dans sa rubrique « zone euro ou par pays »
                 "core_inflation",
                 "services_inflation",
-                "unemployment",
+                "goods_inflation",
+                "food_inflation",
+                "energy_inflation",
                 "gdp_qoq",
                 "gdp_yoy",
+                "esi",
+                "consumer_confidence",
+                "industry",
+                "retail",
+                "unemployment",
                 "yields",
                 "spreads", // les calculés restent en dernier
                 "slope",
@@ -1594,7 +2010,7 @@ mod tests {
         let all = strings(&default_rows());
         // Tout masqué (fichier abîmé) : retour à l'affichage par défaut.
         let rows = arrange_rows(&[], &all, &[]);
-        assert_eq!(rows.iter().filter(|row| !row.hidden).count(), 9);
+        assert_eq!(rows.iter().filter(|row| !row.hidden).count(), 10);
         let dir = temp_dir("tout-masque");
         let store = Store::load(dir.clone(), Lang::Fr);
         assert!(store.set_layout(&[], &all).is_err());
@@ -1614,7 +2030,7 @@ mod tests {
         let reopened = Store::load(dir.clone(), Lang::Fr);
         let rows = reopened.rows();
         assert_eq!(&ids(&rows)[..2], ["eurusd", "deposit_rate"]);
-        assert_eq!(rows[15].id, "spreads");
+        assert_eq!(rows[22].id, "spreads");
         // Masquées : celles choisies ; les 5 nouvelles sont affichées (absentes de `hidden`).
         let hidden: Vec<_> = rows.iter().filter(|r| r.hidden).map(|r| r.id).collect();
         assert_eq!(hidden, ["unemployment", "slope"]);
@@ -1877,9 +2293,163 @@ mod tests {
         stale.key = "ICP.M.U2.N.000000.4.ANR".to_string(); // ancienne série
         let cache = CacheFile {
             version: CACHE_VERSION,
-            last_success: None,
             series: vec![stale],
+            ..CacheFile::default()
         };
         assert!(cached(&cache, "hicp").is_empty());
+    }
+
+    #[test]
+    fn taux_annonce_affiche_jusqu_a_son_entree_en_vigueur() {
+        let dir = temp_dir("taux-annonce");
+        let store = Store::load(dir.clone(), Lang::Fr);
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        if let Ok(mut cache) = store.cache.lock() {
+            cache.series = vec![series("deposit_rate", &[("2026-12-22", 2.5)])];
+            cache.announced = Some(AnnouncedRate {
+                decided: "2026-12-17".into(),
+                effective: "2026-12-23".into(),
+                value: 2.75,
+            });
+        }
+        assert_eq!(store.view(today).announced.unwrap().value, 2.75);
+        let note = store.note(today);
+        assert!(note.sections[1].sentences[1]
+            .replace('\u{a0}', " ")
+            .contains("23 décembre 2026"));
+        // Le lendemain, la série contient le nouveau taux : plus rien en attente.
+        if let Ok(mut cache) = store.cache.lock() {
+            cache.series = vec![series(
+                "deposit_rate",
+                &[("2026-12-22", 2.5), ("2026-12-23", 2.75)],
+            )];
+        }
+        assert!(store.view(today).announced.is_none());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn cache_d_une_version_precedente_relu() {
+        // cache.json de la v0.8 : sans taux annoncé ni prévisions.
+        let old = r#"{"version":1,"lastSuccess":5,"series":[]}"#;
+        let cache: CacheFile = serde_json::from_str(old).unwrap();
+        assert_eq!(cache.last_success, Some(5));
+        assert!(cache.announced.is_none() && cache.forecasts.is_empty());
+    }
+
+    #[test]
+    fn historique_long_prolonge_par_les_donnees_a_jour() {
+        let dir = temp_dir("historique-long");
+        let long = |id: &str, data: &[(&str, f64)]| {
+            let cached = series(id, data);
+            let long = LongSeries {
+                key: cached.key,
+                fetched_at: Utc::now().timestamp(), // récent : pas de téléchargement
+                observations: cached.observations,
+            };
+            (id.to_string(), long)
+        };
+        let histories: LongHistories = [
+            long(
+                "hicp",
+                &[("1999-01", 0.8), ("2016-11", 0.6), ("2026-10", 9.9)],
+            ),
+            long(
+                "deposit_rate",
+                &[("1999-01-04", 2.75), ("2016-11-30", -0.4)],
+            ),
+        ]
+        .into();
+        write_json(&dir.join("history.json"), &histories).unwrap();
+
+        let store = Store::load(dir.clone(), Lang::Fr);
+        if let Ok(mut cache) = store.cache.lock() {
+            cache.series = vec![
+                series("hicp", &[("2026-10", 4.0), ("2026-11", 3.7)]),
+                series("deposit_rate", &[("2026-10-01", 2.5)]),
+            ];
+        }
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        let dates = |points: &[Observation]| -> Vec<String> {
+            points.iter().map(|o| o.date.clone()).collect()
+        };
+        let all = store.history("hicp", MAX_LONG_MONTHS, today, None).unwrap();
+        assert_eq!(dates(&all), ["1999-01", "2016-11", "2026-10", "2026-11"]);
+        assert_eq!(all[2].value, 4.0); // la donnée à jour remplace l'ancienne
+        let ten_years = store.history("hicp", 120, today, None).unwrap();
+        assert_eq!(dates(&ten_years), ["2016-11", "2026-10", "2026-11"]);
+        // Indicateur calculé : recalculé sur les deux historiques longs.
+        let real = store
+            .history("real_rate", MAX_LONG_MONTHS, today, None)
+            .unwrap();
+        assert_eq!(real[0].value, 1.95);
+        assert_eq!(real[1].value, -1.0);
+        assert_eq!(real.last().unwrap().value, -1.2);
+        assert!(store.history("inconnu", 120, today, None).is_err());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn series_d_un_historique_long() {
+        assert_eq!(source_series("hicp_fr"), Some(vec!["hicp_fr"]));
+        assert_eq!(source_series("esi_gr"), Some(vec!["esi_gr"]));
+        assert_eq!(source_series("us_cpi"), Some(vec!["us_cpi"]));
+        assert_eq!(source_series("slope"), Some(vec!["yc_10y", "yc_2y"]));
+        assert_eq!(
+            source_series("spread_it"),
+            Some(vec!["yield_it", "yield_de"])
+        );
+        assert_eq!(source_series("spread_xx"), None);
+        // Tout indicateur calculé a ses séries.
+        assert!(DERIVED.iter().all(|(id, _)| source_series(id).is_some()));
+    }
+
+    #[test]
+    fn reprise_des_seules_requetes_en_echec() {
+        let attempt = |failed: &[&'static str]| Attempt {
+            full_at: 10_000,
+            failed: failed.to_vec(),
+        };
+        let slow = attempt(&["estr", "loans"]);
+        assert_eq!(
+            retry_only(Some(&slow), None, 10_300),
+            Some(vec!["estr", "loans"])
+        );
+        // Une heure plus tard, ou après une publication attendue : tout est repris.
+        assert_eq!(retry_only(Some(&slow), None, 14_000), None);
+        assert_eq!(retry_only(Some(&slow), Some(10_200), 10_300), None);
+        assert!(retry_only(Some(&slow), Some(9_000), 10_300).is_some());
+        // Aucun échec, ou premier lancement : actualisation complète.
+        assert_eq!(retry_only(Some(&attempt(&[])), None, 10_300), None);
+        assert_eq!(retry_only(None, None, 10_300), None);
+    }
+
+    /// Test réel (nécessite Internet) : cargo test -- --ignored --nocapture
+    #[test]
+    #[ignore]
+    fn telecharge_des_historiques_longs() {
+        let dir = temp_dir("historique-reel");
+        let store = Store::load(dir.clone(), Lang::Fr);
+        let today = Local::now().date_naive();
+        for id in [
+            "hicp_fr",
+            "real_rate",
+            "slope",
+            "spread_it",
+            "esi",
+            "us_cpi",
+            "us_policy_rate",
+        ] {
+            let started = Instant::now();
+            let points = store.history(id, MAX_LONG_MONTHS, today, None).unwrap();
+            println!(
+                "OK   {id:<16} {} points depuis {} ({:.1} s)",
+                points.len(),
+                points[0].date,
+                started.elapsed().as_secs_f32()
+            );
+            assert!(points[0].date.as_str() < "2009");
+        }
+        let _ = fs::remove_dir_all(dir);
     }
 }

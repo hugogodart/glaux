@@ -118,10 +118,15 @@
           <div class="segmented" role="group" aria-label="Période">
             <button type="button" data-months="12">1 an</button>
             <button type="button" data-months="60">5 ans</button>
+            <!-- Historique long : téléchargé à la demande (store.rs). -->
+            <button type="button" data-months="120">10 ans</button>
+            <button type="button" data-months="1200">Max</button>
           </div>
           <span class="detail__readout" id="detail-readout"></span>
         </div>
         <div class="detail__chart" id="detail-chart"></div>
+        <!-- Inflation, PIB, chômage (zone euro) : prévisions de la BCE et des experts. -->
+        <table class="forecasts" id="detail-forecasts" hidden></table>
         <p class="detail__explain" id="detail-explain"></p>
       </section>
 

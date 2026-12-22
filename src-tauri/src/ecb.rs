@@ -33,14 +33,14 @@ impl SeriesDef {
 
 /// Séries téléchargées, dans l'ordre par défaut du panneau (rangé ensuite par rubrique,
 /// voir `section_of` dans store.rs) :
-/// - les 13 indicateurs du panneau (6 masqués tant que l'utilisateur ne les affiche pas,
-///   voir `DEFAULT_HIDDEN` dans store.rs) ; inflation et chômage existent aussi par pays
-///   (`BY_COUNTRY`, plus bas) ;
+/// - taux, marchés, monnaie et crédit du panneau (certains masqués par défaut, voir
+///   `DEFAULT_HIDDEN` dans store.rs) ; inflation, chômage et PIB viennent d'Eurostat, qui les
+///   produit (eurostat.rs, depuis la v0.9) ;
 /// - les taux à 10 ans par pays (ligne « Taux à 10 ans par pays », 3 pays au choix), qui
 ///   servent aussi aux écarts de taux (calculés dans store.rs) ;
 /// - les taux de la courbe AAA (3 mois → 30 ans), affichés ensemble sur la ligne
 ///   « Courbe des taux ».
-pub const SERIES: [SeriesDef; 33] = [
+pub const SERIES: [SeriesDef; 27] = [
     // Taux de la facilité de dépôt : le taux directeur de référence de la BCE.
     SeriesDef {
         id: "deposit_rate",
@@ -48,62 +48,6 @@ pub const SERIES: [SeriesDef; 33] = [
         key: "D.U2.EUR.4F.KR.DFR.LEV",
         frequency: Frequency::Daily,
         step: true,
-        shown: true,
-    },
-    // Inflation IPCH, zone euro, glissement annuel (jeu « HICP » qui remplace « ICP » depuis 2026).
-    SeriesDef {
-        id: "hicp",
-        flow: "HICP",
-        key: "M.U2.N.000000.4D0.ANR",
-        frequency: Frequency::Monthly,
-        step: false,
-        shown: true,
-    },
-    // Inflation sous-jacente : IPCH hors énergie, alimentation, alcool et tabac, glissement annuel.
-    SeriesDef {
-        id: "core_inflation",
-        flow: "HICP",
-        key: "M.U2.N.XEF000.4D0.ANR",
-        frequency: Frequency::Monthly,
-        step: false,
-        shown: true,
-    },
-    // Inflation des services, glissement annuel.
-    SeriesDef {
-        id: "services_inflation",
-        flow: "HICP",
-        key: "M.U2.N.SERV00.4D0.ANR",
-        frequency: Frequency::Monthly,
-        step: false,
-        shown: true,
-    },
-    // Taux de chômage, zone euro, 15-74 ans, corrigé des variations saisonnières.
-    SeriesDef {
-        id: "unemployment",
-        flow: "LFSI",
-        key: "M.U2.S.UNEHRT.TOTAL0.15_74.T",
-        frequency: Frequency::Monthly,
-        step: false,
-        shown: true,
-    },
-    // PIB en volume (prix chaînés), corrigé des variations saisonnières et des jours ouvrés,
-    // croissance sur 1 trimestre (« G1 ») et sur 1 an (« GY ») ; jeu « MNA » (comptes
-    // nationaux, Eurostat). Zone euro à 21 pays à composition fixe (« I10 », Bulgarie comprise
-    // depuis le 1er janvier 2026) : la série « I9 » (20 pays) s'arrête au 1er trimestre 2026.
-    SeriesDef {
-        id: "gdp_qoq",
-        flow: "MNA",
-        key: "Q.Y.I10.W2.S1.S1.B.B1GQ._Z._Z._Z.EUR.LR.G1",
-        frequency: Frequency::Quarterly,
-        step: false,
-        shown: true,
-    },
-    SeriesDef {
-        id: "gdp_yoy",
-        flow: "MNA",
-        key: "Q.Y.I10.W2.S1.S1.B.B1GQ._Z._Z._Z.EUR.LR.GY",
-        frequency: Frequency::Quarterly,
-        step: false,
         shown: true,
     },
     // €STR : taux interbancaire au jour le jour, moyenne tronquée pondérée par les volumes.
@@ -353,93 +297,7 @@ macro_rules! by_country {
         ]
     };
 }
-
-/// Un indicateur du panneau disponible aussi pour chaque pays de `COUNTRIES`.
-///
-/// La zone euro et les 8 pays arrivent en une seule requête (clé « M.U2+DE+FR+….N.000000.4D0.ANR »,
-/// voir `downloads`).
-pub struct CountryDef {
-    /// Ligne du panneau (série zone euro de `SERIES`) : « hicp », « unemployment »…
-    pub base: &'static str,
-    /// Identifiant de chaque pays, dans l'ordre de `COUNTRIES` (ex. « hicp_fr »).
-    pub ids: [&'static str; 8],
-    pub flow: &'static str,
-    /// Clé avant et après le code pays : « M. » + « FR » + « .N.000000.4D0.ANR ».
-    pub prefix: &'static str,
-    pub suffix: &'static str,
-    pub frequency: Frequency,
-}
-
-impl CountryDef {
-    /// Clé complète d'un pays (« de ») ou de plusieurs (« DE+FR+… »).
-    pub fn full_key(&self, countries: &str) -> String {
-        format!(
-            "{}.{}{}{}",
-            self.flow,
-            self.prefix,
-            countries.to_uppercase(),
-            self.suffix
-        )
-    }
-}
-
-/// Indicateurs par pays : mêmes définitions que la série zone euro correspondante.
-pub const BY_COUNTRY: [CountryDef; 6] = [
-    // Inflation IPCH sur 1 an.
-    CountryDef {
-        base: "hicp",
-        ids: by_country!("hicp"),
-        flow: "HICP",
-        prefix: "M.",
-        suffix: ".N.000000.4D0.ANR",
-        frequency: Frequency::Monthly,
-    },
-    // Inflation sous-jacente (hors énergie, alimentation, alcool et tabac).
-    CountryDef {
-        base: "core_inflation",
-        ids: by_country!("core_inflation"),
-        flow: "HICP",
-        prefix: "M.",
-        suffix: ".N.XEF000.4D0.ANR",
-        frequency: Frequency::Monthly,
-    },
-    // Inflation des services.
-    CountryDef {
-        base: "services_inflation",
-        ids: by_country!("services_inflation"),
-        flow: "HICP",
-        prefix: "M.",
-        suffix: ".N.SERV00.4D0.ANR",
-        frequency: Frequency::Monthly,
-    },
-    // Taux de chômage, 15-74 ans, CVS.
-    CountryDef {
-        base: "unemployment",
-        ids: by_country!("unemployment"),
-        flow: "LFSI",
-        prefix: "M.",
-        suffix: ".S.UNEHRT.TOTAL0.15_74.T",
-        frequency: Frequency::Monthly,
-    },
-    // PIB : croissance sur 1 trimestre et sur 1 an. Par pays, l'unité est « XDC » (monnaie
-    // nationale, l'euro pour ces 8 pays) : la série « EUR » n'existe pas en croissance.
-    CountryDef {
-        base: "gdp_qoq",
-        ids: by_country!("gdp_qoq"),
-        flow: "MNA",
-        prefix: "Q.Y.",
-        suffix: ".W2.S1.S1.B.B1GQ._Z._Z._Z.XDC.LR.G1",
-        frequency: Frequency::Quarterly,
-    },
-    CountryDef {
-        base: "gdp_yoy",
-        ids: by_country!("gdp_yoy"),
-        flow: "MNA",
-        prefix: "Q.Y.",
-        suffix: ".W2.S1.S1.B.B1GQ._Z._Z._Z.XDC.LR.GY",
-        frequency: Frequency::Quarterly,
-    },
-];
+pub(crate) use by_country;
 
 /// Ce qu'il faut savoir d'une série téléchargée (zone euro ou pays).
 pub struct SeriesInfo {
@@ -449,34 +307,37 @@ pub struct SeriesInfo {
     pub step: bool,
 }
 
-/// Clé, fréquence et forme d'une série de `SERIES`, de `BY_COUNTRY` ou des États-Unis
-/// (usa.rs ; None : inconnue).
+/// Clé, fréquence et forme d'une série de `SERIES`, des États-Unis (usa.rs) ou d'Eurostat (eurostat.rs) ;
+/// None : inconnue.
 pub fn series_info(id: &str) -> Option<SeriesInfo> {
-    if let Some(info) = crate::usa::series_info(id) {
+    if let Some(info) = crate::usa::series_info(id).or_else(|| crate::eurostat::series_info(id)) {
         return Some(info);
     }
-    if let Some(def) = SERIES.iter().find(|d| d.id == id) {
-        return Some(SeriesInfo {
+    SERIES
+        .iter()
+        .find(|def| def.id == id)
+        .map(|def| SeriesInfo {
             key: def.full_key(),
             frequency: def.frequency,
             step: def.step,
-        });
-    }
-    BY_COUNTRY.iter().find_map(|def| {
-        let k = def.ids.iter().position(|c| *c == id)?;
-        Some(SeriesInfo {
-            key: def.full_key(COUNTRIES[k]),
-            frequency: def.frequency,
-            step: false,
         })
-    })
 }
 
-/// Client HTTP réutilisé pour toutes les requêtes.
+/// Client HTTP réutilisé pour toutes les requêtes. 45 s au plus par requête (20 s avant la
+/// v0.9) : certains jours, le portail de la BCE met 20 à 30 s à répondre. Au-delà, on le
+/// considère injoignable (le cache reste affiché).
 pub fn new_agent() -> ureq::Agent {
+    agent_with_timeout(Duration::from_secs(45))
+}
+
+/// Client pour les historiques longs (store.rs), plus lourds : 90 s au plus par requête.
+pub fn new_patient_agent() -> ureq::Agent {
+    agent_with_timeout(Duration::from_secs(90))
+}
+
+fn agent_with_timeout(timeout: Duration) -> ureq::Agent {
     ureq::Agent::config_builder()
-        // Au-delà, on considère la BCE injoignable (le cache reste affiché).
-        .timeout_global(Some(Duration::from_secs(20)))
+        .timeout_global(Some(timeout))
         // On lit nous-mêmes le code HTTP pour donner un message clair.
         .http_status_as_error(false)
         .user_agent(concat!("Glaux/", env!("CARGO_PKG_VERSION")))
@@ -595,7 +456,7 @@ fn get(agent: &ureq::Agent, url: &str) -> Result<Option<Vec<Observation>>, Strin
 // La BCE met environ 2 s à répondre à chaque requête, quelle que soit la quantité de
 // données. Les séries dont les clés ne diffèrent que par une dimension (pays, échéance…)
 // partent donc ensemble : « YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_6M+… » ramène toute la
-// courbe. 15 requêtes au lieu de 50.
+// courbe. 9 requêtes au lieu de 27.
 
 /// Une requête BCE : une série seule, ou un groupe de séries (identifiant, clé complète).
 pub struct Download {
@@ -615,28 +476,12 @@ fn download_group(id: &str) -> Option<&'static str> {
     if id == "loans_nfc" || id == "loans_hh" {
         return Some("loans"); // crédit aux entreprises et aux ménages
     }
-    // PIB : la clé de la zone euro (« I10 », « EUR ») diffère de celle des pays (« XDC ») sur
-    // deux dimensions. Zone euro : sur 1 trimestre et sur 1 an ensemble ; pays : une requête
-    // par mesure.
-    match id {
-        "gdp_qoq" | "gdp_yoy" => return Some("gdp"),
-        _ if id.starts_with("gdp_qoq_") => return Some("gdp_qoq_countries"),
-        _ if id.starts_with("gdp_yoy_") => return Some("gdp_yoy_countries"),
-        _ => {}
-    }
-    // Inflation, sous-jacente, services, chômage : zone euro et 8 pays ensemble.
-    BY_COUNTRY
-        .iter()
-        .find(|def| def.base == id || def.ids.contains(&id))
-        .map(|def| def.base)
+    None
 }
 
-/// Toutes les requêtes d'une actualisation, dans l'ordre de `SERIES` puis de `BY_COUNTRY`.
+/// Toutes les requêtes d'une actualisation, dans l'ordre de `SERIES`.
 pub fn downloads() -> Vec<Download> {
-    let ids = SERIES
-        .iter()
-        .map(|def| def.id)
-        .chain(BY_COUNTRY.iter().flat_map(|def| def.ids));
+    let ids = SERIES.iter().map(|def| def.id);
     let mut plan: Vec<Download> = Vec::new();
     for id in ids {
         let Some(info) = series_info(id) else {
@@ -859,35 +704,14 @@ mod tests {
         let mut ids: Vec<_> = SERIES
             .iter()
             .map(|s| s.id)
-            .chain(BY_COUNTRY.iter().flat_map(|d| d.ids))
+            .chain(crate::eurostat::ids())
             .collect();
         let total = ids.len();
         ids.sort();
         ids.dedup();
         assert_eq!(ids.len(), total);
-        assert_eq!(total, 33 + 6 * 8);
-        // Chaque indicateur par pays a sa série zone euro, de même fréquence.
-        for def in &BY_COUNTRY {
-            let euro = SERIES.iter().find(|s| s.id == def.base).unwrap();
-            assert_eq!(euro.frequency, def.frequency);
-        }
-    }
-
-    #[test]
-    fn series_par_pays() {
-        // Identifiants dans l'ordre de COUNTRIES : « hicp_fr » est le 2e.
-        assert_eq!(BY_COUNTRY[0].ids[1], "hicp_fr");
-        assert_eq!(BY_COUNTRY[3].ids[7], "unemployment_nl");
-        let info = series_info("core_inflation_it").unwrap();
-        assert_eq!(info.key, "HICP.M.IT.N.XEF000.4D0.ANR");
-        assert_eq!(
-            BY_COUNTRY[3].full_key("DE+FR"),
-            "LFSI.M.DE+FR.S.UNEHRT.TOTAL0.15_74.T"
-        );
-        assert_eq!(
-            series_info("hicp").unwrap().key,
-            "HICP.M.U2.N.000000.4D0.ANR"
-        );
+        assert_eq!(total, 27 + 13 * 9);
+        assert_eq!(series_info("estr").unwrap().key, "EST.B.EU000A2X2A25.WT");
         assert!(series_info("inconnu").is_none());
     }
 
@@ -931,19 +755,13 @@ mod tests {
     #[test]
     fn requetes_groupees() {
         let plan = downloads();
-        // 6 séries seules (dont le taux à 10 ans américain) + 10 groupes (inflation,
-        // sous-jacente, services, chômage — zone euro et pays —, PIB zone euro, taux par pays,
-        // courbe, crédit, PIB des pays sur 1 trimestre et sur 1 an) = 16 requêtes BCE.
+        // 6 séries seules (dont le taux à 10 ans américain) + 3 groupes (taux par pays, courbe,
+        // crédit) = 9 requêtes à la BCE.
         let names: Vec<_> = plan.iter().map(|d| d.name).collect();
         assert_eq!(
             names,
             [
                 "deposit_rate",
-                "hicp",
-                "core_inflation",
-                "services_inflation",
-                "unemployment",
-                "gdp",
                 "estr",
                 "yield_10y",
                 "yields",
@@ -951,14 +769,12 @@ mod tests {
                 "eurusd",
                 "m3",
                 "loans",
-                "us_yield_10y",
-                "gdp_qoq_countries",
-                "gdp_yoy_countries"
+                "us_yield_10y"
             ]
         );
         // Toutes les séries une seule fois, et chaque groupe forme une clé valide.
         let total: usize = plan.iter().map(|d| d.series.len()).sum();
-        assert_eq!(total, SERIES.len() + BY_COUNTRY.len() * 8);
+        assert_eq!(total, SERIES.len());
         for download in &plan {
             let keys: Vec<String> = download.series.iter().map(|(_, k)| k.clone()).collect();
             assert!(
@@ -972,12 +788,6 @@ mod tests {
         assert_eq!(
             combined_key(&keys).unwrap(),
             "YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_3M+SR_6M+SR_1Y+SR_2Y+SR_3Y+SR_5Y+SR_7Y+SR_10Y+SR_15Y+SR_20Y+SR_30Y"
-        );
-        let hicp = plan.iter().find(|d| d.name == "hicp").unwrap();
-        let keys: Vec<String> = hicp.series.iter().map(|(_, k)| k.clone()).collect();
-        assert_eq!(
-            combined_key(&keys).unwrap(),
-            "HICP.M.U2+DE+FR+IT+ES+GR+PT+BE+NL.N.000000.4D0.ANR"
         );
         // Taux de dépôt (en escalier) : seul.
         assert_eq!(plan[0].series.len(), 1);

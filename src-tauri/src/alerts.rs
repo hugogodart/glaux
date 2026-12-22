@@ -5,6 +5,7 @@ use chrono::Datelike;
 
 use crate::data::{parse_period, Observation};
 use crate::i18n::{fr_of_month, month_name, number, Lang};
+use crate::key_rates::AnnouncedRate;
 use crate::note::quarter_label;
 
 /// Une notification à afficher.
@@ -46,6 +47,36 @@ pub fn rate_change_alert(old: &Observation, new: &Observation, lang: Lang) -> Op
         body: lang.pick(
             format!("Taux de dépôt : {rate} % ({change} pt){effective}."),
             format!("Deposit rate: {rate}% ({change} pp){effective}."),
+        ),
+        indicator: Some("deposit_rate"),
+    })
+}
+
+/// Alerte dès la décision, avant l'entrée en vigueur (key_rates.rs) : « Taux de dépôt : 2,75 %
+/// (+0,25 pt) à partir du 23 décembre. » `current` : taux encore en vigueur.
+pub fn announced_rate_alert(
+    current: &Observation,
+    announced: &AnnouncedRate,
+    lang: Lang,
+) -> Option<Alert> {
+    let next = Observation {
+        date: announced.effective.clone(),
+        value: announced.value,
+    };
+    let title = rate_change_alert(current, &next, lang)?.title;
+    let effective = parse_period(&announced.effective)?;
+    let date = format!(
+        "{} {}",
+        effective.day(),
+        month_name(effective.month(), lang)
+    );
+    let rate = number(announced.value, 2, false, lang);
+    let change = number(announced.value - current.value, 2, true, lang);
+    Some(Alert {
+        title,
+        body: lang.pick(
+            format!("Taux de dépôt : {rate} % ({change} pt) à partir du {date}."),
+            format!("Deposit rate: {rate}% ({change} pp) from {date}."),
         ),
         indicator: Some("deposit_rate"),
     })
@@ -138,6 +169,26 @@ mod tests {
             date: date.to_string(),
             value,
         }
+    }
+
+    #[test]
+    fn taux_annonce_avant_son_entree_en_vigueur() {
+        let announced = AnnouncedRate {
+            decided: "2026-12-17".into(),
+            effective: "2026-12-23".into(),
+            value: 2.75,
+        };
+        let alert = announced_rate_alert(&obs("2026-12-17", 2.5), &announced, Lang::Fr).unwrap();
+        assert_eq!(alert.title, "La BCE relève ses taux");
+        assert_eq!(
+            alert.body.replace(['\u{a0}', '\u{202f}'], " "),
+            "Taux de dépôt : 2,75 % (+0,25 pt) à partir du 23 décembre."
+        );
+        let same = AnnouncedRate {
+            value: 2.5,
+            ..announced
+        };
+        assert!(announced_rate_alert(&obs("2026-12-17", 2.5), &same, Lang::En).is_none());
     }
 
     #[test]

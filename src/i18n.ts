@@ -50,7 +50,7 @@ const fr = {
   quit: "Quitter",
   quitHint: (keys: string) => `Quitter Glaux (${keys})`,
   loading: "Chargement…",
-  brandHint: (version: string) => `Glaux ${version} · données de la BCE`,
+  brandHint: (version: string) => `Glaux ${version} · données de la BCE et d'Eurostat`,
   agendaAria: "Agenda",
   indicatorsAria: "Indicateurs macroéconomiques",
   periodAria: "Période",
@@ -61,10 +61,10 @@ const fr = {
   // Statut (pied du panneau)
   refreshing: "Actualisation…",
   offlineSince: (time: string, today: boolean) =>
-    today ? `Hors ligne · données de ${time}` : `Hors ligne · données du ${time}`,
+    today ? `À actualiser · données de ${time}` : `À actualiser · données du ${time}`,
   partialData: "Données partielles · réessai automatique",
-  unreachable: "BCE injoignable · réessai dans 5 min",
-  updated: (time: string, today: boolean) => `BCE · mis à jour ${today ? "à" : "le"} ${time}`,
+  unreachable: "Sources injoignables · réessai dans 5 min",
+  updated: (time: string, today: boolean) => `Mis à jour ${today ? "à" : "le"} ${time}`,
   loadingData: "Chargement des données…",
 
   // Mises à jour (remplacent le statut quand une nouvelle version existe)
@@ -90,7 +90,7 @@ const fr = {
   /** Survol d'un pays : « 3,4 % · zone euro 2,9 % ». */
   countryReadout: (value: string, euroName: string, euroValue: string) => `${value} · ${euroName} ${euroValue}`,
   euroDashed: "pointillés : zone euro",
-  derivedHint: "Indicateurs calculés à partir des séries de la BCE.",
+  derivedHint: "Indicateurs calculés à partir des séries de la BCE et d'Eurostat.",
   sparkHint: (low: string, high: string) => `Sur 1 an : plus bas ${low}, plus haut ${high}`,
   /** Sous-titre d'un groupe : unité de ses valeurs (« pb », « % ») et date. */
   groupSub: (unit: string, date: string) => `en ${unit} · ${date}`,
@@ -117,22 +117,39 @@ const fr = {
   stable: "stable sur 1 mois",
   changeQuarter: (text: string) => `${text} sur 1 trimestre`,
   stableQuarter: "stable sur 1 trimestre",
+  /** Taux de dépôt décidé, pas encore en vigueur : « → 2,75 % le 23 déc. ». */
+  announced: (rate: string, date: string) => `→ ${rate} le ${date}`,
+  announcedLong: (rate: string, date: string) => `en vigueur, puis ${rate} à partir du ${date}`,
+  announcedHint: (rate: string, decided: string, effective: string) =>
+    `Décidé par la BCE le ${decided} : le taux de dépôt passe à ${rate} le ${effective}.`,
+
+  // Prévisions (vue détail)
+  forecastTitle: "Prévisions (moyenne annuelle)",
+  forecastSource: { ecb: "BCE", spf: "Experts" },
+  forecastSourceHint: {
+    ecb: "Projections des services de l'Eurosystème et de la BCE, publiées 4 fois par an avec la décision sur les taux.",
+    spf: "Enquête trimestrielle de la BCE auprès des prévisionnistes professionnels (banques, instituts) : moyenne des réponses.",
+  },
+  forecastRevised: (edition: string, value: string, change: string) =>
+    `Prévision précédente (${edition}) : ${value}, révisée de ${change}`,
+  forecastSame: (edition: string) => `Inchangée par rapport à la prévision précédente (${edition})`,
+  forecastNew: "Première prévision pour cette année",
   /** PIB : « +1,3 % sur 1 an ». */
   annual: (text: string) => `${text} sur 1 an`,
 
-  // Premier lancement : liste vide pendant le téléchargement, ou BCE injoignable.
-  firstLoading: "Premier téléchargement des données de la BCE, une dizaine de secondes…",
-  firstFailed: "Données de la BCE indisponibles pour l'instant : vérifiez la connexion, Glaux réessaie toutes les 5 minutes (ou ↻).",
+  // Premier lancement : liste vide pendant le téléchargement, ou sources injoignables.
+  firstLoading: "Premier téléchargement des données de la BCE et d'Eurostat, une dizaine de secondes ou plus si la BCE est lente…",
+  firstFailed: "Données indisponibles pour l'instant : vérifiez la connexion, Glaux réessaie toutes les 5 minutes (ou ↻).",
 
   // Écran d'accueil (premier lancement)
   welcomeTitle: "Bienvenue dans Glaux",
-  welcomeLead: "La zone euro en un coup d'œil, avec les données officielles de la BCE. Sans compte, sans pistage.",
+  welcomeLead: "La zone euro en un coup d'œil, avec les données officielles de la BCE et d'Eurostat. Sans compte, sans pistage.",
   welcomeWhereMac:
     "Glaux vit dans la barre des menus, en haut à droite de l'écran : un clic sur son icône ouvre ce panneau, un clic ailleurs le ferme.",
   welcomeWhereWindows:
     "Glaux vit dans la zone de notification, en bas à droite. Icône invisible ? Cliquez sur la flèche ^ et glissez-la dans la barre des tâches.",
   welcomeShortcut: (keys: string) => `${keys} ouvre Glaux depuis n'importe quelle app.`,
-  welcomeDetail: "Un clic sur un indicateur : sa courbe sur 1 ou 5 ans, à exporter en image pour LinkedIn.",
+  welcomeDetail: "Un clic sur un indicateur : sa courbe, de 1 an à tout l'historique, à exporter en image pour LinkedIn.",
   welcomeIcons: "En haut du panneau :",
   welcomeIconCustomize: "indicateurs affichés",
   welcomeIconNote: "note macro du mois",
@@ -142,9 +159,9 @@ const fr = {
   welcomeAutostart: "Ouvrir Glaux au démarrage de l'ordinateur",
   welcomeAlerts: "M'alerter quand la BCE change ses taux ou qu'une nouvelle inflation est publiée",
   welcomeStart: "C'est parti",
-  welcomeLoading: "Téléchargement des données de la BCE…",
-  welcomeReady: "Données de la BCE prêtes.",
-  welcomeFailed: "BCE injoignable pour l'instant : Glaux réessaiera tout seul.",
+  welcomeLoading: "Téléchargement des données de la BCE et d'Eurostat…",
+  welcomeReady: "Données prêtes.",
+  welcomeFailed: "Sources injoignables pour l'instant : Glaux réessaiera tout seul.",
   /** Trimestre : « T3 2026 ». */
   quarter: (q: number, year: number) => `T${q} ${year}`,
   since: (date: string) => `depuis le ${date}`,
@@ -154,7 +171,12 @@ const fr = {
   backHint: "Retour à la liste (Échap)",
   oneYear: "1 an",
   fiveYears: "5 ans",
-  range: (low: string, high: string) => `Plus bas ${low} · plus haut ${high}`,
+  tenYears: "10 ans",
+  maxPeriod: "Max",
+  maxHint: "Tout l'historique disponible, téléchargé à la première ouverture",
+  loadingLong: "Téléchargement de l'historique…",
+  longFailed: "Historique long indisponible pour l'instant : réessayer, ou revenir à 5 ans",
+  range: (low: string, high: string) => `Min. ${low} · max. ${high}`,
   noHistory: "Pas encore d'historique",
   readout: (date: string, value: string) => `${date} : ${value}`,
   hoverHint: "Survoler la courbe pour lire chaque mois",
@@ -190,11 +212,11 @@ const fr = {
   carouselDone: "PDF enregistré",
   coverKicker: (month: string) => `Point macro · ${month}`,
   coverTitle: ["La zone euro", "en chiffres"],
-  coverSubtitle: "Les derniers chiffres de la Banque centrale européenne.",
+  coverSubtitle: "Les derniers chiffres officiels de la BCE et d'Eurostat.",
   swipe: "Faites défiler →",
   endTitle: "Sources et méthode",
   endSources: (downloaded: string) =>
-    `Données : Banque centrale européenne, API publique (data.ecb.europa.eu), téléchargées le ${downloaded}.`,
+    `Données : Banque centrale européenne (data.ecb.europa.eu) et Eurostat (ec.europa.eu/eurostat), API publiques, téléchargées le ${downloaded}.`,
   endUsSources:
     "États-Unis : taux de la Fed publié par la Réserve fédérale de New York (markets.newyorkfed.org), inflation et chômage par le Bureau of Labor Statistics (api.bls.gov, inflation sur 1 an calculée par Glaux sur l'indice CPI-U), taux à 10 ans par la BCE.",
   endComputed:
@@ -209,7 +231,7 @@ const fr = {
   noteAria: "Note macro du mois",
   noteHint: (keys: string) => `Note macro du mois : faits chiffrés, ton analyse, post LinkedIn et PDF (${keys})`,
   noteTitle: "Note macro",
-  noteHelp: "Phrases tirées des données de la BCE et des calculs de Glaux. Ton analyse ouvre le post et le PDF.",
+  noteHelp: "Phrases tirées des données de la BCE et d'Eurostat et des calculs de Glaux. Ton analyse ouvre le post et le PDF.",
   noteAnalysisLabel: "Mon analyse",
   notePlaceholder: "Ce que je retiens du mois, en quelques phrases…",
   noteCount: (n: number, limit: number) => `Post : ${n} / ${limit} caractères`,
@@ -226,8 +248,8 @@ const fr = {
   noteCoverTitle: ["Zone euro :", "le point du mois"],
   noteCoverSubtitle: (withAnalysis: boolean): string =>
     withAnalysis
-      ? "Les chiffres officiels de la BCE, les faits du mois et mon analyse."
-      : "Les chiffres officiels de la BCE et les faits du mois.",
+      ? "Les chiffres officiels de la BCE et d'Eurostat, les faits du mois et mon analyse."
+      : "Les chiffres officiels de la BCE et d'Eurostat, et les faits du mois.",
   noteContinued: (title: string) => `${title} (suite)`,
 
   // Alertes
@@ -259,6 +281,7 @@ const fr = {
   dataOf: (date: string, monthly: boolean) => (monthly ? `donnée ${deMois(date)}` : `donnée du ${date}`),
   dataOfQuarter: (quarter: string) => `donnée du ${quarter}`,
   overYears: (years: number) => (years > 1 ? `Sur ${years} ans` : "Sur 1 an"),
+  fullHistory: "Tout l'historique",
   sinceMonth: (date: string) => `depuis ${date}`,
   source: "Source : Banque centrale européenne (BCE)",
 };
@@ -280,7 +303,7 @@ const en: Strings = {
   quit: "Quit",
   quitHint: (keys) => `Quit Glaux (${keys})`,
   loading: "Loading…",
-  brandHint: (version) => `Glaux ${version} · ECB data`,
+  brandHint: (version) => `Glaux ${version} · ECB and Eurostat data`,
   agendaAria: "Calendar",
   indicatorsAria: "Macroeconomic indicators",
   periodAria: "Period",
@@ -288,10 +311,10 @@ const en: Strings = {
   switchLanguageHint: "Passer Glaux en français",
 
   refreshing: "Refreshing…",
-  offlineSince: (time) => `Offline · data from ${time}`,
+  offlineSince: (time) => `Refresh pending · data from ${time}`,
   partialData: "Partial data · retrying automatically",
-  unreachable: "ECB unreachable · retry in 5 min",
-  updated: (time, today) => `ECB · updated ${today ? "at" : "on"} ${time}`,
+  unreachable: "Sources unreachable · retry in 5 min",
+  updated: (time, today) => `Updated ${today ? "at" : "on"} ${time}`,
   loadingData: "Loading data…",
 
   installUpdate: (version) => `Install v${version}`,
@@ -312,7 +335,7 @@ const en: Strings = {
   countriesSwitch: "Euro area or country shown in this row",
   countryReadout: (value, euroName, euroValue) => `${value} · ${euroName} ${euroValue}`,
   euroDashed: "dashed: euro area",
-  derivedHint: "Indicators computed from ECB series.",
+  derivedHint: "Indicators computed from ECB and Eurostat series.",
   sparkHint: (low, high) => `Past year: low ${low}, high ${high}`,
   groupSub: (unit, date) => `in ${unit} · ${date}`,
   memberHint: (label, value, change) => `${label}: ${value} (${change})`,
@@ -335,19 +358,32 @@ const en: Strings = {
   stable: "unchanged over 1 month",
   changeQuarter: (text) => `${text} over 1 quarter`,
   stableQuarter: "unchanged over 1 quarter",
+  announced: (rate, date) => `→ ${rate} on ${date}`,
+  announcedLong: (rate, date) => `in force, then ${rate} from ${date}`,
+  announcedHint: (rate, decided, effective) =>
+    `Decided by the ECB on ${decided}: the deposit rate moves to ${rate} on ${effective}.`,
+  forecastTitle: "Forecasts (annual average)",
+  forecastSource: { ecb: "ECB", spf: "Experts" },
+  forecastSourceHint: {
+    ecb: "Eurosystem and ECB staff projections, published four times a year with the rate decision.",
+    spf: "Quarterly ECB Survey of Professional Forecasters (banks, institutes): average of replies.",
+  },
+  forecastRevised: (edition, value, change) => `Previous forecast (${edition}): ${value}, revised by ${change}`,
+  forecastSame: (edition) => `Unchanged from the previous forecast (${edition})`,
+  forecastNew: "First forecast for this year",
   annual: (text) => `${text} year on year`,
 
-  firstLoading: "First download of ECB data, about ten seconds…",
-  firstFailed: "ECB data unavailable for now: check your connection; Glaux retries every 5 minutes (or ↻).",
+  firstLoading: "First download of ECB and Eurostat data, about ten seconds, or more if the ECB is slow…",
+  firstFailed: "Data unavailable for now: check your connection; Glaux retries every 5 minutes (or ↻).",
 
   welcomeTitle: "Welcome to Glaux",
-  welcomeLead: "The euro area at a glance, with official ECB data. No account, no tracking.",
+  welcomeLead: "The euro area at a glance, with official ECB and Eurostat data. No account, no tracking.",
   welcomeWhereMac:
     "Glaux lives in the menu bar, at the top right of the screen: click its icon to open this panel, click anywhere else to close it.",
   welcomeWhereWindows:
     "Glaux lives in the notification area, at the bottom right. Can't see the icon? Click the ^ arrow and drag it onto the taskbar.",
   welcomeShortcut: (keys) => `${keys} opens Glaux from any app.`,
-  welcomeDetail: "Click an indicator for its 1- or 5-year chart, ready to export as an image for LinkedIn.",
+  welcomeDetail: "Click an indicator for its chart, from 1 year to its full history, ready to export as an image for LinkedIn.",
   welcomeIcons: "At the top of the panel:",
   welcomeIconCustomize: "displayed indicators",
   welcomeIconNote: "monthly macro note",
@@ -357,9 +393,9 @@ const en: Strings = {
   welcomeAutostart: "Open Glaux when the computer starts",
   welcomeAlerts: "Alert me when the ECB changes rates or a new inflation figure comes out",
   welcomeStart: "Get started",
-  welcomeLoading: "Downloading ECB data…",
-  welcomeReady: "ECB data ready.",
-  welcomeFailed: "ECB unreachable for now: Glaux will retry on its own.",
+  welcomeLoading: "Downloading ECB and Eurostat data…",
+  welcomeReady: "Data ready.",
+  welcomeFailed: "Sources unreachable for now: Glaux will retry on its own.",
   quarter: (q, year) => `Q${q} ${year}`,
   since: (date) => `since ${date}`,
 
@@ -367,6 +403,11 @@ const en: Strings = {
   backHint: "Back to the list (Esc)",
   oneYear: "1 year",
   fiveYears: "5 years",
+  tenYears: "10 years",
+  maxPeriod: "Max",
+  maxHint: "Full available history, downloaded the first time you open it",
+  loadingLong: "Downloading history…",
+  longFailed: "Long history unavailable for now: try again, or go back to 5 years",
   range: (low, high) => `Low ${low} · high ${high}`,
   noHistory: "No history yet",
   readout: (date, value) => `${date}: ${value}`,
@@ -401,11 +442,11 @@ const en: Strings = {
   carouselDone: "PDF saved",
   coverKicker: (month) => `Macro update · ${month}`,
   coverTitle: ["The euro area", "in numbers"],
-  coverSubtitle: "The latest figures from the European Central Bank.",
+  coverSubtitle: "The latest official figures from the ECB and Eurostat.",
   swipe: "Swipe →",
   endTitle: "Sources and method",
   endSources: (downloaded) =>
-    `Data: European Central Bank, public API (data.ecb.europa.eu), downloaded on ${downloaded}.`,
+    `Data: European Central Bank (data.ecb.europa.eu) and Eurostat (ec.europa.eu/eurostat), public APIs, downloaded on ${downloaded}.`,
   endUsSources:
     "United States: Fed rate from the Federal Reserve Bank of New York (markets.newyorkfed.org), inflation and unemployment from the Bureau of Labor Statistics (api.bls.gov, year-on-year inflation computed by Glaux from the CPI-U index), 10-year yield from the ECB.",
   endComputed:
@@ -419,7 +460,7 @@ const en: Strings = {
   noteAria: "Monthly macro note",
   noteHint: (keys) => `Monthly macro note: key facts, your analysis, LinkedIn post and PDF (${keys})`,
   noteTitle: "Macro note",
-  noteHelp: "Sentences built from ECB data and Glaux calculations. Your analysis opens the post and the PDF.",
+  noteHelp: "Sentences built from ECB and Eurostat data and Glaux calculations. Your analysis opens the post and the PDF.",
   noteAnalysisLabel: "My analysis",
   notePlaceholder: "What I take away from this month, in a few sentences…",
   noteCount: (n, limit) => `Post: ${n} / ${limit} characters`,
@@ -435,8 +476,8 @@ const en: Strings = {
   noteCoverTitle: ["Euro area:", "the month in review"],
   noteCoverSubtitle: (withAnalysis) =>
     withAnalysis
-      ? "Official ECB figures, the month's key facts and my analysis."
-      : "Official ECB figures and the month's key facts.",
+      ? "Official ECB and Eurostat figures, the month's key facts and my analysis."
+      : "Official ECB and Eurostat figures, and the month's key facts.",
   noteContinued: (title) => `${title} (continued)`,
 
   alertsOn: "Alerts: on",
@@ -463,6 +504,7 @@ const en: Strings = {
   dataOf: (date) => `data for ${date}`,
   dataOfQuarter: (quarter) => `data for ${quarter}`,
   overYears: (years) => (years > 1 ? `Over ${years} years` : "Over 1 year"),
+  fullHistory: "Full history",
   sinceMonth: (date) => `since ${date}`,
   source: "Source: European Central Bank (ECB)",
 };

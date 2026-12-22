@@ -196,6 +196,41 @@ const ECB_UNTIL: NaiveTime = NaiveTime::from_hms_opt(14, 15, 0).unwrap();
 /// …ou avant midi pour l'inflation et le PIB (publiés par Eurostat à 11 h).
 const HICP_UNTIL: NaiveTime = NaiveTime::from_hms_opt(12, 0, 0).unwrap();
 
+/// Heures auxquelles Glaux retélécharge les données un jour de publication, sans attendre les
+/// 6 h habituelles : décision de la BCE à 14 h 15 (projections vers 15 h 45), inflation et PIB à
+/// 11 h, repris un peu plus tard par le portail de la BCE. Plusieurs passages : une source peut
+/// publier en retard.
+const AFTER_ECB: [NaiveTime; 4] = [
+    NaiveTime::from_hms_opt(14, 20, 0).unwrap(),
+    NaiveTime::from_hms_opt(15, 0, 0).unwrap(),
+    NaiveTime::from_hms_opt(16, 0, 0).unwrap(),
+    NaiveTime::from_hms_opt(17, 30, 0).unwrap(),
+];
+const AFTER_EUROSTAT: [NaiveTime; 3] = [
+    NaiveTime::from_hms_opt(11, 5, 0).unwrap(),
+    NaiveTime::from_hms_opt(11, 30, 0).unwrap(),
+    NaiveTime::from_hms_opt(12, 30, 0).unwrap(),
+];
+
+/// Dernier passage prévu aujourd'hui et déjà atteint (None : rien de publié à cette heure).
+/// Des données téléchargées avant sont à actualiser.
+pub fn last_release_check(
+    calendar: &Calendar,
+    today: NaiveDate,
+    now: NaiveTime,
+) -> Option<NaiveTime> {
+    let iso = today.format("%Y-%m-%d").to_string();
+    let ecb = calendar.ecb.contains(&iso).then_some(&AFTER_ECB[..]);
+    let eurostat = (calendar.hicp.contains(&iso) || calendar.gdp.contains(&iso))
+        .then_some(&AFTER_EUROSTAT[..]);
+    ecb.into_iter()
+        .chain(eurostat)
+        .flatten()
+        .copied()
+        .filter(|check| *check <= now)
+        .max()
+}
+
 /// Rappels à envoyer maintenant : événement du jour, dans la bonne plage horaire.
 /// (Mac réveillé à 16 h un jour de décision : pas de rappel « aujourd'hui à 14 h 15 » après coup.)
 /// La clé ne dépend pas de la langue : changer de langue ne renvoie pas un rappel déjà envoyé.
@@ -297,6 +332,29 @@ fn previous_quarter(date: NaiveDate) -> NaiveDate {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn donnees_a_reprendre_apres_une_publication() {
+        let calendar = Calendar::builtin();
+        let at = |h, m| NaiveTime::from_hms_opt(h, m, 0).unwrap();
+        let decision = NaiveDate::from_ymd_opt(2027, 2, 4).unwrap();
+        assert_eq!(last_release_check(&calendar, decision, at(14, 10)), None);
+        assert_eq!(
+            last_release_check(&calendar, decision, at(14, 22)),
+            Some(at(14, 20))
+        );
+        assert_eq!(
+            last_release_check(&calendar, decision, at(23, 0)),
+            Some(at(17, 30))
+        );
+        let inflation = NaiveDate::from_ymd_opt(2027, 1, 6).unwrap();
+        assert_eq!(
+            last_release_check(&calendar, inflation, at(11, 10)),
+            Some(at(11, 5))
+        );
+        let ordinary = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        assert_eq!(last_release_check(&calendar, ordinary, at(18, 0)), None);
+    }
 
     fn day(s: &str) -> NaiveDate {
         NaiveDate::parse_from_str(s, "%Y-%m-%d").unwrap()

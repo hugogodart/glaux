@@ -4,21 +4,30 @@
 // - « Mensuel » : inflation, chômage, taux réel, taux 10 ans par pays, écarts avec l'Allemagne,
 //   inflation, chômage et taux à 10 ans des États-Unis ;
 // - « Par pays » : inflation (totale, sous-jacente, services) et chômage des 8 pays ;
+// - « Eurostat » (v0.9) : détail de l'inflation, climat économique, confiance, industrie et
+//   ventes au détail, zone euro et 8 pays ;
 // - « Trimestriel » : croissance du PIB (sur 1 trimestre, sur 1 an), zone euro et 8 pays ;
 // - « Courbe des taux AAA » : taux de chaque échéance ;
+// - « Prévisions » (v0.9) : projections de la BCE et enquête auprès des prévisionnistes ;
 // - « Sources » : série BCE ou calcul de chaque colonne, unité, date du téléchargement.
 // Vraies dates Excel, formats de nombre par unité, ligne d'en-tête figée et filtres.
 // Les titres suivent la langue de Glaux.
 
 use std::collections::{BTreeSet, HashMap};
+use std::sync::LazyLock;
 
 use chrono::{Datelike, NaiveDate};
 use rust_xlsxwriter::{
-    Color, ExcelDateTime, Format, FormatAlign, FormatBorder, Workbook, Worksheet, XlsxError,
+    Color, ExcelDateTime, Format, FormatAlign, FormatBorder, Formula, Workbook, Worksheet,
+    XlsxError,
 };
 
 use crate::data::{parse_period, values_at_dates};
+use crate::ecb::COUNTRIES;
+use crate::eurostat::EUROSTAT;
+use crate::forecasts::{ForecastSet, Source};
 use crate::i18n::Lang;
+use crate::note::country_name;
 use crate::store::ExportSeries;
 
 /// Unité d'une colonne : en %, en points de base (valeurs reçues en points × 100), ou cours.
@@ -27,6 +36,10 @@ enum Unit {
     Percent,
     BasisPoints,
     Rate,
+    /// Indice (climat économique : moyenne de longue période = 100).
+    Index,
+    /// Solde d'opinions (confiance des ménages).
+    Balance,
 }
 
 struct ColumnDef {
@@ -340,6 +353,85 @@ const MONTHLY: [ColumnDef; 26] = [
     ),
 ];
 
+/// Feuille « Eurostat » : nom de chaque indicateur (français, anglais) et unité.
+const EUROSTAT_NAMES: [(&str, &str, &str, Unit); 7] = [
+    (
+        "energy_inflation",
+        "Inflation de l'énergie",
+        "Energy inflation",
+        Unit::Percent,
+    ),
+    (
+        "food_inflation",
+        "Inflation de l'alimentation (alcool et tabac compris)",
+        "Food inflation (including alcohol and tobacco)",
+        Unit::Percent,
+    ),
+    (
+        "goods_inflation",
+        "Inflation des biens industriels hors énergie",
+        "Non-energy industrial goods inflation",
+        Unit::Percent,
+    ),
+    (
+        "esi",
+        "Climat économique (ESI)",
+        "Economic sentiment (ESI)",
+        Unit::Index,
+    ),
+    (
+        "consumer_confidence",
+        "Moral des ménages",
+        "Consumer confidence",
+        Unit::Balance,
+    ),
+    (
+        "industry",
+        "Production industrielle sur 1 an",
+        "Industrial production, year on year",
+        Unit::Percent,
+    ),
+    (
+        "retail",
+        "Ventes au détail en volume sur 1 an",
+        "Retail sales volume, year on year",
+        Unit::Percent,
+    ),
+];
+
+/// Colonnes de la feuille « Eurostat » : zone euro puis 8 pays, indicateur par indicateur.
+/// Construites une seule fois : 63 titres, dont les textes vivent aussi longtemps que l'app.
+static EUROSTAT_COLUMNS: LazyLock<Vec<ColumnDef>> = LazyLock::new(|| {
+    let keep = |text: String| -> &'static str { Box::leak(text.into_boxed_str()) };
+    EUROSTAT
+        .iter()
+        .filter(|def| EUROSTAT_NAMES.iter().any(|(name, ..)| *name == def.base))
+        .flat_map(|def| {
+            let areas = std::iter::once((def.base, None)).chain(
+                def.ids
+                    .into_iter()
+                    .zip(COUNTRIES)
+                    .map(|(id, code)| (id, Some(code))),
+            );
+            areas.filter_map(move |(id, country)| {
+                let (_, fr, en, unit) = EUROSTAT_NAMES
+                    .iter()
+                    .find(|(name, ..)| *name == def.base)
+                    .copied()?;
+                let title = |name: &str, lang: Lang| {
+                    let area = match country {
+                        Some(code) => country_name(code, lang),
+                        None => lang.pick("zone euro", "euro area"),
+                    };
+                    let suffix = if unit == Unit::Percent { " (%)" } else { "" };
+                    keep(format!("{name}, {area}{suffix}"))
+                };
+                Some(col(id, title(fr, Lang::Fr), title(en, Lang::En), unit, 1))
+            })
+        })
+        .collect()
+});
+
 /// Présentation des dates en colonne A.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum Dates {
@@ -497,8 +589,8 @@ fn write_sources(
         1,
         0,
         lang.pick(
-            "Sources : Banque centrale européenne, ECB Data Portal (data.ecb.europa.eu) ; États-Unis : Réserve fédérale de New York et Bureau of Labor Statistics.",
-            "Sources: European Central Bank, ECB Data Portal (data.ecb.europa.eu); United States: Federal Reserve Bank of New York and Bureau of Labor Statistics.",
+            "Sources : Banque centrale européenne, ECB Data Portal (data.ecb.europa.eu) ; Eurostat (ec.europa.eu/eurostat), enquêtes de la Commission européenne ; États-Unis : Réserve fédérale de New York et Bureau of Labor Statistics.",
+            "Sources: European Central Bank, ECB Data Portal (data.ecb.europa.eu); Eurostat (ec.europa.eu/eurostat), European Commission surveys; United States: Federal Reserve Bank of New York and Bureau of Labor Statistics.",
         ),
     )?;
     sheet.write_string(
@@ -511,13 +603,8 @@ fn write_sources(
     )?;
 
     let titles = lang.pick(
-        ["Feuille", "Colonne", "Série BCE, source ou calcul", "Unité"],
-        [
-            "Sheet",
-            "Column",
-            "ECB series, source or calculation",
-            "Unit",
-        ],
+        ["Feuille", "Colonne", "Série, source ou calcul", "Unité"],
+        ["Sheet", "Column", "Series, source or calculation", "Unit"],
     );
     for (c, title) in titles.iter().enumerate() {
         sheet.write_string_with_format(4, c as u16, *title, &header)?;
@@ -526,6 +613,7 @@ fn write_sources(
         (lang.pick("Quotidien", "Daily"), &DAILY[..]),
         (lang.pick("Mensuel", "Monthly"), &MONTHLY[..]),
         (lang.pick("Par pays", "By country"), &BY_COUNTRY_COLUMNS[..]),
+        ("Eurostat", &EUROSTAT_COLUMNS[..]),
         (lang.pick("Trimestriel", "Quarterly"), &QUARTERLY[..]),
         (
             lang.pick("Courbe des taux AAA", "AAA yield curve"),
@@ -548,6 +636,11 @@ fn write_sources(
                 Unit::Percent => "%",
                 Unit::BasisPoints => lang.pick("points de base", "basis points"),
                 Unit::Rate => lang.pick("dollars pour 1 euro", "dollars per euro"),
+                Unit::Index => lang.pick(
+                    "indice, moyenne longue = 100",
+                    "index, long-run average = 100",
+                ),
+                Unit::Balance => lang.pick("solde d'opinions", "balance of opinions"),
             };
             sheet.write_string(row, 0, sheet_name)?;
             sheet.write_string(row, 1, lang.pick(def.fr, def.en))?;
@@ -939,10 +1032,87 @@ const BY_COUNTRY_COLUMNS: [ColumnDef; 32] = [
     ),
 ];
 
+/// Feuille « Prévisions » : une ligne par source, indicateur et année, avec la prévision de
+/// l'édition précédente et la révision.
+fn write_forecasts(
+    sheet: &mut Worksheet,
+    sets: &[ForecastSet],
+    lang: Lang,
+) -> Result<(), XlsxError> {
+    let header = header_format();
+    let titles = lang.pick(
+        [
+            "Source",
+            "Édition",
+            "Indicateur (zone euro, moyenne annuelle)",
+            "Année",
+            "Prévision (%)",
+            "Édition précédente (%)",
+            "Révision (pt)",
+        ],
+        [
+            "Source",
+            "Edition",
+            "Indicator (euro area, annual average)",
+            "Year",
+            "Forecast (%)",
+            "Previous edition (%)",
+            "Revision (pp)",
+        ],
+    );
+    let widths = [44.0, 12.0, 42.0, 9.0, 14.0, 14.0, 12.0];
+    for (c, (title, width)) in titles.iter().zip(widths).enumerate() {
+        sheet.write_string_with_format(0, c as u16, *title, &header)?;
+        sheet.set_column_width(c as u16, width)?;
+    }
+    sheet.set_row_height(0, 46)?;
+    let number = number_format(1);
+    let mut row = 1;
+    for set in sets {
+        let source = match set.source {
+            Source::Ecb => lang.pick(
+                "Projections de l'Eurosystème et de la BCE",
+                "Eurosystem/ECB staff projections",
+            ),
+            Source::Spf => lang.pick(
+                "Enquête de la BCE auprès des prévisionnistes",
+                "ECB Survey of Professional Forecasters",
+            ),
+        };
+        for forecast in &set.values {
+            let indicator = match forecast.indicator.as_str() {
+                "hicp" => lang.pick("Inflation", "Inflation"),
+                "core_inflation" => lang.pick("Inflation sous-jacente", "Core inflation"),
+                "gdp_yoy" => lang.pick("Croissance du PIB", "GDP growth"),
+                _ => lang.pick("Taux de chômage", "Unemployment rate"),
+            };
+            sheet.write_string(row, 0, source)?;
+            sheet.write_string(row, 1, &set.edition)?;
+            sheet.write_string(row, 2, indicator)?;
+            sheet.write_number(row, 3, forecast.year)?;
+            sheet.write_number_with_format(row, 4, forecast.value, &number)?;
+            if let Some(previous) = forecast.previous {
+                sheet.write_number_with_format(row, 5, previous, &number)?;
+                // Vraie formule Excel, avec sa valeur pour les lecteurs qui ne recalculent pas.
+                let excel_row = row + 1;
+                let result = format!("{:.4}", forecast.value - previous);
+                let formula =
+                    Formula::new(format!("=E{excel_row}-F{excel_row}")).set_result(result);
+                sheet.write_formula_with_format(row, 6, formula, &number)?;
+            }
+            row += 1;
+        }
+    }
+    sheet.set_freeze_panes(1, 0)?;
+    sheet.autofilter(0, 0, row.saturating_sub(1).max(1), 6)?;
+    Ok(())
+}
+
 /// Construit le classeur et renvoie le fichier .xlsx (en mémoire).
 /// `downloaded` : date et heure du dernier téléchargement, déjà mises en forme.
 pub fn build_workbook(
     series: &[ExportSeries],
+    forecasts: &[ForecastSet],
     lang: Lang,
     downloaded: &str,
     version: &str,
@@ -953,6 +1123,7 @@ pub fn build_workbook(
         let monthly = build_table(&MONTHLY, series);
         let curve = build_table(&CURVE_COLUMNS, series);
         let by_country = build_table(&BY_COUNTRY_COLUMNS, series);
+        let eurostat = build_table(&EUROSTAT_COLUMNS, series);
         let quarterly = build_table(&QUARTERLY, series);
 
         let sheet = workbook.add_worksheet();
@@ -974,12 +1145,20 @@ pub fn build_workbook(
         )?;
 
         let sheet = workbook.add_worksheet();
+        sheet.set_name("Eurostat")?;
+        write_table(sheet, &EUROSTAT_COLUMNS, &eurostat, lang, Dates::Monthly)?;
+
+        let sheet = workbook.add_worksheet();
         sheet.set_name(lang.pick("Trimestriel", "Quarterly"))?;
         write_table(sheet, &QUARTERLY, &quarterly, lang, Dates::Quarterly)?;
 
         let sheet = workbook.add_worksheet();
         sheet.set_name(lang.pick("Courbe des taux AAA", "AAA yield curve"))?;
         write_table(sheet, &CURVE_COLUMNS, &curve, lang, Dates::Daily)?;
+
+        let sheet = workbook.add_worksheet();
+        sheet.set_name(lang.pick("Prévisions", "Forecasts"))?;
+        write_forecasts(sheet, forecasts, lang)?;
 
         let sheet = workbook.add_worksheet();
         sheet.set_name("Sources")?;
@@ -1064,7 +1243,7 @@ mod tests {
         assert_eq!(table.values[0], vec![Some(0.64), Some(0.41)]);
         let fr = QUARTERLY.iter().position(|c| c.id == "gdp_yoy_fr").unwrap();
         assert_eq!(table.values[fr], vec![None, Some(-0.07)]);
-        assert!(build_workbook(&data, Lang::En, "27/11/2026", "0.6.0").is_ok());
+        assert!(build_workbook(&data, &[], Lang::En, "27/11/2026", "0.6.0").is_ok());
     }
 
     #[test]
@@ -1074,14 +1253,15 @@ mod tests {
             series("hicp", false, &[("2026-10", 4.0)]),
         ];
         for lang in [Lang::Fr, Lang::En] {
-            let bytes = build_workbook(&data, lang, "25/11/2026 14:58", "0.2.0").unwrap();
+            let bytes = build_workbook(&data, &[], lang, "25/11/2026 14:58", "0.2.0").unwrap();
             assert!(bytes.starts_with(b"PK")); // un .xlsx est une archive zip
         }
         // Une colonne par pays et par indicateur mensuel, dans l'ordre de COUNTRIES (ecb.rs) ;
         // le PIB (trimestriel) a sa feuille, zone euro puis pays.
         let ids: Vec<_> = BY_COUNTRY_COLUMNS.iter().map(|c| c.id).collect();
+        // Les 4 indicateurs mensuels d'avant la v0.9 (les autres : feuille « Eurostat »).
         let monthly = |quarterly: bool| {
-            crate::ecb::BY_COUNTRY.iter().filter(move |def| {
+            EUROSTAT.iter().take(6).filter(move |def| {
                 (def.frequency == crate::data::Frequency::Quarterly) == quarterly
             })
         };
@@ -1093,6 +1273,32 @@ mod tests {
             .collect();
         assert_eq!(quarterly, expected);
         // Classeur vide (premier lancement hors ligne) : fichier valide quand même.
-        assert!(build_workbook(&[], Lang::Fr, "—", "0.2.0").is_ok());
+        assert!(build_workbook(&[], &[], Lang::Fr, "—", "0.2.0").is_ok());
+    }
+
+    #[test]
+    fn feuilles_eurostat_et_previsions() {
+        // Chaque indicateur d'Eurostat a son nom ; zone euro puis 8 pays.
+        assert_eq!(EUROSTAT_COLUMNS.len(), EUROSTAT_NAMES.len() * 9);
+        assert_eq!(EUROSTAT_COLUMNS[2].id, "energy_inflation_fr");
+        assert_eq!(EUROSTAT_COLUMNS[2].fr, "Inflation de l'énergie, France (%)");
+        let esi = EUROSTAT_COLUMNS.iter().find(|c| c.id == "esi").unwrap();
+        assert_eq!(esi.en, "Economic sentiment (ESI), euro area");
+
+        let sets = [ForecastSet {
+            source: Source::Ecb,
+            edition: "2026-12".into(),
+            previous_edition: Some("2026-09".into()),
+            values: vec![crate::forecasts::Forecast {
+                indicator: "hicp".into(),
+                year: 2027,
+                value: 3.1,
+                previous: Some(2.5),
+            }],
+        }];
+        let data = [series("esi_fr", false, &[("2026-11", 93.7)])];
+        for lang in [Lang::Fr, Lang::En] {
+            assert!(build_workbook(&data, &sets, lang, "22/12/2026", "0.9.0").is_ok());
+        }
     }
 }

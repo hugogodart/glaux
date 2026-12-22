@@ -13,6 +13,7 @@ import { exportAgendaLine } from "./agenda";
 import { COLORS, drawChartOnCanvas, type CanvasChartStyle, type ChartSeries } from "./chart";
 import { curveChart, type CurveView } from "./curve";
 import {
+  announcedText,
   formatChange,
   formatDataDate,
   formatFullPeriod,
@@ -27,6 +28,7 @@ import { locale, t } from "./i18n";
 import {
   curveDisplay,
   curveSlopeDisplay,
+  eurostatSource,
   isUs,
   usSource,
   type Display,
@@ -259,7 +261,7 @@ function drawChartBlock(
       : first
         ? new Intl.DateTimeFormat(locale(), { month: "long", year: "numeric" }).format(first)
         : "";
-  const label = t().overYears(Math.max(1, Math.round(months / 12)));
+  const label = months > 120 ? t().fullHistory : t().overYears(Math.max(1, Math.round(months / 12)));
   const notePart = note ? `  ·  ${note}` : "";
   ctx.fillText(`${label.toUpperCase()}${since ? `  ·  ${t().sinceMonth(since)}` : ""}${notePart}`, period.x, period.y);
   drawChartOnCanvas(
@@ -352,10 +354,10 @@ export async function renderExportImage(
 
   // Valeur, puis variation et date de la donnée (sur deux lignes si besoin).
   const latest = indicator.latest;
-  const lineCount = drawValueBlock(ctx, layout, latest ? formatValue(latest.value, display) : "—", [
-    formatChange(indicator, display),
-    formatDataDate(indicator, display),
-  ]);
+  // Taux de dépôt déjà décidé : « en vigueur, puis 2,75 % à partir du 23 décembre » à la place.
+  const announced = announcedText(indicator.id, display, "long");
+  const details = announced ? [announced] : [formatChange(indicator, display), formatDataDate(indicator, display)];
+  const lineCount = drawValueBlock(ctx, layout, latest ? formatValue(latest.value, display) : "—", details);
 
   // Taux de dépôt et inflation : prochain rendez-vous de l'agenda, en or, sous la variation.
   const agendaLine = exportAgendaLine(indicator.id, agenda);
@@ -370,7 +372,7 @@ export async function renderExportImage(
   const series: ChartSeries[] = [{ points, color: COLORS.or }];
   if (country) series.unshift({ points: country.reference, color: COLORS.cremeDoux, dashed: true });
   drawChartBlock(ctx, layout, series, display, months, country ? (country.dashedLabel ?? t().euroDashed) : undefined);
-  drawFooter(ctx, layout, display.explanation, us ? usSource(indicator.id) : undefined);
+  drawFooter(ctx, layout, display.explanation, us ? usSource(indicator.id) : eurostatSource(indicator.id));
   return encode(canvas, encoding);
 }
 

@@ -42,18 +42,21 @@ Le premier lancement compile Rust : compte 3 à 5 minutes. Les suivants prennent
 ```bash
 cd src-tauri
 cargo test                          # calculs et lecture des CSV (hors ligne)
-cargo test -- --ignored --nocapture # téléchargement réel des 80 séries BCE (Internet)
+cargo test -- --ignored --nocapture # vrais téléchargements (Internet)
 ```
 
 ## Données
 
-Source : API publique de la BCE (sans clé, sans compte). Les séries sont définies dans `src-tauri/src/ecb.rs` :
-les 11 indicateurs BCE du panneau, plus les taux à 10 ans de 8 pays (Allemagne, France, Italie, Espagne, Grèce,
-Portugal, Belgique, Pays-Bas ; jeu `IRS`, statistiques de convergence : moyennes mensuelles, publiées environ
-3 semaines après la fin du mois). La BCE ne publie pas de taux quotidien par pays.
-- Zone euro ou par pays (V3) : inflation (totale, sous-jacente, services) et chômage existent aussi pour les
-  8 pays (`BY_COUNTRY` dans `ecb.rs` : mêmes clés BCE, `U2` remplacé par le code pays, ex.
-  `HICP.M.FR.N.000000.4D0.ANR`), téléchargés avec la zone euro (voir « Téléchargement »).
+Sources : API publiques de la BCE et d'Eurostat (sans clé, sans compte).
+- **BCE** (`src-tauri/src/ecb.rs`) : taux de dépôt, €STR, taux à 10 ans, courbe AAA, EUR/USD, M3, crédit, et taux à
+  10 ans de 8 pays (Allemagne, France, Italie, Espagne, Grèce, Portugal, Belgique, Pays-Bas ; jeu `IRS`, moyennes
+  mensuelles, publiées environ 3 semaines après la fin du mois). Pas de taux quotidien par pays à la BCE.
+- **Eurostat** (`src-tauri/src/eurostat.rs`) : inflation, chômage, PIB, activité et enquêtes, zone euro et 8 pays.
+  Jusqu'à la v0.8, inflation, chômage et PIB étaient lus sur le portail de la BCE, qui recopie Eurostat : prix et
+  chômage des pays identiques (vérifié le 22/12/2026 sur 58 mois). Seul écart : le chômage passé de la zone euro, de
+  0,1 point au plus avant fin 2025, car Eurostat compte les 21 pays actuels sur tout l'historique et la BCE ceux de
+  chaque époque.
+- Zone euro ou par pays (V3) : les lignes d'Eurostat existent pour les 8 pays.
   Dans la vue détail, des pastilles « ZE DE FR IT… » choisissent la zone euro ou un pays : la ligne du panneau
   affiche alors ce pays (« France · oct. 2026 ») et la courbe de la zone euro reste en pointillés pour
   comparer (vue détail et image exportée). Choix enregistré dans prefs.json (`countries`, commande
@@ -62,14 +65,11 @@ Portugal, Belgique, Pays-Bas ; jeu `IRS`, statistiques de convergence : moyennes
   (Allemagne, France, Italie par défaut), en %, variation en points ; juste après « Taux souverain 10 ans »
   (moyenne quotidienne de la zone euro), courbes superposées en vue détail et à l'export.
 - PIB (v0.5) : croissance en volume sur 1 trimestre (`gdp_qoq`, affichée) et sur 1 an (`gdp_yoy`, masquée par
-  défaut), jeu `MNA` (comptes nationaux d'Eurostat), CVS-CJO, zone euro ou un des 8 pays. **Trimestriel** :
+  défaut), jeu `namq_10_gdp` d'Eurostat, CVS-CJO, zone euro (21 pays, `EA21`) ou un des 8 pays. **Trimestriel** :
   dates « 2026-Q3 » (`Frequency::Quarterly` dans `data.rs`), affichées « T3 2026 » / « Q3 2026 ». Sous la
   valeur sur 1 trimestre, depuis la v0.6 : la croissance sur 1 an du même trimestre (« +1,3 % sur 1 an »,
-  champ `annual` de `store.rs`), plus parlante que l'écart entre deux trimestres (repli : « sur 1 trimestre »). Zone euro = `I10` (21 pays à composition fixe, Bulgarie comprise depuis le 1er janvier
-  2026 : `I9` s'arrête au 1er trimestre 2026), unité `EUR` ; pays : unité `XDC` (la série `EUR` n'existe pas en
-  croissance). Les deux clés diffèrent sur deux dimensions : 3 requêtes (zone euro ; pays sur 1 trimestre ;
-  pays sur 1 an, `download_group` dans `ecb.rs`).
-- Depuis la V3 : inflation sous-jacente et des services (jeu `HICP`), M3, crédit aux entreprises et aux ménages
+  champ `annual` de `store.rs`), plus parlante que l'écart entre deux trimestres (repli : « sur 1 trimestre »).
+- Depuis la V3 : inflation sous-jacente et des services, M3, crédit aux entreprises et aux ménages
   (jeu `BSI`, croissance sur 1 an, publiée vers la fin du mois suivant). Masqués par défaut (`DEFAULT_HIDDEN`).
 
 Calculés par Glaux (`src-tauri/src/store.rs`, à la demande, rien de plus en cache) :
@@ -86,19 +86,61 @@ Calculés par Glaux (`src-tauri/src/store.rs`, à la demande, rien de plus en ca
 - À ne pas confondre : « Taux souverain 10 ans » (`yield_10y`) = échantillon `G_N_C`, toutes notations (taux
   moyen de la zone euro, plus élevé que le 10 ans AAA : 3,93 % contre 3,31 % le 24/11/2026).
 Quand une nouvelle version suit une série de plus, elle est téléchargée au lancement sans attendre les 6 h.
-Téléchargement : 80 séries en 15 requêtes (`ecb::downloads`), 4 à la fois (`PARALLEL_DOWNLOADS`). La BCE met
-~2 s à répondre quelle que soit la taille : les séries dont les clés ne diffèrent que par une dimension partent
-ensemble (`combined_key` : « HICP.M.U2+DE+FR+….N.000000.4D0.ANR », courbe « …SR_3M+SR_6M+… », taux par pays,
-crédit) ; la réponse est triée par la colonne `KEY`. Le taux de dépôt reste seul (requête de la valeur d'avant).
+Téléchargement : 27 séries de la BCE en 9 requêtes (`ecb::downloads`) et 117 d'Eurostat en 13, 4 à la fois
+(`PARALLEL_DOWNLOADS`). À la BCE, les séries dont les clés ne diffèrent que par une dimension partent ensemble
+(`combined_key` : courbe « …SR_3M+SR_6M+… », taux par pays, crédit). Le portail de la BCE peut mettre de 2 s à plus
+d'une minute à répondre : une requête en échec garde les anciennes données, et seules les requêtes en échec sont
+reprises toutes les 5 minutes pendant une heure (`retry_only` dans store.rs).
+
+## Eurostat, prévisions et taux annoncé (v0.9)
+
+**Eurostat** (`eurostat.rs`, API publique sans clé, une requête par indicateur : zone euro et 8 pays ensemble) :
+
+| Ligne | Jeu et filtres | Unité |
+|---|---|---|
+| Inflation (`hicp`), sous-jacente (`core_inflation`), services (`services_inflation`) | `prc_hicp_minr`, `RCH_A`, `TOTAL`, `TOT_X_NRG_FOOD`, `SERV` | % sur 1 an |
+| Chômage (`unemployment`) | `une_rt_m`, `SA`, `TOTAL` (15-74 ans), `PC_ACT`, `T` | % de la population active |
+| PIB (`gdp_qoq`, `gdp_yoy`) | `namq_10_gdp`, `B1GQ`, `SCA`, `CLV_PCH_PRE` / `CLV_PCH_SM` | % sur 1 trimestre / 1 an |
+| Inflation de l'énergie (`energy_inflation`) | `prc_hicp_minr`, `RCH_A`, `NRG` | % sur 1 an |
+| Inflation alimentaire (`food_inflation`) | `prc_hicp_minr`, `RCH_A`, `FOOD` (alcool et tabac compris) | % sur 1 an |
+| Inflation des biens (`goods_inflation`) | `prc_hicp_minr`, `RCH_A`, `IGD_NNRG` | % sur 1 an |
+| Climat économique (`esi`) | `ei_bssi_m_r2`, `BS-ESI-I`, CVS | indice, moyenne longue = 100 |
+| Moral des ménages (`consumer_confidence`) | `ei_bssi_m_r2`, `BS-CSMCI-BAL`, CVS | solde d'opinions |
+| Production industrielle (`industry`) | `sts_inpr_m`, `B-D`, `CA`, `PCH_SM` | % sur 1 an, volume |
+| Ventes au détail (`retail`) | `sts_trtu_m`, `VOL_SLS`, `G47`, `CA`, `PCH_SM` | % sur 1 an, volume |
+
+- Zone euro : `EA` (composition de chaque époque) pour les prix, `EA21` ailleurs. Si un pays rejoint l'euro : changer
+  `EA21` dans `eurostat.rs`. La Grèce est `EL` chez Eurostat.
+- Seul le climat économique est affiché par défaut ; les autres dans « Indicateurs affichés ».
+
+**Prévisions** (`forecasts.rs`), sous la courbe de l'inflation, de la sous-jacente, du PIB et du chômage de la zone euro :
+- « BCE » : projections de l'Eurosystème et de la BCE (jeu `MPD`, éditions de mars, juin, septembre et décembre :
+  lettres `W`, `G`, `S`, `A` suivies de l'année), publiées le jour de la décision vers 15 h 45 ;
+- « Experts » : enquête trimestrielle auprès des prévisionnistes professionnels (jeu `SPF`, moyenne des réponses) ;
+- moyennes annuelles ; flèche si la prévision a été révisée depuis l'édition précédente (détail en infobulle) ;
+- demandées une fois par jour au plus, gardées dans `cache.json`.
+
+**Taux annoncé** (`key_rates.rs`) : la BCE décide un jeudi, le taux s'applique le mercredi suivant et la série du
+portail ne change que ce jour-là. Dans les 14 jours qui suivent une décision du calendrier, Glaux lit la première ligne
+de la page officielle des taux directeurs : « → 2,75 % le 23 déc. » sous le taux en vigueur, alerte dès la décision,
+phrase dans la note macro. Si la page change de forme, la ligne est ignorée (rien de faux n'est affiché).
+
+**Actualisation les jours de publication** (`last_release_check` dans `agenda.rs`) : données reprises à 14 h 20, 15 h,
+16 h et 17 h 30 un jour de décision, à 11 h 05, 11 h 30 et 12 h 30 un jour d'inflation ou de PIB, sans attendre les 6 h.
+
+**Historique long** (« 10 ans », « Max ») : téléchargé à la demande, pour l'indicateur ouvert seulement, gardé 7 jours
+dans `history.json` ; les 5 dernières années viennent toujours des données à jour. États-Unis : depuis 2000 (3 requêtes
+au BLS). La courbe des taux reste comparée à 1 ou 5 ans. En longue période, une série quotidienne est allégée (un point
+toutes les 2 ou 4 semaines), en gardant toujours son vrai plus haut et son vrai plus bas.
 
 ## Agenda (décisions BCE, inflation flash, PIB flash)
 
 Bandeau sous l'en-tête et rappels du jour J. Le bandeau a deux cases : la décision BCE, puis la prochaine
 statistique d'Eurostat (inflation, ou PIB quand il sort avant : 4 fois par an ; `bannerEvents` dans `src/agenda.ts`).
 PIB flash (v0.7) : estimation rapide d'Eurostat vers 30 jours après la fin du trimestre, à 11 h ; rappel le matin
-même, ligne dans la note macro, et alerte quand le nouveau trimestre arrive dans les données de la BCE
-(`new_gdp_alert`, « PIB du 4e trimestre 2026 : +0,3 % », clic : vue détail du PIB). Le jeu `MNA` de la BCE peut
-recevoir le trimestre quelques jours après Eurostat : l'alerte part à l'arrivée des données, pas à 11 h.
+même, ligne dans la note macro, et alerte quand le nouveau trimestre arrive dans les données
+(`new_gdp_alert`, « PIB du 4e trimestre 2026 : +0,3 % », clic : vue détail du PIB).
+L'alerte part à l'arrivée des données.
 Calendrier en vigueur (`Calendar` dans `src-tauri/src/agenda.rs`) :
 - dates intégrées à l'app (jusqu'à janvier 2028) ;
 - remplacées par celles du fichier **`agenda.json`** à la racine du dépôt GitHub, lu à chaque actualisation
@@ -142,7 +184,7 @@ Rubrique « États-Unis », masquée par défaut (« Indicateurs affichés » po
   diffèrent selon la source) : le 1er décembre 2026, le taux à 10 ans US de novembre était publié, pas encore celui
   de l'Allemagne ; le chômage de la zone euro en était à septembre.
 - Export Excel : taux de la Fed dans « Quotidien », les trois autres dans « Mensuel » ; source décrite dans « Sources ».
-- Vérifier les vrais téléchargements : `cd src-tauri && cargo test -- --ignored` (BCE et États-Unis).
+- Vérifier les vrais téléchargements : `cd src-tauri && cargo test -- --ignored` (BCE, Eurostat, prévisions, États-Unis).
 
 ## Image exportée
 
@@ -195,6 +237,9 @@ construit côté Rust à partir du cache (`src-tauri/src/excel.rs`, crate `rust_
 - « Mensuel » : inflation (totale, sous-jacente, services), chômage, M3, crédit, taux réel, taux 10 ans des 8 pays,
   écarts avec l'Allemagne des 7 pays (pb), quel que soit l'affichage choisi dans le panneau.
 - « Par pays » : inflation (totale, sous-jacente, services) et chômage des 8 pays (32 colonnes).
+- « Eurostat » (v0.9) : détail de l'inflation, climat économique, moral des ménages, industrie et ventes au détail,
+  zone euro puis 8 pays (63 colonnes).
+- « Prévisions » (v0.9) : projections de la BCE et enquête auprès des prévisionnistes, édition précédente et révision.
 - « Trimestriel » : croissance du PIB sur 1 trimestre et sur 1 an, zone euro puis 8 pays (18 colonnes) ; dates en
   texte « 2026-T3 » (une date Excel afficherait le premier mois du trimestre).
 - « Courbe des taux » : taux quotidiens de chaque échéance, de 3 mois à 30 ans.
@@ -205,12 +250,13 @@ Vraies dates Excel, formats de nombre par unité, en-tête figé, filtres ; titr
 
 Icône « réglages » dans l'en-tête (ou ⌘,) : écran « Indicateurs affichés ».
 - Clic sur une ligne (ou Espace) : l'afficher ou la masquer. Le dernier indicateur affiché ne se masque pas.
-- Trois rubriques, dans cet ordre (`Section` dans `store.rs`) : « Zone euro » (taux de la BCE, €STR, taux
+- Quatre rubriques, dans cet ordre (`Section` dans `store.rs`) : « Zone euro » (taux de la BCE, €STR, taux
   souverain 10 ans, courbe AAA, EUR/USD, M3, crédit), « Zone euro ou par pays » (inflation, sous-jacente,
-  services, chômage, PIB sur 1 trimestre et sur 1 an, taux 10 ans par pays), « Calculés par Glaux ».
+  services, biens, alimentation, énergie, PIB, climat économique, moral des ménages, industrie, ventes au détail,
+  chômage, taux 10 ans par pays ; ordre : `COUNTRY_ORDER`), « Calculés par Glaux », « États-Unis ».
 - Glisser une ligne (ou ↑ ↓ au clavier) : changer l'ordre, à l'intérieur de sa rubrique. Les séries de la BCE
   restent avant les indicateurs calculés par Glaux, pour ne pas mélanger données officielles et calculs.
-- 9 lignes affichées par défaut depuis la v0.6 (taux de dépôt, taux souverain 10 ans, courbe AAA, EUR/USD,
+- 10 lignes affichées par défaut (9 depuis la v0.6, puis le climat économique en v0.9 : taux de dépôt, taux souverain 10 ans, courbe AAA, EUR/USD,
   inflation, chômage, PIB sur 1 trimestre, taux réel, écarts de taux) : le panneau tient sans défiler.
 - Lignes masquées par défaut (`DEFAULT_HIDDEN` dans `store.rs`) : prefs.json ne retient que l'écart avec
   l'affichage par défaut (`hidden` : lignes habituelles masquées ; `shown` : lignes masquées par défaut affichées).
@@ -330,8 +376,8 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
   minimales dans `capabilities/default.json` : écouter les événements, masquer le panneau, le déplacer. Tout le
   reste passe par les commandes de `main.rs`, qui vérifient leurs entrées (PNG et JPEG reconnus par leur signature,
   noms de fichiers construits à partir de valeurs connues, mois de la note au format « AAAA-MM », texte limité).
-- Réseau : HTTPS uniquement, vers la BCE et GitHub (`agenda.json` validé : dates, ordre, nombre ; fichier invalide
-  ignoré), délai maximal de 20 s ; vers la Fed de New York et le BLS seulement si la rubrique « États-Unis » est
+- Réseau : HTTPS uniquement, vers la BCE, Eurostat et GitHub (`agenda.json` validé : dates, ordre, nombre ; fichier invalide
+  ignoré), délai maximal de 45 s (90 s pour un historique long) ; vers la Fed de New York et le BLS seulement si la rubrique « États-Unis » est
   affichée (réponses JSON lues par des structures typées, valeurs non numériques ignorées). Aucune donnée
   personnelle envoyée.
 - Mises à jour : signées (minisign), vérifiées avant installation, jamais sans clic (`requireSignedVersion`).
@@ -348,13 +394,16 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | Fichier | Rôle |
 |---|---|
 | `src-tauri/src/main.rs` | Icône de la barre des menus, panneau (position, hauteur), commandes appelées par l'interface, fil d'actualisation |
-| `src-tauri/src/ecb.rs` | Définition des 62 séries BCE, requêtes groupées (12), lecture du CSV |
+| `src-tauri/src/ecb.rs` | Définition des 27 séries BCE, requêtes groupées (9), lecture du CSV |
 | `src-tauri/src/data.rs` | Observations, fréquences, dernière valeur, variation, mini-courbe, historique |
 | `src-tauri/src/agenda.rs` | Calendrier des décisions BCE et des inflations flash (dates intégrées + `agenda.json` publié) et rappels du jour J |
 | `agenda.json` | Calendrier publié, lu par les apps installées (**à compléter chaque année**) |
 | `src-tauri/src/macos_notify.rs` | Notifications Mac (UNUserNotificationCenter, repli osascript en mode dev) |
 | `src-tauri/src/alerts.rs` | Textes des notifications : changement de taux BCE, nouvelle inflation |
 | `src-tauri/src/i18n.rs` | Langue (système ou choix), noms des mois et nombres en FR / EN |
+| `src-tauri/src/eurostat.rs` | Séries d'Eurostat (v0.9), requêtes et lecture du JSON-stat |
+| `src-tauri/src/forecasts.rs` | Prévisions : projections de la BCE, enquête auprès des prévisionnistes (v0.9) |
+| `src-tauri/src/key_rates.rs` | Taux de dépôt annoncé, avant son entrée en vigueur (v0.9) |
 | `src-tauri/src/usa.rs` | Données américaines (v0.8) : Fed de New York, Bureau of Labor Statistics |
 | `src-tauri/src/excel.rs` | Export Excel des historiques (feuilles quotidienne, mensuelle, par pays, courbe des taux, sources) |
 | `src-tauri/src/pdf.rs` | Carrousel LinkedIn et note macro : PDF minimal, une image JPEG par page |
@@ -405,4 +454,5 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 14. PIB flash : date de l'estimation rapide d'Eurostat dans l'agenda et la note macro, rappel du jour J,
     alerte au nouveau trimestre ; guide d'entretien (v0.7.0)
 15. Page de téléchargement `hugogodart.github.io/glaux` (GitHub Pages, dossier `docs/`)
-16. Rubrique « États-Unis » : taux de la Fed, inflation, chômage, taux à 10 ans, comparés à la zone euro ← **ici** (v0.8.0)
+16. Rubrique « États-Unis » : taux de la Fed, inflation, chômage, taux à 10 ans, comparés à la zone euro (v0.8.0)
+17. Taux annoncé dès la décision, prévisions, 7 séries d'Eurostat, historique « 10 ans » et « Max » ← **ici** (v0.9.0)

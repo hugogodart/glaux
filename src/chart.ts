@@ -167,6 +167,10 @@ function lastIndex(values: (number | null)[]): number {
 export function timeLabels(dates: string[], months: number): { index: number; text: string }[] {
   const labels: { index: number; text: string }[] = [];
   let previousKey = "";
+  // Longue période (« 10 ans », « Max ») : une année sur 2, 5 ou 10, pour rester lisible.
+  const years = [dates[0], dates[dates.length - 1]].map((d) => parsePeriod(d ?? "")?.getFullYear() ?? 0);
+  const span = years[1] - years[0];
+  const every = span <= 6 ? 1 : span <= 12 ? 2 : span <= 32 ? 5 : 10;
   dates.forEach((period, index) => {
     const date = parsePeriod(period);
     if (!date) return;
@@ -176,6 +180,7 @@ export function timeLabels(dates: string[], months: number): { index: number; te
     const isFirst = previousKey === "";
     previousKey = key;
     if (isFirst) return; // pas d'étiquette sur l'année ou le mois déjà entamé
+    if (byYear && date.getFullYear() % every !== 0) return;
     if (!byYear && date.getMonth() % 3 !== 0) return;
     // Série trimestrielle (PIB) sur 1 an : « T3 » plutôt que le premier mois du trimestre.
     const text = byYear

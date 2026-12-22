@@ -27,6 +27,7 @@ import {
 } from "./export";
 import {
   IS_MAC,
+  announcedText,
   formatChange,
   formatDateLine,
   formatFullPeriod,
@@ -34,6 +35,8 @@ import {
   formatPeriod,
   formatUpdate,
   formatValue,
+  isQuarter,
+  setAnnounced,
   shortChange,
   shortUnit,
   shortValue,
@@ -65,7 +68,7 @@ import {
 import { applyNoteTexts, flushNote, loadNote, saveNote, setupNote } from "./note";
 import { setupTooltips } from "./tooltip";
 import { renderWelcome, setupWelcome, welcomeVisible } from "./welcome";
-import type { DashboardView, IndicatorView, Observation, RowView, Section } from "./types";
+import type { DashboardView, ForecastSet, IndicatorView, Observation, RowView, Section } from "./types";
 
 // ---------- État ----------
 
@@ -73,8 +76,10 @@ import type { DashboardView, IndicatorView, Observation, RowView, Section } from
 let dashboard: DashboardView | null = null;
 /** Indicateur ouvert en vue détail (null : on est sur la liste). */
 let detailId: string | null = null;
-/** Période de la vue détail : 12 (1 an) ou 60 (5 ans). */
+/** Période de la vue détail : 12 (1 an), 60 (5 ans), 120 (10 ans) ou 1200 (tout l'historique). */
 let detailMonths = 60;
+/** Au-delà, l'historique est téléchargé à la demande (quelques secondes la première fois). */
+const USUAL_MONTHS = 60;
 /** Historiques déjà chargés (clé « id:mois »), vidés à chaque actualisation. */
 const historyCache = new Map<string, Observation[]>();
 /** Numéro de la dernière demande d'historique : ignore les réponses arrivées en retard. */
@@ -173,10 +178,13 @@ function renderRow(indicator: IndicatorView, rowId = indicator.id, country?: str
 
   const right = el("div", "indicator__right");
   const value = indicator.latest ? formatValue(indicator.latest.value, display) : "—";
+  // Taux de dépôt déjà décidé : le prochain niveau, à la place de la variation.
+  const announced = announcedText(indicator.id, display, "short");
   right.append(
     el("span", "indicator__value", value),
-    el("span", "indicator__sub", formatChange(indicator, display)),
+    el("span", announced ? "indicator__sub indicator__sub--gold" : "indicator__sub", announced || formatChange(indicator, display)),
   );
+  if (announced) right.setAttribute("data-tooltip", announcedText(indicator.id, display, "hint"));
 
   row.append(left, renderSparkline(indicator.spark ?? [], display), right);
   return row;
@@ -327,6 +335,7 @@ function render(incoming: DashboardView): void {
       ? { ...incoming, rows: dashboard.rows, selections: dashboard.selections, countries: dashboard.countries }
       : incoming;
   dashboard = view;
+  setAnnounced(view.announced ?? null);
   for (const [groupId, ids] of Object.entries(view.selections ?? {})) setGroupSelection(groupId, ids);
   // Langue choisie dans Rust (système ou préférence) : textes fixes remis à jour si elle change.
   if (setLang(view.language)) applyStaticTexts();
@@ -461,6 +470,8 @@ function ensureSelection(): void {
 }
 
 function openDetail(id: string): void {
+  // Autre indicateur : retour à 5 ans, pour ne pas lancer un téléchargement à chaque clic.
+  if (id !== detailId) detailMonths = Math.min(detailMonths, USUAL_MONTHS);
   detailId = id;
   customizeOpen = false;
   if (noteOpen) void flushNote();
@@ -561,11 +572,118 @@ function setText(elementId: string, text: string): void {
   if (node) node.textContent = text;
 }
 
-/** Période active (1 an / 5 ans) mise en évidence. */
-function renderPeriodButtons(): void {
+/**
+ * Période active mise en évidence. `usualOnly` : courbe des taux, comparée à il y a 1 ou 5 ans
+ * seulement (« 10 ans » et « Max » masqués).
+ */
+function renderPeriodButtons(usualOnly = false): void {
+  if (usualOnly) detailMonths = Math.min(detailMonths, USUAL_MONTHS);
   document.querySelectorAll<HTMLButtonElement>("[data-months]").forEach((button) => {
-    button.classList.toggle("is-active", Number(button.dataset.months) === detailMonths);
+    const months = Number(button.dataset.months);
+    button.hidden = usualOnly && months > USUAL_MONTHS;
+    button.classList.toggle("is-active", months === detailMonths);
   });
+}
+
+/**
+ * Historique long en cours de téléchargement : message, et courbe précédente effacée. Rien si
+ * les données arrivent vite (déjà sur le disque). Renvoie la fonction qui remet tout en place.
+ */
+function showLongLoading(months: number): () => void {
+  if (months <= USUAL_MONTHS) return () => undefined;
+  const timer = window.setTimeout(() => {
+    setText("detail-readout", t().loadingLong);
+    $("detail-chart")?.classList.add("is-loading");
+  }, 150);
+  return () => {
+    window.clearTimeout(timer);
+    $("detail-chart")?.classList.remove("is-loading");
+  };
+}
+
+/** Rien à dessiner (premier lancement, ou historique long hors ligne) : message à la place. */
+function showEmptyHistory(months: number): void {
+  setText("detail-readout", "");
+  $("detail-chart")?.replaceChildren(
+    el("p", "detail__empty", months > USUAL_MONTHS ? t().longFailed : t().noHistory),
+  );
+}
+
+/** Indicateur de `ForecastSet` montré sous chaque ligne (le PIB trimestriel : croissance annuelle). */
+const FORECAST_OF: Record<string, string> = {
+  hicp: "hicp",
+  core_inflation: "core_inflation",
+  gdp_qoq: "gdp_yoy",
+  gdp_yoy: "gdp_yoy",
+  unemployment: "unemployment",
+};
+
+/** Édition d'une prévision : « déc. 2026 » (BCE) ou « T4 2026 » (enquête). */
+function editionText(edition: string): string {
+  return isQuarter(edition) ? formatFullPeriod(edition, true) : formatPeriod(edition, true);
+}
+
+/**
+ * Prévisions sous la courbe : une ligne par source, une colonne par année, une flèche quand la
+ * prévision a été révisée. `row` null (pays, autre indicateur) : masquées.
+ */
+function renderForecasts(row: string | null): void {
+  const table = $("detail-forecasts") as HTMLTableElement | null;
+  if (!table) return;
+  const indicator = row ? FORECAST_OF[row] : undefined;
+  const sets: ForecastSet[] = (indicator ? (dashboard?.forecasts ?? []) : [])
+    .map((set) => ({ ...set, values: set.values.filter((f) => f.indicator === indicator) }))
+    .filter((set) => set.values.length > 0);
+  table.hidden = sets.length === 0;
+  if (sets.length === 0) {
+    table.replaceChildren();
+    return;
+  }
+  const strings = t();
+  const years = [...new Set(sets.flatMap((set) => set.values.map((f) => f.year)))].sort();
+  const percent = (value: number) => strings.percent(formatNumber(value, 1));
+  const head = el("tr", "");
+  head.append(el("th", "", strings.forecastTitle), ...years.map((year) => el("th", "", String(year))));
+  const lines = sets.map((set) => {
+    const line = el("tr", "");
+    const name = el("th", "", `${strings.forecastSource[set.source]} · ${editionText(set.edition)}`);
+    name.scope = "row";
+    name.setAttribute("data-tooltip", strings.forecastSourceHint[set.source]);
+    line.append(name);
+    for (const year of years) {
+      const forecast = set.values.find((f) => f.year === year);
+      const cell = el("td", "", forecast ? percent(forecast.value) : "—");
+      if (forecast) {
+        // Révision à l'arrondi affiché : 2,63 après 2,58 n'est pas une révision visible.
+        const shown = (value: number) => Math.round(value * 10) / 10;
+        const change = forecast.previous === null ? 0 : shown(forecast.value) - shown(forecast.previous);
+        const revised = Math.abs(change) > 0.05;
+        cell.append(el("span", "forecasts__revision", revised ? (change > 0 ? "↑" : "↓") : ""));
+        const before = set.previousEdition ? editionText(set.previousEdition) : "";
+        cell.setAttribute(
+          "data-tooltip",
+          forecast.previous === null
+            ? strings.forecastNew
+            : revised
+              ? strings.forecastRevised(before, percent(forecast.previous), strings.points(formatNumber(change, 1, true)))
+              : strings.forecastSame(before),
+        );
+      } else {
+        cell.append(el("span", "forecasts__revision"));
+      }
+      line.append(cell);
+    }
+    return line;
+  });
+  table.replaceChildren(head, ...lines);
+}
+
+/** Variation en or, avec une infobulle, quand un nouveau taux de dépôt est déjà décidé. */
+function markAnnounced(hint: string): void {
+  const change = $("detail-change");
+  change?.classList.toggle("indicator__sub--gold", !!hint);
+  if (hint) change?.setAttribute("data-tooltip", hint);
+  else change?.removeAttribute("data-tooltip");
 }
 
 async function renderDetail(): Promise<void> {
@@ -601,9 +719,11 @@ async function renderDetail(): Promise<void> {
   set("detail-title", display.label);
   set("detail-date", byCountry ? joinDot(countryName(country), date) : date);
   set("detail-value", indicator.latest ? formatValue(indicator.latest.value, display) : "—");
-  set("detail-change", formatChange(indicator, display));
+  set("detail-change", announcedText(indicator.id, display, "short") || formatChange(indicator, display));
+  markAnnounced(announcedText(indicator.id, display, "hint"));
   set("detail-explain", display.explanation);
   renderPeriodButtons();
+  renderForecasts(country ? null : id);
 
   const months = detailMonths;
   const request = ++detailRequest;
@@ -617,10 +737,12 @@ async function renderDetail(): Promise<void> {
     }
   };
   // Pays choisi : la zone euro en pointillés, pour comparer.
+  const loaded = showLongLoading(months);
   const [points, euroPoints] = await Promise.all([
     history(seriesId),
     euro && referenceId ? history(referenceId) : Promise.resolve([]),
   ]);
+  loaded();
   if (request !== detailRequest) return; // l'utilisateur a changé d'indicateur, de pays ou de période
 
   const readout = $("detail-readout");
@@ -629,9 +751,11 @@ async function renderDetail(): Promise<void> {
 
   // Texte par défaut sous la période : plus bas et plus haut ; au survol : le point visé.
   const values = points.map((p) => p.value);
-  const range = values.length
-    ? t().range(formatValue(Math.min(...values), display), formatValue(Math.max(...values), display))
-    : t().noHistory;
+  if (!values.length) {
+    showEmptyHistory(months);
+    return;
+  }
+  const range = t().range(formatValue(Math.min(...values), display), formatValue(Math.max(...values), display));
   readout.textContent = range;
 
   const onHover = (date: string | null, hovered: (number | null)[]) => {
@@ -769,6 +893,7 @@ async function renderGroupDetail(id: string, group: GroupDisplay): Promise<void>
   const display = first.display;
 
   renderCountrySwitch(null);
+  renderForecasts(null);
   setText("detail-title", group.label);
   const unit = shortUnit(display);
   setText("detail-date", `${t().monthlyAverages} · ${t().groupSub(unit, formatDateLine(first.indicator, display))}`);
@@ -799,12 +924,18 @@ async function renderGroupDetail(id: string, group: GroupDisplay): Promise<void>
 
   const months = detailMonths;
   const request = ++detailRequest;
+  const loaded = showLongLoading(months);
   const series = await loadGroupSeries(group, months);
+  loaded();
   if (request !== detailRequest || detailId !== id) return;
 
   const readout = $("detail-readout");
   const chart = $("detail-chart");
   if (!readout || !chart) return;
+  if (!series.some((s) => s.points.length > 0)) {
+    showEmptyHistory(months);
+    return;
+  }
   readout.textContent = t().hoverHint;
 
   // Au survol : « oct. 2026 : FR 147 · IT 126 · ES 65 pb » ou « … : DE 2,71 · FR 3,42 · IT 3,56 % ».
@@ -845,13 +976,15 @@ async function renderCurveDetail(): Promise<void> {
 
   // À droite : la pente 2-10 ans, la lecture la plus utile d'une courbe.
   renderCountrySwitch(null);
+  renderForecasts(null);
+  markAnnounced("");
   setText("detail-title", display.label);
   setText("detail-date", t().curveSub(formatDateLine(ten, display)));
   document.querySelector(".detail__right")?.removeAttribute("hidden");
   setText("detail-value", slope?.latest && slopeDisplay ? formatValue(slope.latest.value, slopeDisplay) : "—");
   setText("detail-change", slope && slopeDisplay ? `${t().curveSlope} · ${formatChange(slope, slopeDisplay)}` : "");
   setText("detail-explain", display.explanation);
-  renderPeriodButtons();
+  renderPeriodButtons(true);
 
   const months = detailMonths;
   const request = ++detailRequest;
@@ -909,19 +1042,24 @@ async function renderCurveDetail(): Promise<void> {
 
 /**
  * Image d'un indicateur (ou groupe, ou courbe), telle que la vue détail l'afficherait :
- * pays choisi, pays des groupes, période (1 ou 5 ans). PNG pour l'image seule, JPEG pour
+ * pays choisi, pays des groupes, période. PNG pour l'image seule, JPEG pour
  * une page du carrousel.
  */
-async function buildImage(id: string, format: ExportFormat, encoding: Encoding = "png"): Promise<Uint8Array> {
+async function buildImage(
+  id: string,
+  format: ExportFormat,
+  encoding: Encoding = "png",
+  months = detailMonths,
+): Promise<Uint8Array> {
   if (id === CURVE_ID) {
-    const curve = await loadCurve(detailMonths);
-    return renderCurveExportImage(curve, curveSlope(dashboard?.indicators ?? []), detailMonths, format, encoding);
+    const curve = await loadCurve(months);
+    return renderCurveExportImage(curve, curveSlope(dashboard?.indicators ?? []), months, format, encoding);
   }
   const group = groupFor(id);
   if (group) {
     const members = groupMembers(group, dashboard?.indicators ?? []);
-    const series = await loadGroupSeries(group, detailMonths);
-    return renderGroupExportImage(group, members, series, detailMonths, format, encoding);
+    const series = await loadGroupSeries(group, months);
+    return renderGroupExportImage(group, members, series, months, format, encoding);
   }
   const country = dashboard?.countries?.[id];
   const seriesId = countrySeries(id, country);
@@ -933,22 +1071,22 @@ async function buildImage(id: string, format: ExportFormat, encoding: Encoding =
   const referenceId = usReference ?? (seriesId !== id ? id : undefined);
   const referenceView = referenceId ? dashboard?.indicators.find((i) => i.id === referenceId) : undefined;
   const until = comparisonEnd(indicator, referenceView);
-  const points = await loadHistory(seriesId, detailMonths, until);
+  const points = await loadHistory(seriesId, months, until);
   if (usReference) {
     const reference = {
       title: display.label,
-      reference: await loadHistory(usReference, detailMonths, until),
+      reference: await loadHistory(usReference, months, until),
       dashedLabel: t().dashedOf(usReferenceName(id)),
     };
-    return renderExportImage(indicator, display, points, detailMonths, dashboard?.agenda, format, reference, encoding);
+    return renderExportImage(indicator, display, points, months, dashboard?.agenda, format, reference, encoding);
   }
   if (seriesId === id) {
-    return renderExportImage(indicator, display, points, detailMonths, dashboard?.agenda, format, undefined, encoding);
+    return renderExportImage(indicator, display, points, months, dashboard?.agenda, format, undefined, encoding);
   }
   // Pays : son nom dans le titre, la zone euro en pointillés pour comparer.
-  const euroPoints = await loadHistory(id, detailMonths, until);
+  const euroPoints = await loadHistory(id, months, until);
   const reference = { title: `${display.label} · ${countryName(country)}`, reference: euroPoints };
-  return renderExportImage(indicator, display, points, detailMonths, dashboard?.agenda, format, reference, encoding);
+  return renderExportImage(indicator, display, points, months, dashboard?.agenda, format, reference, encoding);
 }
 
 // ---------- Carrousel LinkedIn ----------
@@ -999,7 +1137,8 @@ async function exportCarousel(button: HTMLElement): Promise<string> {
   const pages = [await renderCarouselCover(coverFigures())];
   for (const [k, id] of ids.entries()) {
     progress(k + 2);
-    pages.push(await buildImage(id, "portrait", "jpeg"));
+    // 5 ans au plus : un historique long demanderait un téléchargement par page.
+    pages.push(await buildImage(id, "portrait", "jpeg", Math.min(detailMonths, USUAL_MONTHS)));
   }
   progress(total);
   pages.push(await renderCarouselEnd(endParagraphs()));
@@ -1562,6 +1701,8 @@ function applyStaticTexts(): void {
   set("#back", strings.back, strings.backHint);
   set('[data-months="12"]', strings.oneYear);
   set('[data-months="60"]', strings.fiveYears);
+  set('[data-months="120"]', strings.tenYears);
+  set('[data-months="1200"]', strings.maxPeriod, strings.maxHint);
   set("#quit", strings.quit, strings.quitHint(keys("Q")));
   set("#language", strings.switchLanguage, strings.switchLanguageHint);
   applyExportButtons();

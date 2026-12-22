@@ -7,9 +7,10 @@ export type Display = {
   label: string;
   /**
    * "rate" : en %, variation en points ; "fx" : cours, variation en % ;
-   * "bp" : écart de taux en points de base (1 pb = 0,01 point).
+   * "bp" : écart de taux en points de base (1 pb = 0,01 point) ;
+   * "index" : indice ou solde d'opinions, sans unité, variation en points.
    */
-  kind: "rate" | "fx" | "bp";
+  kind: "rate" | "fx" | "bp" | "index";
   /** Décimales affichées (pour "bp" : décimales des valeurs reçues, en points). */
   decimals: number;
   monthly: boolean;
@@ -49,6 +50,14 @@ const FORMATS: Record<string, Format> = {
   m3: { kind: "rate", decimals: 1, monthly: true },
   loans_nfc: { kind: "rate", decimals: 1, monthly: true },
   loans_hh: { kind: "rate", decimals: 1, monthly: true },
+  // Eurostat (v0.9, src-tauri/src/eurostat.rs) : zone euro ou par pays.
+  energy_inflation: { kind: "rate", decimals: 1, monthly: true },
+  food_inflation: { kind: "rate", decimals: 1, monthly: true },
+  goods_inflation: { kind: "rate", decimals: 1, monthly: true },
+  esi: { kind: "index", decimals: 1, monthly: true },
+  consumer_confidence: { kind: "index", decimals: 1, monthly: true },
+  industry: { kind: "rate", decimals: 1, monthly: true },
+  retail: { kind: "rate", decimals: 1, monthly: true },
   // Calculés par Glaux (src-tauri/src/data.rs)
   real_rate: { kind: "rate", decimals: 2, monthly: true },
   slope: { kind: "bp", decimals: 2, monthly: false },
@@ -69,6 +78,48 @@ const FORMATS: Record<string, Format> = {
 
 const TEXTS: Record<Lang, Record<string, Texts>> = {
   fr: {
+    energy_inflation: {
+      label: "Inflation de l'énergie",
+      hint: "Prix de l'énergie (carburants, gaz, électricité), IPCH, zone euro, glissement annuel.",
+      explanation:
+        "La composante la plus volatile de l'inflation. Un choc pétrolier ou gazier s'y lit tout de suite, puis se diffuse aux autres prix en quelques mois.",
+    },
+    food_inflation: {
+      label: "Inflation alimentaire",
+      hint: "Prix de l'alimentation, alcool et tabac compris, IPCH, zone euro, glissement annuel.",
+      explanation:
+        "Ce que les ménages voient à chaque passage en caisse : elle pèse sur leur perception de l'inflation, donc sur leurs demandes de hausse de salaire.",
+    },
+    goods_inflation: {
+      label: "Inflation des biens",
+      hint: "Prix des biens industriels hors énergie (voitures, vêtements, meubles…), IPCH, zone euro, glissement annuel.",
+      explanation:
+        "Suit les coûts mondiaux : matières premières, transport, taux de change. Avec les services, elle forme l'inflation sous-jacente.",
+    },
+    esi: {
+      label: "Climat économique",
+      hint: "Indice ESI, zone euro : enquêtes auprès des entreprises et des ménages, moyenne de longue période = 100.",
+      explanation:
+        "Le premier signal du mois sur l'activité, bien avant le PIB. Au-dessus de 100, le climat est meilleur que d'habitude ; en dessous, l'économie tourne au ralenti.",
+    },
+    consumer_confidence: {
+      label: "Moral des ménages",
+      hint: "Solde d'opinions des ménages, zone euro (enquête de la Commission européenne), corrigé des variations saisonnières.",
+      explanation:
+        "Presque toujours négative : c'est l'écart avec sa moyenne qui compte. Quand elle chute, les ménages épargnent et la consommation ralentit.",
+    },
+    industry: {
+      label: "Production industrielle",
+      hint: "Volume de production de l'industrie hors construction, zone euro, sur 1 an, corrigé des jours ouvrés.",
+      explanation:
+        "L'industrie réagit la première aux retournements du cycle, au coût de l'énergie et à la demande mondiale. L'Allemagne et l'Italie y sont les plus exposées.",
+    },
+    retail: {
+      label: "Ventes au détail",
+      hint: "Volume des ventes au détail (hors automobile), zone euro, sur 1 an, corrigé des jours ouvrés.",
+      explanation:
+        "Mesure ce que les ménages achètent vraiment, hausse des prix retirée. La consommation fait environ la moitié du PIB.",
+    },
     us_policy_rate: {
       label: "Taux de la Fed",
       hint: "Haut de la fourchette cible des fonds fédéraux, fixée par la Réserve fédérale (données de la Fed de New York).",
@@ -261,6 +312,48 @@ const TEXTS: Record<Lang, Record<string, Texts>> = {
     },
   },
   en: {
+    energy_inflation: {
+      label: "Energy inflation",
+      hint: "Energy prices (fuel, gas, electricity), HICP, euro area, annual rate.",
+      explanation:
+        "The most volatile part of inflation. An oil or gas shock shows up here at once, then spreads to other prices within months.",
+    },
+    food_inflation: {
+      label: "Food inflation",
+      hint: "Food prices including alcohol and tobacco, HICP, euro area, annual rate.",
+      explanation:
+        "What households notice at every checkout: it shapes how they perceive inflation, and therefore their wage demands.",
+    },
+    goods_inflation: {
+      label: "Goods inflation",
+      hint: "Non-energy industrial goods prices (cars, clothing, furniture…), HICP, euro area, annual rate.",
+      explanation:
+        "Tracks global costs: raw materials, shipping, exchange rates. Together with services, it makes up core inflation.",
+    },
+    esi: {
+      label: "Economic sentiment",
+      hint: "ESI index, euro area: surveys of firms and households, long-run average = 100.",
+      explanation:
+        "The month's first signal on activity, well before GDP. Above 100, sentiment is better than usual; below, the economy is running slow.",
+    },
+    consumer_confidence: {
+      label: "Consumer confidence",
+      hint: "Balance of household opinions, euro area (European Commission survey), seasonally adjusted.",
+      explanation:
+        "Almost always negative: what matters is the gap with its average. When it drops, households save more and consumption slows.",
+    },
+    industry: {
+      label: "Industrial production",
+      hint: "Output volume of industry excluding construction, euro area, year on year, working-day adjusted.",
+      explanation:
+        "Industry is the first to react to turning points, energy costs and world demand. Germany and Italy are the most exposed.",
+    },
+    retail: {
+      label: "Retail sales",
+      hint: "Retail sales volume (excluding cars), euro area, year on year, working-day adjusted.",
+      explanation:
+        "Measures what households actually buy, with price rises stripped out. Consumption makes up about half of GDP.",
+    },
     us_policy_rate: {
       label: "Fed funds rate",
       hint: "Upper limit of the federal funds target range set by the Federal Reserve (New York Fed data).",
@@ -491,18 +584,49 @@ export function usSource(id: string): string {
     us_yield_10y: ["BCE (données de marché)", "ECB (market data)"],
   };
   const [frName, enName] = origin[id] ?? ["Bureau of Labor Statistics", "Bureau of Labor Statistics"];
-  return fr ? `Sources : ${frName} ; zone euro : BCE` : `Sources: ${enName}; euro area: ECB`;
+  // Comparaison : inflation et chômage de la zone euro viennent d'Eurostat, les taux de la BCE.
+  const eurostat = EUROSTAT_ROWS.includes(US_REFERENCE[id]);
+  return fr
+    ? `Sources : ${frName} ; zone euro : ${eurostat ? "Eurostat" : "BCE"}`
+    : `Sources: ${enName}; euro area: ${eurostat ? "Eurostat" : "ECB"}`;
 }
 
 // ---------- Zone euro ou par pays ----------
-// Inflation et chômage existent pour chaque pays (BY_COUNTRY dans src-tauri/src/ecb.rs) :
+// Prix, emploi, PIB et activité existent pour chaque pays (src-tauri/src/eurostat.rs) :
 // la ligne du panneau affiche la zone euro ou le pays choisi dans la vue détail.
 
 /** Pays proposés, dans l'ordre de COUNTRIES (ecb.rs). */
 export const COUNTRY_CODES = ["de", "fr", "it", "es", "gr", "pt", "be", "nl"];
 
-/** Lignes du panneau disponibles par pays (même liste que BY_COUNTRY dans ecb.rs). */
-const COUNTRY_ROWS = ["hicp", "core_inflation", "services_inflation", "unemployment", "gdp_qoq", "gdp_yoy"];
+/** Lignes d'Eurostat (même liste que EUROSTAT dans eurostat.rs), toutes disponibles par pays. */
+const EUROSTAT_ROWS = [
+  "hicp",
+  "core_inflation",
+  "services_inflation",
+  "unemployment",
+  "gdp_qoq",
+  "gdp_yoy",
+  "energy_inflation",
+  "food_inflation",
+  "goods_inflation",
+  "esi",
+  "consumer_confidence",
+  "industry",
+  "retail",
+];
+
+/**
+ * Bas de l'image exportée pour une série d'Eurostat (« esi », « esi_fr ») ou le taux directeur
+ * réel (taux de la BCE moins inflation d'Eurostat) ; sinon undefined (source : BCE).
+ */
+export function eurostatSource(id: string): string | undefined {
+  if (id === "real_rate") return lang() === "fr" ? "Sources : BCE, Eurostat ; calcul Glaux" : "Sources: ECB, Eurostat; Glaux calculation";
+  const row = splitCountrySeries(id)?.[0] ?? id;
+  if (!EUROSTAT_ROWS.includes(row)) return undefined;
+  const survey = row === "esi" || row === "consumer_confidence";
+  if (lang() === "fr") return survey ? "Source : Commission européenne (Eurostat)" : "Source : Eurostat";
+  return survey ? "Source: European Commission (Eurostat)" : "Source: Eurostat";
+}
 
 const COUNTRY_NAMES: Record<Lang, Record<string, string>> = {
   fr: {
@@ -529,7 +653,7 @@ const COUNTRY_NAMES: Record<Lang, Record<string, string>> = {
 
 /** Vrai pour une ligne qu'on peut afficher par pays (inflation, chômage, PIB). */
 export function hasCountries(row: string): boolean {
-  return COUNTRY_ROWS.includes(row);
+  return EUROSTAT_ROWS.includes(row);
 }
 
 /** Nom d'un pays (« France ») ; sans pays : « Zone euro ». */

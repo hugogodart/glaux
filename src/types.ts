@@ -36,6 +36,21 @@ export type RowView = {
 /** Dates à venir (« 2026-12-17 »), aujourd'hui compris, définies dans src-tauri/src/agenda.rs. */
 export type AgendaData = { ecb: string[]; hicp: string[]; gdp: string[] };
 
+/** Taux de dépôt décidé mais pas encore en vigueur (src-tauri/src/key_rates.rs). */
+export type AnnouncedRate = { decided: string; effective: string; value: number };
+
+/** Prévision annuelle d'un indicateur ; `previous` : celle de l'édition précédente. */
+export type Forecast = { indicator: string; year: number; value: number; previous: number | null };
+
+/** Prévisions de la BCE (« ecb ») ou enquête auprès des prévisionnistes (« spf »). */
+export type ForecastSet = {
+  source: "ecb" | "spf";
+  /** « 2026-12 » ou « 2026-Q4 ». */
+  edition: string;
+  previousEdition: string | null;
+  values: Forecast[];
+};
+
 export type DashboardView = {
   indicators: IndicatorView[];
   /** Lignes du panneau dans l'ordre choisi, masquées comprises. */
@@ -49,6 +64,10 @@ export type DashboardView = {
   refreshing: boolean;
   error: string | null;
   agenda: AgendaData;
+  /** Taux de dépôt annoncé, en attente de sa date d'effet (null : rien en attente). */
+  announced: AnnouncedRate | null;
+  /** Prévisions pour la zone euro, à partir de l'année en cours. */
+  forecasts: ForecastSet[];
   /** Notifications activées. */
   notifications: boolean;
   /** Refus ou erreur de macOS pour les notifications (null si tout va bien). */

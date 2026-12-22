@@ -3,15 +3,15 @@
 **Euro area macro dashboard in your menu bar (Mac) or system tray (Windows).**
 ECB deposit rate, inflation (headline, core, services), €STR, 10-year sovereign yield and the AAA yield curve, EUR/USD, unemployment, GDP growth, M3 and bank lending, plus a real policy rate, the 2-10 year slope and 10-year spreads against Germany computed by Glaux. In English and French.
 
-Data comes straight from the European Central Bank's official API. No account, no tracking.
+Data comes straight from the official APIs of the European Central Bank and Eurostat. No account, no tracking.
 
 **Download page / Page de téléchargement : [hugogodart.github.io/glaux](https://hugogodart.github.io/glaux/)**
 
-> **En français.** Glaux est un tableau de bord macro de la zone euro, dans la barre des menus (Mac) ou la zone de notification (Windows) : taux de la BCE, inflation, €STR, taux à 10 ans, EUR/USD, chômage, croissance du PIB, taux réel, pente des taux, taux à 10 ans et écarts avec l'Allemagne par pays (3 au choix). Données officielles de la BCE, sans compte ni pistage. Installation ci-dessous ; sur Mac, la première ouverture passe par Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
+> **En français.** Glaux est un tableau de bord macro de la zone euro, dans la barre des menus (Mac) ou la zone de notification (Windows) : taux de la BCE, inflation, €STR, taux à 10 ans, EUR/USD, chômage, croissance du PIB, climat économique, production industrielle, ventes au détail, prévisions de la BCE, taux réel, pente des taux, taux à 10 ans et écarts avec l'Allemagne par pays (3 au choix). Données officielles de la BCE et d'Eurostat, sans compte ni pistage. Installation ci-dessous ; sur Mac, la première ouverture passe par Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
 
 ## Screenshots / Aperçu
 
-Exported images (landscape 1200 × 675), with official ECB data:
+Exported images (landscape 1200 × 675), with official data:
 
 ![EUR/USD over 5 years: ECB reference rate, 1.0957 on 27 November 2026](docs/eurusd.png)
 
@@ -23,16 +23,19 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 
 ## Features
 
-- 15 indicators to choose from: latest value, change over 1 month (year-on-year growth for GDP) and a 1-year mini chart
+- 25 indicators to choose from: latest value, change over 1 month (year-on-year growth for GDP) and a 1-year mini chart
 - AAA euro area yield curve from 3 months to 30 years, compared with 1 or 5 years ago, and the 2-10 year slope
 - Inflation (headline, core, services), unemployment and GDP growth (quarter on quarter, year on year) for the euro area or a country of your choice (Germany, France, Italy, Spain, Greece, Portugal, Belgium, Netherlands), compared with the euro area on the chart
+- Activity and prices from Eurostat: economic sentiment (ESI), consumer confidence, industrial production, retail sales, and inflation broken down into energy, food and goods, for the euro area or a country
+- Forecasts under the chart: ECB staff projections and the ECB Survey of Professional Forecasters for inflation, core inflation, GDP and unemployment, with the latest revisions
+- The new ECB deposit rate as soon as it is decided, days before it takes effect
 - 10-year government bond yields by country (Germany, France, Italy, Spain, Greece, Portugal, Belgium, Netherlands; monthly averages), up to three side by side
 - 10-year spreads against Germany for up to three countries of your choice (France, Italy, Spain, Greece, Portugal, Belgium, Netherlands), on one row and one chart
-- Detail view: 1-year or 5-year chart, low and high, a two-line explanation
+- Detail view: chart over 1, 5 or 10 years or the full history (back to the 1990s for most series), low and high, a two-line explanation
 - Image export in three formats: portrait 1080 × 1350 (LinkedIn, Instagram), landscape 1200 × 675 (LinkedIn, X) and story 1080 × 1920 (TikTok, Reels), saved as PNG or copied to paste straight into a post
 - LinkedIn carousel: one PDF with a cover, one page per indicator shown and a sources page
 - Monthly macro note: the month's key facts written from the data (every figure dated, no generated opinion), your own analysis, a ready-to-paste LinkedIn post and a 4:5 PDF
-- Excel export of all historical series (daily, monthly, by country, quarterly and yield curve sheets, sources), in one click
+- Excel export of all historical series (daily, monthly, by country, Eurostat, quarterly, yield curve and forecast sheets, sources), in one click
 - Choose which indicators to show and drag them into your own order; the panel shrinks to fit
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it
 - Calendar: next ECB decision and next flash inflation and GDP releases (Eurostat), with a reminder on the day
@@ -74,7 +77,7 @@ Glaux then opens its panel with a short welcome screen. If its icon is not visib
 ## Privacy
 
 - No account, no analytics, no tracking.
-- Glaux only connects to the ECB Data Portal (data, at most every 6 hours) and to GitHub (every 6 hours, to check whether a new version exists and to read the ECB, inflation and GDP release calendar).
+- Glaux only connects to the ECB (data portal and key rates page), to Eurostat (both every 6 hours, and again after a scheduled release) and to GitHub (every 6 hours, to check whether a new version exists and to read the ECB, inflation and GDP release calendar).
 - Only if you show the United States section, it also connects to the Federal Reserve Bank of New York (Fed rate) and the US Bureau of Labor Statistics (inflation, unemployment), at most every 2 hours.
 - Data and settings stay on your computer.
 
@@ -91,6 +94,6 @@ Developer notes (in French): [LISEZMOI.md](LISEZMOI.md).
 
 ## Disclaimer
 
-Glaux is an independent project, not affiliated with the European Central Bank. Figures are shown as published by the ECB. Nothing in Glaux is investment advice.
+Glaux is an independent project, not affiliated with the European Central Bank or Eurostat. Figures are shown as published by these institutions. Nothing in Glaux is investment advice.
 
 © 2026 Hugo Godart. All rights reserved.

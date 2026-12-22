@@ -10,8 +10,11 @@ mod agenda;
 mod alerts;
 mod data;
 mod ecb;
+mod eurostat;
 mod excel;
+mod forecasts;
 mod i18n;
+mod key_rates;
 #[cfg(target_os = "macos")]
 mod macos_notify;
 mod note;
@@ -365,21 +368,24 @@ fn dashboard_view(app: &AppHandle) -> DashboardView {
     view
 }
 
-/// Historique d'un indicateur pour la vue détail (`months` : 12 ou 60). `until` : fin de la
-/// période d'une série mensuelle (comparaison de deux séries sur la même fenêtre).
+/// Historique d'un indicateur pour la vue détail (`months` : 12, 60, 120, ou 1200 pour tout
+/// l'historique). `until` : fin de la période d'une série mensuelle (comparaison de deux séries
+/// sur la même fenêtre). Hors du fil principal : au-delà de 5 ans, un téléchargement peut
+/// prendre plusieurs secondes.
 #[tauri::command]
-fn get_history(
-    store: State<'_, Store>,
+async fn get_history(
+    app: AppHandle,
     id: String,
     months: u32,
     until: Option<String>,
 ) -> Result<Vec<Observation>, String> {
-    store.history(
-        &id,
-        months,
-        chrono::Local::now().date_naive(),
-        until.as_deref(),
-    )
+    tauri::async_runtime::spawn_blocking(move || {
+        let today = chrono::Local::now().date_naive();
+        app.state::<Store>()
+            .history(&id, months, today, until.as_deref())
+    })
+    .await
+    .map_err(|e| format!("historique interrompu : {e}"))?
 }
 
 /// Image PNG reçue de l'interface en binaire brut (pas de JSON).
@@ -560,7 +566,14 @@ async fn export_excel(app: AppHandle) -> Result<String, String> {
             })
             .unwrap_or_else(|| "—".into());
         let version = app.package_info().version.to_string();
-        let bytes = excel::build_workbook(&store.export_series(), lang, &downloaded, &version)?;
+        let forecasts = store.forecasts(chrono::Local::now().date_naive());
+        let bytes = excel::build_workbook(
+            &store.export_series(),
+            &forecasts,
+            lang,
+            &downloaded,
+            &version,
+        )?;
 
         let dir = app
             .path()

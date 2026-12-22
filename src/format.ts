@@ -2,7 +2,7 @@
 
 import { locale, t } from "./i18n";
 import type { Display } from "./indicators";
-import type { IndicatorView } from "./types";
+import type { AnnouncedRate, IndicatorView } from "./types";
 
 export const IS_MAC = navigator.userAgent.includes("Mac");
 
@@ -84,9 +84,35 @@ export function formatValue(value: number, display: Display, decimals = display.
   }
 }
 
+/** Taux de dépôt annoncé, pas encore en vigueur (null : rien en attente) ; envoyé par Rust. */
+let announcedRate: AnnouncedRate | null = null;
+
+export function setAnnounced(rate: AnnouncedRate | null): void {
+  announcedRate = rate;
+}
+
+/** Jour et mois : « 23 déc. », ou « 23 décembre » en long. */
+function dayMonth(period: string, month: "short" | "long"): string {
+  const date = parsePeriod(period);
+  return date ? new Intl.DateTimeFormat(locale(), { day: "numeric", month }).format(date) : period;
+}
+
 /**
- * Variation sur 1 mois (1 trimestre pour le PIB) : en points pour un taux, en % pour un cours
- * de change.
+ * Taux de dépôt déjà décidé : « → 2,75 % le 23 déc. » (panneau), « en vigueur, puis 2,75 % à
+ * partir du 23 décembre » (image exportée) ou phrase complète (infobulle). Vide pour un autre indicateur.
+ */
+export function announcedText(id: string, display: Display, style: "short" | "long" | "hint"): string {
+  if (id !== "deposit_rate" || !announcedRate) return "";
+  const rate = formatValue(announcedRate.value, display);
+  const { decided, effective } = announcedRate;
+  if (style === "short") return t().announced(rate, dayMonth(effective, "short"));
+  if (style === "long") return t().announcedLong(rate, dayMonth(effective, "long"));
+  return t().announcedHint(rate, dayMonth(decided, "long"), dayMonth(effective, "long"));
+}
+
+/**
+ * Variation sur 1 mois (1 trimestre pour le PIB) : en points pour un taux ou un indice, en %
+ * pour un cours de change.
  */
 export function formatChange(indicator: IndicatorView, display: Display): string {
   const { latest, reference } = indicator;
@@ -99,7 +125,7 @@ export function formatChange(indicator: IndicatorView, display: Display): string
   // Taux : écart en points ; écart de taux : en points de base ; cours : en %.
   const text = t();
   const [change, decimals, unit] =
-    display.kind === "rate"
+    display.kind === "rate" || display.kind === "index"
       ? [latest.value - reference.value, Math.min(display.decimals, 2), text.points]
       : display.kind === "bp"
         ? [(latest.value - reference.value) * 100, 0, text.basisPoints]

@@ -14,7 +14,9 @@ use serde::Serialize;
 use crate::agenda::Calendar;
 use crate::data::{parse_period, Observation};
 use crate::ecb::COUNTRIES;
+use crate::forecasts::{ForecastSet, Source};
 use crate::i18n::{fr_of_month, month_name, number, Lang};
+use crate::key_rates::AnnouncedRate;
 
 /// Longueur maximale de l'analyse enregistrée (caractères).
 pub const MAX_ANALYSIS_CHARS: usize = 5000;
@@ -264,6 +266,13 @@ const CORE: Monthly = Monthly {
 const SERVICES: Monthly = Monthly {
     label: ("Inflation des services", "Services inflation"),
     subject: ("L'inflation des services", "Services inflation"),
+    ..HICP
+};
+
+const ENERGY: Monthly = Monthly {
+    label: ("Inflation de l'énergie", "Energy inflation"),
+    subject: ("L'inflation de l'énergie", "Energy inflation"),
+    extremes: false,
     ..HICP
 };
 
@@ -642,7 +651,7 @@ fn gdp_fact(qoq: &[Observation], yoy: &[Observation], lang: Lang) -> Option<(Not
 }
 
 /// Nom d'un pays (code de `COUNTRIES`).
-fn country_name(code: &str, lang: Lang) -> &'static str {
+pub(crate) fn country_name(code: &str, lang: Lang) -> &'static str {
     let names: [(&str, &str, &str); 8] = [
         ("de", "Allemagne", "Germany"),
         ("fr", "France", "France"),
@@ -862,11 +871,54 @@ fn build_post(title: &str, analysis: &str, sections: &[NoteSection], lang: Lang)
     post.push_str(&format!(
         "\n{}",
         lang.pick(
-            "Source : BCE (données officielles). Calculs Glaux : taux directeur réel, pente 2-10 ans, écarts de taux. Ceci n'est pas un conseil en investissement.",
-            "Source: ECB (official data). Glaux calculations: real policy rate, 2-10Y slope, yield spreads. This is not investment advice.",
+            "Sources : BCE et Eurostat (données officielles). Calculs Glaux : taux directeur réel, pente 2-10 ans, écarts de taux. Ceci n'est pas un conseil en investissement.",
+            "Sources: ECB and Eurostat (official data). Glaux calculations: real policy rate, 2-10Y slope, yield spreads. This is not investment advice.",
         )
     ));
     post
+}
+
+/// Ce qui vient (v0.9) : taux de dépôt annoncé mais pas encore en vigueur, prévisions.
+pub struct Outlook<'a> {
+    pub announced: Option<&'a AnnouncedRate>,
+    pub forecasts: &'a [ForecastSet],
+}
+
+/// « Lors de sa réunion du 17 décembre 2026, la BCE a décidé de porter ce taux à 2,75 % à
+/// compter du 23 décembre 2026. » et sa version courte pour le post.
+fn announced_sentences(announced: &AnnouncedRate, lang: Lang) -> Option<(String, String)> {
+    let decided = full_date(parse_period(&announced.decided)?, lang);
+    let effective = full_date(parse_period(&announced.effective)?, lang);
+    let rate = pct(announced.value, 2, false, lang);
+    Some((
+        lang.pick(
+            format!("Lors de sa réunion du {decided}, la BCE a décidé de porter ce taux à {rate} à compter du {effective}."),
+            format!("At its {decided} meeting, the ECB decided to set this rate at {rate}, effective {effective}."),
+        ),
+        lang.pick(
+            format!("Nouveau taux de dépôt : {rate} à partir du {effective}"),
+            format!("New deposit rate: {rate} from {effective}"),
+        ),
+    ))
+}
+
+/// « Les projections de la BCE de décembre 2026 prévoient une inflation moyenne de 3,1 % en
+/// 2027 et de 2,3 % en 2028. » : les deux années qui suivent celle de la note.
+fn forecast_sentence(sets: &[ForecastSet], today: NaiveDate, lang: Lang) -> Option<String> {
+    let set = sets.iter().find(|set| set.source == Source::Ecb)?;
+    let edition = month_year(parse_period(&set.edition)?, lang);
+    let value = |year: i32| {
+        set.values
+            .iter()
+            .find(|f| f.indicator == "hicp" && f.year == year)
+            .map(|f| pct(f.value, 1, false, lang))
+    };
+    let (next, after) = (today.year() + 1, today.year() + 2);
+    let (first, second) = (value(next)?, value(after)?);
+    Some(lang.pick(
+        format!("Les projections de la BCE ({edition}) prévoient une inflation moyenne de {first} en {next} et de {second} en {after}."),
+        format!("The ECB projections ({edition}) see inflation averaging {first} in {next} and {second} in {after}."),
+    ))
 }
 
 /// Construit la note du mois de `today`. `get` renvoie les observations d'une série BCE ou
@@ -876,6 +928,7 @@ pub fn build(
     calendar: &Calendar,
     today: NaiveDate,
     analysis: &str,
+    outlook: &Outlook,
     lang: Lang,
 ) -> NoteView {
     let month_key = today.format("%Y-%m").to_string();
@@ -896,6 +949,10 @@ pub fn build(
         &mut prices,
         monthly_fact(&get("services_inflation"), &SERVICES, lang),
     );
+    // Énergie : une phrase, sans chiffre vedette de plus sur la page.
+    if let Some((_, sentence)) = monthly_fact(&get("energy_inflation"), &ENERGY, lang) {
+        prices.sentences.push(sentence);
+    }
     prices.sentences.extend(country_range(
         get,
         "hicp",
@@ -904,6 +961,9 @@ pub fn build(
         false,
         lang,
     ));
+    prices
+        .sentences
+        .extend(forecast_sentence(outlook.forecasts, today, lang));
     if let Some(date) = next_date(&calendar.hicp, today) {
         let date = full_date(date, lang);
         prices.sentences.push(lang.pick(
@@ -923,6 +983,13 @@ pub fn build(
     );
     let deposit = deposit_fact(&get("deposit_rate"), today, lang);
     push(&mut rates, deposit.clone());
+    if let Some((sentence, line)) = outlook
+        .announced
+        .and_then(|announced| announced_sentences(announced, lang))
+    {
+        rates.sentences.push(sentence);
+        rates.post_lines.push(line);
+    }
     push(&mut rates, estr_fact(&get("estr"), lang));
     push(
         &mut rates,
@@ -1019,7 +1086,64 @@ pub fn build(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::forecasts::Forecast;
     use std::collections::HashMap;
+
+    const NO_OUTLOOK: Outlook = Outlook {
+        announced: None,
+        forecasts: &[],
+    };
+
+    #[test]
+    fn taux_annonce_et_projections_de_la_bce() {
+        let announced = AnnouncedRate {
+            decided: "2026-12-17".into(),
+            effective: "2026-12-23".into(),
+            value: 2.75,
+        };
+        let forecast = |year, value| Forecast {
+            indicator: "hicp".into(),
+            year,
+            value,
+            previous: None,
+        };
+        let sets = [ForecastSet {
+            source: Source::Ecb,
+            edition: "2026-12".into(),
+            previous_edition: None,
+            values: vec![forecast(2027, 3.1), forecast(2028, 2.3)],
+        }];
+        let outlook = Outlook {
+            announced: Some(&announced),
+            forecasts: &sets,
+        };
+        let plain = |text: &str| text.replace(['\u{a0}', '\u{202f}'], " ");
+        let get = |id: &str| match id {
+            "deposit_rate" => obs(&[("2026-09-16", 2.5), ("2026-12-20", 2.5)]),
+            "energy_inflation" => obs(&[("2026-10", 21.0), ("2026-11", 17.9)]),
+            _ => Vec::new(),
+        };
+        let note = build(&get, &calendar(), day("2026-12-20"), "", &outlook, Lang::Fr);
+        let prices: Vec<String> = note.sections[0]
+            .sentences
+            .iter()
+            .map(|s| plain(s))
+            .collect();
+        assert!(prices.iter().any(|s| s
+            == "Les projections de la BCE (décembre 2026) prévoient une inflation moyenne de 3,1 % en 2027 et de 2,3 % en 2028."));
+        assert!(
+            prices
+                .iter()
+                .any(|s| s
+                    .starts_with("L'inflation de l'énergie a ralenti à 17,9 % en novembre 2026"))
+        );
+        assert_eq!(
+            plain(&note.sections[1].sentences[1]),
+            "Lors de sa réunion du 17 décembre 2026, la BCE a décidé de porter ce taux à 2,75 % à compter du 23 décembre 2026."
+        );
+        assert!(plain(&note.post)
+            .contains("Nouveau taux de dépôt : 2,75 % à partir du 23 décembre 2026"));
+    }
 
     fn obs(data: &[(&str, f64)]) -> Vec<Observation> {
         data.iter()
@@ -1216,6 +1340,7 @@ mod tests {
             &calendar(),
             day("2026-11-27"),
             "  Mon avis.  ",
+            &NO_OUTLOOK,
             Lang::Fr,
         );
         assert_eq!(note.month, "2026-11");
@@ -1262,12 +1387,19 @@ mod tests {
     #[test]
     fn note_sans_donnees() {
         let get = |_: &str| Vec::new();
-        let note = build(&get, &calendar(), day("2026-11-27"), "", Lang::En);
+        let note = build(
+            &get,
+            &calendar(),
+            day("2026-11-27"),
+            "",
+            &NO_OUTLOOK,
+            Lang::En,
+        );
         assert!(note.cover.is_empty());
         assert!(note.sections.iter().all(|s| s.figures.is_empty()));
         assert!(note
             .post
-            .starts_with("Macro note · November 2026\n\nThis month's figures\n\nSource: ECB"));
+            .starts_with("Macro note · November 2026\n\nThis month's figures\n\nSources: ECB"));
     }
 
     #[test]

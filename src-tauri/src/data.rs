@@ -177,8 +177,9 @@ pub fn sparkline(observations: &[Observation], frequency: Frequency, today: Naiv
 }
 
 /// Historique affiché dans la vue détail, sur les `months` derniers mois.
-/// - série quotidienne : 1 point par jour jusqu'à 1 an, 1 point par semaine au-delà
-///   (≈ 260 points sur 5 ans : courbe nette et légère) ; chaque point est la valeur
+/// - série quotidienne : 1 point par jour jusqu'à 1 an, 1 par semaine jusqu'à 5 ans, puis
+///   toutes les 2 semaines (10 ans) ou 4 semaines (tout l'historique) : 260 à 360 points,
+///   courbe nette et légère ; chaque point est la valeur
 ///   en vigueur ce jour-là, ce qui garde la forme en escalier du taux directeur ;
 /// - série mensuelle ou trimestrielle : les périodes publiées sur la période ;
 /// - `until` : fin de la période imposée pour une série mensuelle ou trimestrielle. Pour
@@ -201,7 +202,12 @@ pub fn history(
             let start = today
                 .checked_sub_months(Months::new(months))
                 .unwrap_or(today);
-            let step = if months > 12 { 7 } else { 1 };
+            let step = match months {
+                0..=12 => 1,
+                13..=60 => 7,
+                61..=120 => 14,
+                _ => 28,
+            };
             let mut grid = Vec::new();
             let mut date = today;
             // On part d'aujourd'hui et on recule : le dernier point est toujours aujourd'hui.
@@ -236,6 +242,23 @@ pub fn history(
                 .collect()
         }
     }
+}
+
+/// Ajoute à une courbe allégée (`points`, tirée de `observations`) le vrai plus bas et le vrai
+/// plus haut de la période : un pic d'un jour tombe souvent entre deux points. Sans ça, le
+/// « Min. / max. » affiché sous la courbe serait faux.
+pub fn with_extremes(points: Vec<Observation>, observations: &[Observation]) -> Vec<Observation> {
+    let Some(start) = points.first().map(|o| o.date.clone()) else {
+        return points;
+    };
+    let window = || observations.iter().filter(|o| o.date >= start);
+    let lowest = window().min_by(|a, b| a.value.total_cmp(&b.value));
+    let highest = window().max_by(|a, b| a.value.total_cmp(&b.value));
+    let mut all = points;
+    all.extend(lowest.into_iter().chain(highest).cloned());
+    all.sort_by(|a, b| a.date.cmp(&b.date)); // dates « AAAA-MM-JJ » : ordre du texte
+    all.dedup_by(|a, b| a.date == b.date);
+    all
 }
 
 // ---------- Indicateurs calculés par Glaux ----------
@@ -316,6 +339,30 @@ mod tests {
             NaiveDate::from_ymd_opt(2026, 10, 1)
         );
         assert_eq!(parse_period("n'importe quoi"), None);
+    }
+
+    #[test]
+    fn plus_haut_d_un_jour_garde_sur_une_longue_periode() {
+        // Un pic le mardi 15/07/2008, entre deux points espacés de 4 semaines.
+        let mut data: Vec<Observation> = day("2006-12-01")
+            .iter_days()
+            .take(7300)
+            .map(|d| obs(&d.to_string(), 1.2))
+            .collect();
+        let peak = data.iter().position(|o| o.date == "2008-07-15").unwrap();
+        data[peak].value = 1.599;
+        let today = day("2026-11-24");
+        let light = history(&data, Frequency::Daily, 1200, today, None);
+        assert!(light.len() < 300);
+        let complete = with_extremes(light.clone(), &data);
+        let highest = complete.iter().max_by(|a, b| a.value.total_cmp(&b.value));
+        assert_eq!(highest.unwrap().date, "2008-07-15");
+        assert!(complete.len() <= light.len() + 2);
+        assert!(complete.windows(2).all(|w| w[0].date < w[1].date));
+        // Pic d'avant la période affichée : pas ajouté.
+        let short = history(&data, Frequency::Daily, 60, today, None);
+        assert!(with_extremes(short, &data).iter().all(|o| o.value < 1.5));
+        assert!(with_extremes(Vec::new(), &data).is_empty());
     }
 
     #[test]

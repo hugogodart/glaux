@@ -313,6 +313,11 @@ body {
   white-space: nowrap;
 }
 
+/* Taux de dépôt déjà décidé par la BCE, avant son entrée en vigueur. */
+.indicator__sub--gold {
+  color: var(--or);
+}
+
 .panel__actions {
   display: flex;
   align-items: baseline;
@@ -538,6 +543,67 @@ body {
   display: block;
 }
 
+/* À la place de la courbe : historique indisponible. */
+.detail__empty {
+  padding: 32px 24px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  color: var(--creme-doux);
+}
+
+/* Historique long en cours de téléchargement : la courbe précédente s'efface. */
+.detail__chart.is-loading {
+  opacity: 0.35;
+}
+
+/* Prévisions sous la courbe : une ligne par source, une colonne par année. */
+.forecasts {
+  flex: 0 0 auto;
+  width: 100%;
+  border-collapse: collapse;
+  border-top: 1px solid var(--ligne);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: var(--creme-doux);
+}
+
+.forecasts th,
+.forecasts td {
+  padding: 3px 0 0 8px;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+}
+
+.forecasts th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+/* Années alignées sur les valeurs (la flèche de révision prend 10 px à droite). */
+.forecasts th + th {
+  padding-right: 10px;
+}
+
+.forecasts tr:first-child th {
+  padding-top: 6px;
+}
+
+.forecasts td {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--creme);
+}
+
+/* Sens de la dernière révision, discret (détail en infobulle). */
+.forecasts__revision {
+  display: inline-block;
+  width: 10px;
+  font-weight: 400;
+  color: var(--or);
+}
+
 .detail__explain {
   flex: 0 0 auto;
   font-size: 11.5px;
@@ -596,7 +662,7 @@ body {
   color: var(--creme-doux);
   background: none;
   border: none;
-  padding: 3px 10px;
+  padding: 3px 7px;
   cursor: pointer;
 }
 
