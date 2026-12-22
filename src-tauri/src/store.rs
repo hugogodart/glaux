@@ -1357,8 +1357,10 @@ impl Store {
     }
 
     /// Fiche d'un pays (ou de la zone euro), depuis le cache.
-    pub fn sheet(&self, country: Option<&str>) -> Result<SheetView, String> {
+    /// `compare` : pays de comparaison (None : la zone euro).
+    pub fn sheet(&self, country: Option<&str>, compare: Option<&str>) -> Result<SheetView, String> {
         let country = known_country(country)?;
+        let compare = known_country(compare)?;
         let cache = self
             .cache
             .lock()
@@ -1368,7 +1370,7 @@ impl Store {
                 .map(|(observations, _, _)| observations.into_owned())
                 .unwrap_or_default()
         };
-        Ok(conjuncture::sheet(country, &get))
+        Ok(conjuncture::sheet(country, compare, &get))
     }
 
     /// Nouveautés récentes, la dernière en premier.
@@ -1748,6 +1750,12 @@ fn source_series(id: &str) -> Option<Vec<&'static str>> {
             .chain(US_SERIES.iter().map(|def| def.id))
             .find(|known| *known == id)
     };
+    if let Some((own, other)) = country_pair(id) {
+        return Some(vec![
+            downloaded(&format!("yield_{own}"))?,
+            downloaded(&format!("yield_{other}"))?,
+        ]);
+    }
     if let Some(country) = id.strip_prefix("spread_") {
         return Some(vec![downloaded(&format!("yield_{country}"))?, "yield_de"]);
     }
@@ -1777,6 +1785,13 @@ fn cached<'a>(cache: &'a CacheFile, id: &str) -> &'a [Observation] {
         .unwrap_or_default()
 }
 
+/// Les deux pays d'un écart de taux au choix : « spread_fr_it » → (fr, it).
+fn country_pair(id: &str) -> Option<(&'static str, &'static str)> {
+    let (own, other) = id.strip_prefix("spread_")?.split_once('_')?;
+    let known = |code: &str| COUNTRIES.into_iter().find(|country| *country == code);
+    Some((known(own)?, known(other)?)).filter(|(own, other)| own != other)
+}
+
 /// Observations, fréquence et forme (escalier ou non) d'un indicateur, BCE ou calculé.
 /// Les indicateurs calculés sont recalculés à la demande : rien de plus en cache.
 fn series_data<'a>(
@@ -1785,6 +1800,14 @@ fn series_data<'a>(
 ) -> Option<(Cow<'a, [Observation]>, Frequency, bool)> {
     if let Some(info) = ecb::series_info(id) {
         return Some((Cow::Borrowed(cached(cache, id)), info.frequency, info.step));
+    }
+    // Écart entre deux pays au choix (fiche pays) : « spread_fr_it ».
+    if let Some((own, other)) = country_pair(id) {
+        let observations = spread(
+            cached(cache, &format!("yield_{own}")),
+            cached(cache, &format!("yield_{other}")),
+        );
+        return Some((Cow::Owned(observations), Frequency::Monthly, false));
     }
     let (_, frequency) = DERIVED.iter().find(|(derived, _)| *derived == id)?;
     let observations = match id {
@@ -2652,9 +2675,13 @@ mod tests {
         assert!((spread.value.unwrap() - 1.52).abs() < 1e-9);
         assert_eq!(spread.rank, None); // deux mois seulement
         assert!(store.map(Some("xx")).is_err());
-        assert!(store.sheet(Some("xx")).is_err());
-        let sheet = store.sheet(Some("fr")).unwrap();
+        assert!(store.sheet(Some("xx"), None).is_err());
+        let sheet = store.sheet(Some("fr"), None).unwrap();
         assert_eq!(sheet.rows[0].latest.as_ref().unwrap().date, "2026-11");
+        // Écart entre deux pays au choix, avec son historique.
+        let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
+        let pair = store.history("spread_de_fr", 60, today, None).unwrap();
+        assert!((pair.last().unwrap().value + 1.52).abs() < 1e-9);
         let _ = fs::remove_dir_all(dir);
     }
 
@@ -2688,6 +2715,12 @@ mod tests {
             source_series("spread_it"),
             Some(vec!["yield_it", "yield_de"])
         );
+        assert_eq!(
+            source_series("spread_fr_it"),
+            Some(vec!["yield_fr", "yield_it"])
+        );
+        assert_eq!(source_series("spread_fr_fr"), None);
+        assert_eq!(source_series("spread_fr_xx"), None);
         assert_eq!(source_series("spread_xx"), None);
         // Tout indicateur calculé a ses séries.
         assert!(DERIVED.iter().all(|(id, _)| source_series(id).is_some()));

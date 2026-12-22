@@ -11,6 +11,8 @@ mod agenda;
 mod alerts;
 mod conjuncture;
 mod data;
+#[cfg(debug_assertions)]
+mod demo;
 mod ecb;
 mod eurostat;
 mod excel;
@@ -448,13 +450,15 @@ async fn get_map(
     .map_err(|e| format!("carte interrompue : {e}"))?
 }
 
-/// Fiche d'un pays, ou de la zone euro : derniers chiffres comparés sur la même période.
+/// Fiche d'un pays, ou de la zone euro : derniers chiffres comparés sur la même période, à la
+/// zone euro ou à un autre pays (`compare`).
 #[tauri::command]
 fn get_sheet(
     store: State<'_, Store>,
     country: Option<String>,
+    compare: Option<String>,
 ) -> Result<conjuncture::SheetView, String> {
-    store.sheet(country.as_deref())
+    store.sheet(country.as_deref(), compare.as_deref())
 }
 
 /// « Quoi de neuf » : publications et révisions repérées ces dernières semaines.
@@ -1086,6 +1090,21 @@ fn quit_app(app: AppHandle) {
 }
 
 fn main() {
+    // Développement : `cargo run -- --demo <données> <fichier>` écrit les données de la démo web
+    // (demo.rs) puis s'arrête, sans ouvrir Glaux.
+    #[cfg(debug_assertions)]
+    {
+        let args: Vec<PathBuf> = std::env::args_os().skip(1).map(PathBuf::from).collect();
+        if let [flag, data, output] = args.as_slice() {
+            if flag.as_os_str() == "--demo" {
+                if let Err(e) = demo::export(data.clone(), output) {
+                    eprintln!("Démo : {e}");
+                    std::process::exit(1);
+                }
+                return;
+            }
+        }
+    }
     let builder = tauri::Builder::default();
     // Windows et Linux : une seule copie de Glaux ; la relancer ouvre le panneau de celle qui
     // tourne déjà (sur Mac, le système l'assure : voir RunEvent::Reopen en bas). À déclarer

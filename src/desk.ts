@@ -28,7 +28,17 @@ import {
   shortValue,
 } from "./format";
 import { locale, setLang, t } from "./i18n";
-import { COUNTRY_CODES, countryCode, countryName, displayFor, groupFor, splitCountrySeries, type Display } from "./indicators";
+import {
+  COUNTRY_CODES,
+  countryArticle,
+  countryCode,
+  countryIn,
+  countryName,
+  displayFor,
+  groupFor,
+  splitCountrySeries,
+  type Display,
+} from "./indicators";
 import { setupTooltips } from "./tooltip";
 import type { DashboardView, MapCell, MapRow, MapView, News, Observation, SheetRow, SheetView } from "./types";
 
@@ -40,6 +50,8 @@ let dashboard: DashboardView | null = null;
 let tab: Tab = load("glaux.desk.tab") === "sheet" ? "sheet" : "map";
 /** Pays affiché (undefined : zone euro), retenu d'une fois sur l'autre. */
 let country = COUNTRY_CODES.find((code) => code === load("glaux.desk.country"));
+/** Fiche pays : pays de comparaison (undefined : zone euro). */
+let compare = COUNTRY_CODES.find((code) => code === load("glaux.desk.compare"));
 let map: MapView | null = null;
 let sheet: SheetView | null = null;
 let news: News[] = [];
@@ -94,13 +106,21 @@ function setText(id: string, text: string): void {
  * du pays (groupes) ; ici, le pays est déjà choisi, on affiche la mesure.
  */
 function rowDisplay(id: string): Display | undefined {
+  const spreadGroup = groupFor("spreads");
+  // Écart entre deux pays au choix : « spread_fr_it » (mêmes unités que l'écart avec l'Allemagne).
+  const pair = /^spread_([a-z]{2})_([a-z]{2})$/.exec(id);
+  const format = pair && displayFor("spread_fr");
+  if (pair && format) {
+    const [own, other] = [countryName(pair[1]), countryName(pair[2])];
+    return { ...format, label: t().spreadLabel(countryArticle(pair[2])), hint: t().spreadHint(own, other) };
+  }
   const display = displayFor(id);
   if (!display) return undefined;
   if (/^yield_[a-z]{2}$/.test(id)) {
     return { ...display, label: t().yieldLabel, explanation: groupFor("yields")?.explanation ?? "" };
   }
   if (id.startsWith("spread_")) {
-    return { ...display, label: t().spreadLabel, explanation: groupFor("spreads")?.explanation ?? "" };
+    return { ...display, label: t().spreadLabel(countryArticle("de")), explanation: spreadGroup?.explanation ?? "" };
   }
   return display;
 }
@@ -109,7 +129,7 @@ function rowDisplay(id: string): Display | undefined {
 function baseOf(id: string): string {
   const split = splitCountrySeries(id);
   if (split) return split[0];
-  return id.replace(/^(yield|spread)_[a-z]{2}$/, "$1");
+  return id.replace(/^(yield|spread)(_[a-z]{2}){1,2}$/, "$1");
 }
 
 /** Équivalent d'une ligne quand on passe de la zone euro à un pays, et retour. */
@@ -200,7 +220,8 @@ function renderMap(): void {
     if (row.theme !== theme) {
       theme = row.theme;
       const line = el("tr", "map__theme");
-      const title = el("th", "", t().themes[theme] ?? theme);
+      const title = el("th", "");
+      title.append(el("span", "", t().themes[theme] ?? theme));
       title.colSpan = map.months.length + 1;
       line.append(title);
       body.append(line);
@@ -222,6 +243,8 @@ function renderMap(): void {
     body.append(line);
   }
   table.replaceChildren(head, body);
+  // Écran étroit (démo sur téléphone) : la carte défile, on montre d'abord les derniers mois.
+  if (table.parentElement) table.parentElement.scrollLeft = table.scrollWidth;
   renderLegend();
 }
 
@@ -291,9 +314,12 @@ function euroSeries(id: string): string | undefined {
   return splitCountrySeries(id)?.[0];
 }
 
-/** Courbe du pays, avec la zone euro en pointillés dessous. */
-async function chartSeries(id: string, months: number): Promise<{ series: ChartSeries[]; euro: boolean }> {
-  const reference = euroSeries(id);
+/** Courbe du pays, avec `reference` (la zone euro par défaut) en pointillés dessous. */
+async function chartSeries(
+  id: string,
+  months: number,
+  reference = euroSeries(id),
+): Promise<{ series: ChartSeries[]; euro: boolean }> {
   // Même fenêtre pour les deux courbes : jusqu'à la donnée la plus récente des deux.
   const dates = [id, reference].flatMap((s) => dashboard?.indicators.find((i) => i.id === s)?.latest?.date ?? []);
   const until = reference && dates.length === 2 ? dates.sort()[1] : undefined;
@@ -475,10 +501,27 @@ async function loadNews(): Promise<void> {
 
 // ---------- Fiche pays ----------
 
+/** Pays de comparaison de la fiche ; undefined : la zone euro (ou un pays comparé à lui-même). */
+function comparedTo(): string | undefined {
+  return country && compare !== country ? compare : undefined;
+}
+
+/** Pays de l'écart de taux : celui de la comparaison, sinon l'Allemagne (référence des marchés). */
+function spreadPartner(): string {
+  return comparedTo() ?? "de";
+}
+
 /** Courbes de la fiche : prix, activité, emploi, taux. */
 function sheetCharts(): string[] {
   const suffix = country ? `_${country}` : "";
-  const rate = !country ? "deposit_rate" : country === "de" ? "yield_de" : `spread_${country}`;
+  const partner = spreadPartner();
+  const rate = !country
+    ? "deposit_rate"
+    : country === partner
+      ? `yield_${country}`
+      : partner === "de"
+        ? `spread_${country}`
+        : `spread_${country}_${partner}`;
   return [`hicp${suffix}`, `gdp_yoy${suffix}`, `unemployment${suffix}`, rate];
 }
 
@@ -491,13 +534,14 @@ function inPeriod(date: string): string {
   return t().inPeriod(formatFullPeriod(date, true));
 }
 
-/** Comparaison avec la zone euro (pays), ou fourchette des pays (zone euro). */
+/** Comparaison avec la zone euro ou le pays choisi (fiche d'un pays), ou fourchette des pays (zone euro). */
 function comparison(row: SheetRow, display: Display): string {
   const strings = t();
   if (!row.latest) return "";
-  if (row.euro !== null) {
-    const euro = formatValue(row.euro, display);
-    return euro === formatValue(row.latest.value, display) ? strings.factSameEuro : strings.factVersusEuro(euro);
+  if (row.reference !== null) {
+    const other = formatValue(row.reference, display);
+    const where = countryIn(comparedTo());
+    return other === formatValue(row.latest.value, display) ? strings.factSame(where) : strings.factVersus(other, where);
   }
   if (!country && row.highest && row.lowest) {
     return strings.factRange(
@@ -530,9 +574,13 @@ function sheetFacts(): string[] {
     if (row?.latest && display) {
       const spread = sheetRow("spread");
       const spreadDisplay = spread && rowDisplay(spread.id);
-      let end = country === "de" ? strings.factBund : "";
+      let end = country === "de" && !comparedTo() ? strings.factBund : "";
       if (spread?.latest && spreadDisplay && spread.latest.date === row.latest.date) {
-        end = strings.factSpread(formatValue(Math.abs(spread.latest.value), spreadDisplay), spread.latest.value >= 0);
+        end = strings.factSpread(
+          formatValue(Math.abs(spread.latest.value), spreadDisplay),
+          spread.latest.value >= 0,
+          countryArticle(spreadPartner()),
+        );
       }
       facts.push(`${strings.factYield(formatValue(row.latest.value, display), inPeriod(row.latest.date))}${end}.`);
     }
@@ -555,7 +603,7 @@ function sheetColumns(): { name: string; hint?: string }[] {
   const strings = t();
   const common = [{ name: "" }, { name: strings.colLatest }, { name: strings.colPeriod }, { name: strings.colPrevious }];
   return country
-    ? [...common, { name: strings.colEuro, hint: strings.colEuroHint }, { name: strings.colRank, hint: strings.colRankHint }]
+    ? [...common, { name: countryName(comparedTo()), hint: strings.colReferenceHint(countryName(comparedTo())) }, { name: strings.colRank, hint: strings.colRankHint }]
     : [...common, { name: strings.colHighest }, { name: strings.colLowest }];
 }
 
@@ -569,7 +617,7 @@ function sheetLines(): { cells: string[]; theme?: string; hint: string }[] {
     const newTheme = row.theme !== theme;
     theme = row.theme;
     const compared = country
-      ? [value(row.euro), row.rank === null ? "—" : t().rankOf(row.rank, row.compared)]
+      ? [value(row.reference), row.rank === null ? "—" : t().rankOf(row.rank, row.compared)]
       : [named(row.highest), named(row.lowest)];
     // Taux de dépôt : la période est une date ; « 22 déc. ».
     const period = row.latest ? formatPeriod(row.latest.date, display.monthly) : "—";
@@ -585,8 +633,22 @@ function sheetLines(): { cells: string[]; theme?: string; hint: string }[] {
   });
 }
 
+/** Choix de la comparaison : zone euro, ou l'un des autres pays. */
+function renderCompare(): void {
+  const label = $("sheet-compare");
+  const select = $("sheet-compare-select") as HTMLSelectElement | null;
+  if (!label || !select) return;
+  label.hidden = !country;
+  label.setAttribute("data-tooltip", t().compareHint);
+  setText("sheet-compare-label", t().compareTo);
+  const codes = [undefined, ...COUNTRY_CODES.filter((code) => code !== country)];
+  select.replaceChildren(...codes.map((code) => new Option(countryName(code), code ?? "")));
+  select.value = comparedTo() ?? "";
+}
+
 function renderSheet(): void {
   setText("sheet-title", countryName(country));
+  renderCompare();
   // Premier lancement : un message plutôt qu'un tableau et des courbes vides.
   const filled = (sheet?.rows ?? []).some((row) => row.latest);
   $("sheet-table")?.toggleAttribute("hidden", !filled);
@@ -628,7 +690,10 @@ async function loadSheetCharts(): Promise<LoadedChart[]> {
       const display = rowDisplay(id);
       if (!display) return [];
       try {
-        return [{ id, display, series: (await chartSeries(id, USUAL_MONTHS)).series }];
+        const split = splitCountrySeries(id);
+        const other = comparedTo();
+        const reference = split && other ? `${split[0]}_${other}` : split?.[0];
+        return [{ id, display, series: (await chartSeries(id, USUAL_MONTHS, reference)).series }];
       } catch (err) {
         console.error("Historique indisponible :", err);
         return [];
@@ -639,7 +704,9 @@ async function loadSheetCharts(): Promise<LoadedChart[]> {
 }
 
 function latestText(id: string, display: Display): string {
-  const latest = dashboard?.indicators.find((i) => i.id === id)?.latest;
+  // Écart entre deux pays au choix : seulement dans la fiche.
+  const source = dashboard?.indicators.find((i) => i.id === id) ?? sheet?.rows.find((row) => row.id === id);
+  const latest = source?.latest;
   return latest ? formatValue(latest.value, display) : "—";
 }
 
@@ -667,7 +734,7 @@ async function renderSheetCharts(): Promise<void> {
         }
         const other = series.length > 1 ? hovered[0] : null;
         const shown = formatValue(value, display);
-        const text = other === null ? shown : `${shown} · ${countryCode(undefined)} ${formatValue(other, display)}`;
+        const text = other === null ? shown : `${shown} · ${countryCode(comparedTo())} ${formatValue(other, display)}`;
         readout.textContent = t().readout(formatFullPeriod(date, display.monthly), text);
       };
       plot.replaceChildren(
@@ -681,10 +748,10 @@ async function renderSheetCharts(): Promise<void> {
 }
 
 async function loadSheet(): Promise<void> {
-  const asked = country;
+  const [asked, other] = [country, comparedTo()];
   try {
-    const view = await invoke<SheetView>("get_sheet", { country: country ?? null });
-    if (asked !== country) return;
+    const view = await invoke<SheetView>("get_sheet", { country: asked ?? null, compare: other ?? null });
+    if (asked !== country || other !== comparedTo()) return;
     sheet = view;
   } catch (err) {
     console.error("Fiche indisponible :", err);
@@ -734,7 +801,7 @@ async function sheetPage(): Promise<SheetPage | null> {
     columns: sheetColumns().map((column) => column.name),
     rows: sheetLines(),
     charts: charts.map(({ id, display, series }) => ({ title: display.label, value: latestText(id, display), display, series })),
-    note: country ? strings.sheetNote : "",
+    note: country ? strings.sheetNote(comparedTo() ? countryName(compare) : countryName(undefined).toLowerCase()) : "",
     source: strings.sheetSource,
   };
 }
@@ -911,6 +978,12 @@ function listenToUser(): void {
   $("desk-countries")?.addEventListener("click", (event) => {
     const chip = (event.target as Element | null)?.closest<HTMLElement>(".chip");
     if (chip) chooseCountry(chip.dataset.country || undefined);
+  });
+  $("sheet-compare-select")?.addEventListener("change", (event) => {
+    const value = (event.target as HTMLSelectElement).value;
+    compare = COUNTRY_CODES.find((code) => code === value);
+    keep("glaux.desk.compare", compare ?? "");
+    void loadSheet();
   });
   $("map")?.addEventListener("click", (event) => {
     const row = (event.target as Element | null)?.closest<HTMLElement>(".map__row");

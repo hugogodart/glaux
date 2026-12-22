@@ -388,6 +388,26 @@ button.aside__item {
   border-left: 1px solid var(--ligne);
 }
 
+.sheet__head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.sheet__compare {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--creme-doux);
+  white-space: nowrap;
+}
+
+.sheet__compare .format-select {
+  color: var(--or);
+}
+
 .sheet__title {
   font-family: "Iowan Old Style", Georgia, "Times New Roman", serif;
   font-size: 26px;

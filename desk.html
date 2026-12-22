@@ -72,7 +72,14 @@
 
       <div class="desk__body desk__body--sheet" id="view-sheet" role="tabpanel" aria-labelledby="tab-sheet" hidden>
         <section class="sheet__left">
-          <h1 class="sheet__title" id="sheet-title"></h1>
+          <div class="sheet__head">
+            <h1 class="sheet__title" id="sheet-title"></h1>
+            <!-- Pays : comparé à la zone euro, ou à un autre pays. -->
+            <label class="sheet__compare" id="sheet-compare" hidden>
+              <span id="sheet-compare-label"></span>
+              <select class="format-select" id="sheet-compare-select"></select>
+            </label>
+          </div>
           <ul class="note__facts sheet__facts" id="sheet-facts"></ul>
           <table class="sheet__table" id="sheet-table"></table>
         </section>

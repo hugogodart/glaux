@@ -168,7 +168,7 @@ export type SheetPage = {
   columns: string[];
   rows: { cells: string[]; theme?: string }[];
   charts: SheetChart[];
-  /** « Pointillés : zone euro. Rang 1 : … » (vide pour la fiche de la zone euro). */
+  /** « Pointillés : zone euro. Rang : 1… », sur sa propre ligne (vide : fiche de la zone euro). */
   note: string;
   source: string;
 };
@@ -228,7 +228,7 @@ export async function renderSheetPage(page: SheetPage, encoding: Encoding): Prom
   }
 
   // Quatre courbes, sur la place qui reste.
-  const bottom = height - 62;
+  const bottom = height - (page.note ? 76 : 62);
   const top = y + 24;
   const [gapX, gapY] = [34, 22];
   const [w, h] = [(right - left - gapX) / 2, (bottom - top - gapY) / 2];
@@ -251,7 +251,9 @@ export async function renderSheetPage(page: SheetPage, encoding: Encoding): Prom
       { line: 2, dot: 3.5, labelGap: 17, grid: 1 },
     );
   });
-  drawSources(ctx, `${page.note} ${page.source}`.trim(), left, right, height - 28, 10.5);
+  // Deux lignes : sur une seule, le bas de page sortait de la feuille.
+  drawSources(ctx, page.note || page.source, left, right, height - (page.note ? 42 : 28), 10.5);
+  if (page.note) ctx.fillText(page.source, left, height - 26);
   return encode(canvas, encoding);
 }
 

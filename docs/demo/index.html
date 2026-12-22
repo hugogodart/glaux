@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Glaux</title>
+    <link rel="icon" type="image/png" href="../favicon.png" />
+    <script type="module" crossorigin src="./demo.js"></script>
+    <link rel="stylesheet" crossorigin href="./demo.css">
+  </head>
+  <body>
+    <!-- Fenêtre « Conjoncture » (src/desk.ts) : carte de conjoncture et fiche pays. -->
+    <div class="demo">
+      <span class="demo__text" id="demo-text"></span>
+      <a class="demo__download" id="demo-download" href="../"></a>
+      <a id="demo-method" href="../methodologie.html"></a>
+      <button type="button" id="demo-lang" aria-label="Changer de langue / Change language"></button>
+    </div>
+    <main class="desk">
+      <header class="desk__header">
+        <div class="brand">
+          <span class="brand__name">Glaux</span>
+          <span class="brand__tagline" id="desk-tagline"></span>
+        </div>
+        <div class="segmented desk__tabs" role="tablist" id="desk-tabs">
+          <button type="button" role="tab" data-tab="map" id="tab-map"></button>
+          <button type="button" role="tab" data-tab="sheet" id="tab-sheet"></button>
+        </div>
+        <div class="desk__actions">
+          <span class="desk__status" id="desk-status"></span>
+          <button type="button" class="icon-button" id="desk-refresh">↻</button>
+          <button type="button" class="link-button" id="desk-copy"></button>
+          <button type="button" class="link-button link-button--gold" id="desk-save"></button>
+        </div>
+      </header>
+
+      <!-- Zone euro ou un pays : le même choix pour la carte et la fiche. -->
+      <nav class="desk__countries" id="desk-countries"></nav>
+
+      <div class="desk__body" id="view-map" role="tabpanel" aria-labelledby="tab-map">
+        <div class="desk__main">
+          <div class="map__scroll">
+            <table class="map" id="map"></table>
+            <p class="desk__empty" id="map-empty" hidden></p>
+          </div>
+          <div class="map__legend" id="map-legend"></div>
+          <!-- Courbe de la ligne choisie dans la carte. -->
+          <section class="focus" id="focus" hidden>
+            <div class="focus__head">
+              <div class="detail__left">
+                <span class="detail__title" id="focus-title"></span>
+                <span class="indicator__sub" id="focus-date"></span>
+              </div>
+              <span class="detail__readout focus__readout" id="focus-readout"></span>
+              <div class="segmented" role="group" id="focus-periods">
+                <button type="button" data-months="12"></button>
+                <button type="button" data-months="60"></button>
+                <button type="button" data-months="120"></button>
+                <button type="button" data-months="1200"></button>
+              </div>
+              <div class="detail__right">
+                <span class="detail__value" id="focus-value"></span>
+                <span class="indicator__sub" id="focus-change"></span>
+              </div>
+            </div>
+            <div class="focus__chart" id="focus-chart"></div>
+            <p class="detail__explain" id="focus-explain"></p>
+          </section>
+        </div>
+        <aside class="desk__aside">
+          <h2 class="aside__title" id="agenda-title"></h2>
+          <ul class="aside__list" id="desk-agenda"></ul>
+          <h2 class="aside__title" id="news-title"></h2>
+          <ul class="aside__list" id="desk-news"></ul>
+        </aside>
+      </div>
+
+      <div class="desk__body desk__body--sheet" id="view-sheet" role="tabpanel" aria-labelledby="tab-sheet" hidden>
+        <section class="sheet__left">
+          <div class="sheet__head">
+            <h1 class="sheet__title" id="sheet-title"></h1>
+            <!-- Pays : comparé à la zone euro, ou à un autre pays. -->
+            <label class="sheet__compare" id="sheet-compare" hidden>
+              <span id="sheet-compare-label"></span>
+              <select class="format-select" id="sheet-compare-select"></select>
+            </label>
+          </div>
+          <ul class="note__facts sheet__facts" id="sheet-facts"></ul>
+          <table class="sheet__table" id="sheet-table"></table>
+        </section>
+        <section class="sheet__charts" id="sheet-charts"></section>
+      </div>
+    </main>
+    <div class="tooltip" id="tooltip" role="tooltip" hidden></div>
+  </body>
+</html>

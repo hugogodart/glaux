@@ -141,14 +141,15 @@ export type SheetRow = {
   theme: string;
   latest: Observation | null;
   previous: Observation | null;
-  euro: number | null;
+  /** Zone euro, ou pays de comparaison. */
+  reference: number | null;
   rank: number | null;
   compared: number;
   highest: CountryValue | null;
   lowest: CountryValue | null;
 };
 
-export type SheetView = { country: string | null; rows: SheetRow[] };
+export type SheetView = { country: string | null; compare: string | null; rows: SheetRow[] };
 
 /** « Quoi de neuf » : une publication, une révision, un taux décidé ou de nouvelles prévisions. */
 export type News = {

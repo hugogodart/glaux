@@ -661,6 +661,30 @@ export function countryName(code: string | undefined): string {
   return (code && COUNTRY_NAMES[lang()][code]) || (lang() === "fr" ? "Zone euro" : "Euro area");
 }
 
+/** « l'Italie », « le Portugal » (« Italy », « Portugal ») : après « que » ou « avec ». */
+export function countryArticle(code: string): string {
+  const fr: Record<string, string> = {
+    de: "l'Allemagne",
+    fr: "la France",
+    it: "l'Italie",
+    es: "l'Espagne",
+    gr: "la Grèce",
+    pt: "le Portugal",
+    be: "la Belgique",
+    nl: "les Pays-Bas",
+  };
+  if (lang() === "fr") return fr[code] ?? countryName(code);
+  return code === "nl" ? "the Netherlands" : countryName(code);
+}
+
+/** « en Italie », « au Portugal », « en zone euro » (« in Italy », « in the euro area »). */
+export function countryIn(code: string | undefined): string {
+  if (lang() !== "fr") return code ? `in ${countryArticle(code)}` : "in the euro area";
+  if (!code) return "en zone euro";
+  const preposition = code === "pt" ? "au" : code === "nl" ? "aux" : "en";
+  return `${preposition} ${countryName(code)}`;
+}
+
 /** Code court d'une pastille : « FR », ou « ZE » / « EA » pour la zone euro. */
 export function countryCode(code: string | undefined): string {
   return code ? code.toUpperCase() : lang() === "fr" ? "ZE" : "EA";

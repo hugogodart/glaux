@@ -318,8 +318,8 @@ pub struct SheetRow {
     pub latest: Option<Observation>,
     /// Période précédente.
     pub previous: Option<Observation>,
-    /// Pays : valeur de la zone euro à la même période.
-    pub euro: Option<f64>,
+    /// Pays : valeur de la zone euro, ou du pays de comparaison, à la même période.
+    pub reference: Option<f64>,
     /// Pays : place parmi les pays qui ont publié cette période (1 : la valeur la plus élevée).
     pub rank: Option<usize>,
     /// Nombre de pays comparés.
@@ -332,6 +332,8 @@ pub struct SheetRow {
 #[derive(Clone, Debug, PartialEq, Serialize)]
 pub struct SheetView {
     pub country: Option<String>,
+    /// Pays de comparaison (None : la zone euro).
+    pub compare: Option<String>,
     pub rows: Vec<SheetRow>,
 }
 
@@ -339,8 +341,20 @@ pub struct SheetView {
 const MIN_COMPARED: usize = 5;
 
 /// Fiche d'un pays (ou de la zone euro). `get` : observations d'une série par son identifiant.
-pub fn sheet(country: Option<&str>, get: &dyn Fn(&str) -> Vec<Observation>) -> SheetView {
+/// `compare` : pays de comparaison, à la place de la zone euro ; l'écart de taux se calcule alors
+/// avec lui (« spread_fr_it ») et non avec l'Allemagne, référence habituelle des marchés.
+pub fn sheet(
+    country: Option<&str>,
+    compare: Option<&str>,
+    get: &dyn Fn(&str) -> Vec<Observation>,
+) -> SheetView {
+    // Un pays comparé à lui-même, ou une comparaison pour la zone euro : rien à comparer.
+    let compare = compare.filter(|code| country.is_some_and(|own| own != *code));
     let mut rows = map_rows(country);
+    if let (Some(own), Some(other)) = (country, compare.filter(|code| *code != "de")) {
+        rows.retain(|(_, id)| !id.starts_with("spread_"));
+        rows.push(("rates", format!("spread_{own}_{other}")));
+    }
     // Le PIB sur 1 an, absent de la carte, suit le PIB sur 1 trimestre.
     if let Some(place) = rows.iter().position(|(_, id)| id.starts_with("gdp_qoq")) {
         let id = rows[place].1.replace("gdp_qoq", "gdp_yoy");
@@ -387,8 +401,12 @@ pub fn sheet(country: Option<&str>, get: &dyn Fn(&str) -> Vec<Observation>) -> S
             SheetRow {
                 theme,
                 previous: observations.iter().rev().nth(1).cloned(),
-                // Taux à 10 ans d'un pays : comparé à l'Allemagne par la ligne des écarts.
-                euro: country.filter(|_| theme != "rates").and_then(|_| at(&base)),
+                // Zone euro : pas de taux à 10 ans mensuel comparable à celui d'un pays.
+                reference: match (country, compare) {
+                    (Some(_), Some(other)) => at(&format!("{base}_{other}")),
+                    (Some(_), None) if theme != "rates" => at(&base),
+                    _ => None,
+                },
                 rank: own
                     .filter(|_| !values.is_empty())
                     // Ex æquo : même place.
@@ -403,6 +421,7 @@ pub fn sheet(country: Option<&str>, get: &dyn Fn(&str) -> Vec<Observation>) -> S
         .collect();
     SheetView {
         country: country.map(str::to_string),
+        compare: compare.map(str::to_string),
         rows,
     }
 }
@@ -669,26 +688,56 @@ mod tests {
             "unemployment_nl" => vec![obs("2026-10", 4.0)],
             _ => Vec::new(),
         };
-        let view = sheet(Some("fr"), &get);
+        let view = sheet(Some("fr"), None, &get);
         let row = view
             .rows
             .iter()
             .find(|r| r.id == "unemployment_fr")
             .unwrap();
-        assert_eq!(row.euro, Some(6.5));
+        assert_eq!(row.reference, Some(6.5));
         assert_eq!((row.rank, row.compared), (Some(2), 5));
         assert_eq!(row.highest.as_ref().unwrap().country, "es");
         assert_eq!(row.lowest.as_ref().unwrap().country, "nl");
         assert_eq!(row.previous.as_ref().unwrap().value, 8.4);
         // Zone euro : pas de place, mais la fourchette des pays ; moins de 5 pays en novembre.
-        let view = sheet(None, &get);
+        let view = sheet(None, None, &get);
         let row = view.rows.iter().find(|r| r.id == "unemployment").unwrap();
-        assert_eq!((row.rank, row.compared, row.euro), (None, 0, None));
+        assert_eq!((row.rank, row.compared, row.reference), (None, 0, None));
         assert!(view.rows.iter().any(|r| r.id == "gdp_yoy"));
         assert!(view
             .rows
             .iter()
             .all(|r| r.id != "gdp_yoy" || r.latest.is_none()));
+    }
+
+    #[test]
+    fn fiche_comparee_a_un_autre_pays() {
+        let get = |id: &str| match id {
+            "hicp_fr" => vec![obs("2026-11", 3.1)],
+            "hicp_it" => vec![obs("2026-11", 5.6)],
+            "yield_fr" => vec![obs("2026-11", 4.81)],
+            "yield_it" => vec![obs("2026-11", 4.50)],
+            "spread_fr_it" => vec![obs("2026-11", 0.31)],
+            _ => Vec::new(),
+        };
+        let row = |view: &SheetView, id: &str| view.rows.iter().find(|r| r.id == id).cloned();
+        let view = sheet(Some("fr"), Some("it"), &get);
+        assert_eq!(view.compare.as_deref(), Some("it"));
+        assert_eq!(row(&view, "hicp_fr").unwrap().reference, Some(5.6));
+        assert_eq!(row(&view, "yield_fr").unwrap().reference, Some(4.50));
+        // L'écart avec l'Italie remplace celui avec l'Allemagne.
+        assert!(row(&view, "spread_fr").is_none());
+        assert_eq!(
+            row(&view, "spread_fr_it").unwrap().latest.unwrap().value,
+            0.31
+        );
+        // Avec l'Allemagne : la série habituelle. L'Allemagne face à un autre pays : un écart.
+        assert!(row(&sheet(Some("fr"), Some("de"), &get), "spread_fr").is_some());
+        assert!(row(&sheet(Some("de"), Some("it"), &get), "spread_de_it").is_some());
+        assert!(row(&sheet(Some("de"), None, &get), "spread_de_it").is_none());
+        // Comparaisons sans objet ignorées.
+        assert_eq!(sheet(Some("fr"), Some("fr"), &get).compare, None);
+        assert_eq!(sheet(None, Some("fr"), &get).compare, None);
     }
 
     #[test]

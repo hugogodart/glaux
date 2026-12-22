@@ -171,6 +171,22 @@
         filter: brightness(1.08);
       }
 
+      .button--line {
+        margin-left: 10px;
+        padding: 12px 25px;
+        border: 1px solid var(--or);
+        background: none;
+        color: var(--or);
+      }
+
+      .download.is-mobile .button--line {
+        margin: 0;
+      }
+
+      .shot--page {
+        max-width: 560px;
+      }
+
       .download .other {
         margin-top: 12px;
         font-size: 14px;
@@ -413,6 +429,9 @@
                 ><span data-lang="fr" id="dl-main-fr">Télécharger Glaux</span
                 ><span data-lang="en" id="dl-main-en">Download Glaux</span></a
               >
+              <a class="button button--line" href="demo/"
+                ><span data-lang="fr">Essayer la démo</span><span data-lang="en">Try the demo</span></a
+              >
               <p class="other" id="dl-other">
                 <a id="dl-mac" href="https://github.com/hugogodart/glaux/releases/latest">Mac</a> ·
                 <a id="dl-win" href="https://github.com/hugogodart/glaux/releases/latest">Windows</a>
@@ -457,8 +476,8 @@
             <div class="feature">
               <h3 data-lang="fr">Fiches pays</h3>
               <h3 data-lang="en">Country sheets</h3>
-              <p data-lang="fr">Une page A4 par pays : l'essentiel en quatre phrases, un tableau comparé sur la même période et quatre courbes.</p>
-              <p data-lang="en">One A4 page per country: the key points in four sentences, a table comparing the same period, and four charts.</p>
+              <p data-lang="fr">Une page A4 par pays : l'essentiel en quatre phrases, un tableau et quatre courbes, comparés à la zone euro ou au pays de votre choix.</p>
+              <p data-lang="en">One A4 page per country: the key points in four sentences, a table and four charts, compared with the euro area or a country of your choice.</p>
             </div>
             <div class="feature">
               <h3 data-lang="fr">Prévisions et décisions</h3>
@@ -552,6 +571,18 @@
           <p class="intro" data-lang="fr">Images exportées telles quelles depuis Glaux, avec les données officielles de la BCE et d'Eurostat.</p>
           <p class="intro" data-lang="en">Images exported as-is from Glaux, with official ECB and Eurostat data.</p>
           <div class="gallery">
+            <figure>
+              <img
+                class="shot shot--page"
+                src="fiche-zone-euro.jpg"
+                width="1240"
+                height="1754"
+                loading="lazy"
+                alt="Fiche de conjoncture de la zone euro : quatre phrases, un tableau et quatre courbes"
+              />
+              <figcaption data-lang="fr">Fiche de conjoncture de la zone euro, en PDF A4. La même existe pour chaque pays.</figcaption>
+              <figcaption data-lang="en">Euro area macro sheet, as an A4 PDF. The same exists for each country.</figcaption>
+            </figure>
             <figure>
               <img
                 class="shot"

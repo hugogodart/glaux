@@ -51,6 +51,17 @@ read -r -p "Ce qui change, en une ligne : " MESSAGE
   exit 1
 }
 
+# Démo web (docs/demo) : le site y renvoie, elle doit exister ; ses chiffres datent de l'export.
+read -r -p "Mettre la démo web à jour avec les chiffres du jour ? [O/n] : " DEMO
+case "$DEMO" in
+  n | N | non) ;;
+  *) bash demo.command || echo "Démo non mise à jour." ;;
+esac
+[ -f docs/demo/donnees.json ] && [ -f docs/demo/index.html ] || {
+  echo "Pas de démo dans docs/demo : lance d'abord « bash demo.command ». Rien n'est publié."
+  exit 1
+}
+
 git add -A
 git diff --cached --quiet || git commit -q -m "$MESSAGE"
 # Nouveau numéro dans package.json + commit + étiquette vX.Y.Z (lue par GitHub Actions).

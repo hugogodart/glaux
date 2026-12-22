@@ -9,11 +9,15 @@ Data comes straight from the official APIs of the European Central Bank and Euro
 
 > **En français.** Glaux est un tableau de bord macro de la zone euro, dans la barre des menus (Mac) ou la zone de notification (Windows) : taux de la BCE, inflation, €STR, taux à 10 ans, EUR/USD, chômage, croissance du PIB, climat économique, production industrielle, ventes au détail, prévisions de la BCE, taux réel, pente des taux, taux à 10 ans et écarts avec l'Allemagne par pays (3 au choix). Données officielles de la BCE et d'Eurostat, sans compte ni pistage. Installation ci-dessous ; sur Mac, la première ouverture passe par Réglages Système › Confidentialité et sécurité › « Ouvrir quand même ».
 
+**Try the demo in your browser / Essayer la démo dans le navigateur : [hugogodart.github.io/glaux/demo](https://hugogodart.github.io/glaux/demo/)**
+
 ## Screenshots / Aperçu
 
 Exported images (landscape 1200 × 675), with official data:
 
 ![EUR/USD over 5 years: ECB reference rate, 1.0957 on 27 November 2026](docs/eurusd.png)
+
+<img src="docs/fiche-zone-euro.jpg" width="560" alt="Euro area macro sheet: key points in four sentences, a table and four charts">
 
 ![Unemployment in France over 5 years, compared with the euro area (dashed line)](docs/chomage-france.png)
 
@@ -37,7 +41,7 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Monthly macro note: the month's key facts written from the data (every figure dated, no generated opinion), your own analysis, a ready-to-paste LinkedIn post and a 4:5 PDF
 - Excel export of all historical series (daily, monthly, by country, Eurostat, quarterly, yield curve and forecast sheets, sources), in one click
 - Choose which indicators to show and drag them into your own order; the panel shrinks to fit
-- Macro monitor window: a heatmap of 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; country sheets with every figure compared over the same period, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
+- Macro monitor window: a heatmap of 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; country sheets with every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it
 - Calendar: next ECB decision and next flash inflation and GDP releases (Eurostat), with a reminder on the day
 - Notifications when the ECB changes rates or a new inflation or GDP figure comes out
@@ -91,7 +95,7 @@ npm install
 npm run tauri dev
 ```
 
-Developer notes (in French): [LISEZMOI.md](LISEZMOI.md).
+Developer notes (in French): [LISEZMOI.md](LISEZMOI.md). Sources and calculations: [methodology page](https://hugogodart.github.io/glaux/methodologie.html).
 
 ## Disclaimer
 

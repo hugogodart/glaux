@@ -209,6 +209,9 @@ les deux onglets (⌘1, ⌘2), retenu d'une fois sur l'autre ; taille de la fen�
 comparaisons portent sur **la même période** : le chômage français d'octobre est comparé à celui de la zone euro
 d'octobre, même si novembre est déjà publié. Rang : 1 = valeur la plus élevée, 5 pays au moins. « Enregistrer le PDF » :
 page A4 (`save_sheet`), dans Images › Glaux.
+« Comparer à » (v1.1) : la zone euro par défaut, ou un autre pays. Change la colonne de comparaison, les pointillés et
+l'écart de taux (« spread_fr_it », calculé à la demande : `country_pair` dans store.rs). Sans choix, l'écart se mesure
+avec l'Allemagne, référence des marchés.
 
 **Quoi de neuf** (`get_news`, `news.json`, 60 jours) : à chaque actualisation, comparaison des données reçues à celles du
 cache : nouvelle période, révision visible à une décimale, taux de dépôt décidé, nouvelles projections. Les séries
@@ -387,11 +390,23 @@ Version de l'app : `package.json` (une seule source ; `publier.command` l'augmen
 - Activation (une fois) : GitHub › dépôt › Settings › Pages › Build and deployment › Source « Deploy from a
   branch » › branche `main`, dossier `/docs` › Save.
 
+## Démo web
+
+`https://hugogodart.github.io/glaux/demo/` : la vraie fenêtre « Conjoncture » dans un navigateur, sans installation.
+- **Mettre à jour** : `bash demo.command` (proposé par `publier.command`). Les chiffres viennent du Glaux de ce Mac :
+  `cargo run -- --demo <données> <fichier>` (`src-tauri/src/demo.rs`, absent de l'app publiée) écrit
+  `docs/demo/donnees.json` avec les mêmes calculs que l'app ; `vite.demo.config.ts` construit la page.
+- **Même code que l'app** : `desk.html` et `src/desk.ts`. `src/demo/` remplace Tauri (`core.ts`, `event.ts`), ajoute le
+  bandeau daté et la mise en page des téléphones (`demo.css`). Un changement de la fenêtre profite donc à la démo.
+- Chiffres figés au jour de l'export, écrit dans le bandeau. À rafraîchir au moins une fois par mois.
+- `docs/demo/` est un résultat : ne pas le modifier à la main.
+
 ## Entretien : les gestes à connaître
 
 | Quand | Quoi | Comment |
 |---|---|---|
 | Chaque année (décembre) | Dates de l'agenda | Compléter les trois listes d'`agenda.json` (sources en tête du fichier), puis `git add agenda.json && git commit -m "Calendrier 2028" && git push`. Le test « Tests » de GitHub vérifie le fichier ; pas de nouvelle version. |
+| Chaque mois (après l'inflation) | Démo web | `bash demo.command`, puis `git add docs/demo && git commit -m "Démo à jour" && git push` |
 | Avant chaque version | Vérifications | `cd src-tauri && cargo test && cd .. && npx tsc --noEmit && npm run tauri dev`, puis `bash publier.command` (1 = correctif, 2 = nouveautés, 3 = version majeure). Le brouillon doit contenir 6 fichiers : 3 seulement = Mac manquant, ne pas publier et relancer (`gh run list`, puis `gh run rerun <id> --failed`). |
 | Tous les 2-3 mois | Failles connues | `npm audit` et `cd src-tauri && cargo audit`. En cas de faille : `cargo update -p <paquet>` ou `npm update <paquet>`, vérifications ci-dessus, puis version corrective. |
 | Un indicateur reste vide (« — ») | Série de la BCE modifiée | `cd src-tauri && cargo test -- --ignored` télécharge toutes les séries et nomme celle qui manque. Chercher sa nouvelle clé sur data.ecb.europa.eu, la remplacer dans `SERIES` (`ecb.rs`), vérifier l'intitulé officiel. |
@@ -437,6 +452,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src-tauri/src/usa.rs` | Données américaines (v0.8) : Fed de New York, Bureau of Labor Statistics |
 | `src-tauri/src/excel.rs` | Export Excel des historiques (feuilles quotidienne, mensuelle, par pays, courbe des taux, sources) |
 | `src-tauri/src/conjuncture.rs` | Fenêtre « Conjoncture » : carte (rangs sur 10 ans), fiche pays, nouveautés et révisions |
+| `src-tauri/src/demo.rs` · `src/demo/` · `vite.demo.config.ts` · `demo.command` | Démo web : export des données, remplacement de Tauri, construction |
 | `src-tauri/src/pdf.rs` | Carrousel LinkedIn et note macro : PDF minimal, une image JPEG par page |
 | `src-tauri/src/note.rs` | Note macro mensuelle : faits du mois en phrases FR/EN, texte du post LinkedIn |
 | `src-tauri/src/updates.rs` | Mises à jour automatiques : vérification au lancement, toutes les 6 h et au réveil, installation au clic |
