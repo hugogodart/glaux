@@ -54,6 +54,10 @@ const LONG_MAX_AGE_SECS: i64 = 7 * 24 * 60 * 60;
 /// Début demandé pour un historique long (chaque série commence où elle commence).
 const LONG_START: &str = "1980-01-01";
 
+/// Carte de conjoncture : échecs admis avant d'arrêter de compléter les historiques longs. Un seul
+/// arrêtait tout : la courbe des taux, longue à venir, privait aussi M3 et le crédit de leurs 10 ans.
+const MAX_LONG_FAILURES: u32 = 2;
+
 /// Prévisions (forecasts.rs) : une demande par jour suffit.
 const FORECASTS_MAX_AGE_SECS: i64 = 20 * 60 * 60;
 
@@ -1345,12 +1349,16 @@ impl Store {
             .flatten()
             .collect();
         let from_eurostat = |id: &str| eurostat::ids().any(|e| e == id);
-        sources.sort_by_key(|id| !from_eurostat(id)); // tri stable
+        sources.sort_by_key(|id| long_download_rank(id)); // tri stable
         sources.dedup();
+        let mut failures = 0;
         for id in sources.iter().filter(|id| all || from_eurostat(id)) {
             if let Err(e) = self.long_series(&[id]) {
                 eprintln!("Carte de conjoncture, historique incomplet ({id}) : {e}");
-                break;
+                failures += 1;
+                if failures == MAX_LONG_FAILURES {
+                    break;
+                }
             }
         }
         self.map(country)
@@ -1663,6 +1671,18 @@ fn write_json<T: Serialize>(path: &Path, content: &T) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+/// Ordre de téléchargement des historiques longs de la carte : Eurostat (moins d'une seconde), puis
+/// la BCE, et en dernier la courbe des taux (5 700 jours par échéance, jusqu'à 40 s chacune).
+fn long_download_rank(id: &str) -> u8 {
+    if eurostat::ids().any(|e| e == id) {
+        0
+    } else if CURVE.contains(&id) {
+        2
+    } else {
+        1
+    }
 }
 
 /// Historiques longs enregistrés (vide si le fichier manque ou est illisible).
@@ -2683,6 +2703,16 @@ mod tests {
         let pair = store.history("spread_de_fr", 60, today, None).unwrap();
         assert!((pair.last().unwrap().value + 1.52).abs() < 1e-9);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn courbe_des_taux_telechargee_en_dernier() {
+        let mut sources = vec!["yc_10y", "yc_2y", "deposit_rate", "m3", "hicp", "loans_nfc"];
+        sources.sort_by_key(|id| long_download_rank(id));
+        assert_eq!(
+            sources,
+            ["hicp", "deposit_rate", "m3", "loans_nfc", "yc_10y", "yc_2y"]
+        );
     }
 
     #[test]

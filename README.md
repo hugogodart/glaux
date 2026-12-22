@@ -13,6 +13,10 @@ Data comes straight from the official APIs of the European Central Bank and Euro
 
 ## Screenshots / Aperçu
 
+Euro area heatmap: 19 indicators over 13 months, coloured by where each value stands in the last 10 years (gold: high, blue: low). In English or French, for the euro area and 8 countries.
+
+![Euro area heatmap: prices, activity, jobs, rates, money and credit from November 2025 to November 2026](docs/carte-zone-euro.png)
+
 Exported images (landscape 1200 × 675), with official data:
 
 ![EUR/USD over 5 years: ECB reference rate, 1.0957 on 27 November 2026](docs/eurusd.png)

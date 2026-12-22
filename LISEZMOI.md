@@ -407,10 +407,10 @@ Version de l'app : `package.json` (une seule source ; `publier.command` l'augmen
 |---|---|---|
 | Chaque année (décembre) | Dates de l'agenda | Compléter les trois listes d'`agenda.json` (sources en tête du fichier), puis `git add agenda.json && git commit -m "Calendrier 2028" && git push`. Le test « Tests » de GitHub vérifie le fichier ; pas de nouvelle version. |
 | Chaque mois (après l'inflation) | Démo web | `bash demo.command`, puis `git add docs/demo && git commit -m "Démo à jour" && git push` |
-| Avant chaque version | Vérifications | `cd src-tauri && cargo test && cd .. && npx tsc --noEmit && npm run tauri dev`, puis `bash publier.command` (1 = correctif, 2 = nouveautés, 3 = version majeure). Le brouillon doit contenir 6 fichiers : 3 seulement = Mac manquant, ne pas publier et relancer (`gh run list`, puis `gh run rerun <id> --failed`). |
+| Avant chaque version | Vérifications | `cd src-tauri && cargo test && cd .. && npx tsc --noEmit && npm run tauri dev`, puis `bash publier.command` (1 = correctif, 2 = nouveautés, 3 = version majeure). `suivre.command` prend la suite : il relance la partie Mac si besoin et annonce quand les 6 fichiers sont là. |
 | Tous les 2-3 mois | Failles connues | `npm audit` et `cd src-tauri && cargo audit`. En cas de faille : `cargo update -p <paquet>` ou `npm update <paquet>`, vérifications ci-dessus, puis version corrective. |
 | Un indicateur reste vide (« — ») | Série de la BCE modifiée | `cd src-tauri && cargo test -- --ignored` télécharge toutes les séries et nomme celle qui manque. Chercher sa nouvelle clé sur data.ecb.europa.eu, la remplacer dans `SERIES` (`ecb.rs`), vérifier l'intitulé officiel. |
-| Compilation GitHub en rouge | Lire l'erreur | Onglet Actions › étape en rouge. Machines Mac indisponibles : `gh run rerun <numéro> --failed`. Rien n'est publié tant que le brouillon n'est pas validé. |
+| Compilation GitHub en rouge | Lire l'erreur | Onglet Actions › étape en rouge. Machines Mac indisponibles : `bash suivre.command` relance (5 essais). Rien n'est publié tant que le brouillon n'est pas validé. |
 | Toujours | Clé de signature | `~/.tauri/glaux.key` et son mot de passe, sauvegardés hors de l'ordinateur : sans eux, plus aucune mise à jour possible pour les apps installées. |
 | Jamais | — | Changer l'identifiant ou l'éditeur (`tauri.conf.json`), mettre une clé ou un mot de passe dans le dépôt, publier sans les vérifications. |
 
@@ -461,7 +461,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src-tauri/windows/installer-hooks.nsh` | Crochet de l'installeur Windows : identifiant actuel redonné aux raccourcis (notifications) |
 | `src-tauri/tauri.release.conf.json` | En plus pour les versions publiées : DMG, installeur Windows, fichiers de mise à jour |
 | `.github/workflows/` | GitHub Actions : tests à chaque envoi, compilation et brouillon de version à chaque étiquette |
-| `premiere-mise-en-ligne.command`, `publier.command` | Mise en ligne (une fois) et publication d'une version |
+| `premiere-mise-en-ligne.command`, `publier.command`, `suivre.command` | Mise en ligne (une fois), publication d'une version, suivi de la compilation |
 | `README.md` | Page publique du dépôt (anglais + résumé en français) : installation, confidentialité |
 | `src-tauri/capabilities/default.json` | Ce que l'interface a le droit de demander au cœur Rust |
 | `src-tauri/Info.plist` | Mac : pas d'icône dans le Dock |

@@ -68,9 +68,7 @@ git diff --cached --quiet || git commit -q -m "$MESSAGE"
 npm version "$NIVEAU" -m "Glaux %s : $MESSAGE"
 git push --follow-tags
 
-DEPOT="$(gh repo view --json nameWithOwner --jq .nameWithOwner)"
 echo
 echo "Glaux $(node -p 'require("./package.json").version') envoyée."
-echo "Compilation (environ 15 min) : https://github.com/$DEPOT/actions"
-echo "Ensuite : https://github.com/$DEPOT/releases → ouvre le brouillon → « Publish release »."
-echo "Avant de publier : le brouillon doit contenir 6 fichiers (Mac + Windows)."
+echo "Compilation (environ 15 min). Tu peux laisser cette fenêtre ouverte : elle relance si besoin et dit quand c'est prêt."
+bash suivre.command

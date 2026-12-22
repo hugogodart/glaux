@@ -9,9 +9,10 @@
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::{Path, PathBuf};
 
-use chrono::NaiveDate;
+use chrono::{Datelike, NaiveDate};
 use serde_json::{json, Map, Value};
 
+use crate::conjuncture::MapView;
 use crate::ecb::COUNTRIES;
 use crate::i18n::Lang;
 use crate::store::Store;
@@ -33,6 +34,16 @@ pub fn export(data_dir: PathBuf, output: &Path) -> Result<(), String> {
     Ok(())
 }
 
+/// Vrai si une ligne de la carte n'a pas (presque) 10 ans de référence.
+fn lacks_history(map: &MapView, today: NaiveDate) -> bool {
+    let limit = today.year() - 8;
+    map.rows.iter().any(|row| {
+        let year = row.from.as_deref().and_then(|from| from.get(..4));
+        year.and_then(|y| y.parse::<i32>().ok())
+            .is_some_and(|y| y > limit)
+    })
+}
+
 /// Contenu de la démo. `complete` : télécharge les historiques de 10 ans qui manquent.
 fn build(store: &Store, today: NaiveDate, complete: bool) -> Result<Value, String> {
     let countries = || std::iter::once(None).chain(COUNTRIES.into_iter().map(Some));
@@ -41,11 +52,21 @@ fn build(store: &Store, today: NaiveDate, complete: bool) -> Result<Value, Strin
     let mut ids: BTreeSet<String> = BTreeSet::new();
     for country in countries() {
         let name = country.unwrap_or("");
-        let map = if complete {
-            store.complete_map(country, true)?
-        } else {
-            store.map(country)?
-        };
+        let mut map = store.map(country)?;
+        // Portail de la BCE lent : jusqu'à 3 essais pour avoir 10 ans partout.
+        for _ in 0..if complete { 3 } else { 0 } {
+            map = store.complete_map(country, true)?;
+            if !lacks_history(&map, today) {
+                break;
+            }
+        }
+        if complete && lacks_history(&map, today) {
+            println!(
+                "Attention ({}) : certaines lignes n'ont que 5 ans de référence, la BCE n'a pas \
+                 répondu. Relancer plus tard pour les compléter.",
+                country.unwrap_or("zone euro")
+            );
+        }
         if map.rows.is_empty() {
             return Err("aucune donnée : ouvrir Glaux une fois, puis recommencer".into());
         }
