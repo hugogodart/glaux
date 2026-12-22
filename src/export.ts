@@ -40,8 +40,8 @@ import type { AgendaData, IndicatorView, Observation } from "./types";
 export type ExportFormat = "portrait" | "landscape" | "story";
 export const EXPORT_FORMATS: ExportFormat[] = ["portrait", "landscape", "story"];
 
-const SERIF = `"Iowan Old Style", Georgia, "Times New Roman", serif`;
-const SANS = `-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+export const SERIF = `"Iowan Old Style", Georgia, "Times New Roman", serif`;
+export const SANS = `-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
 
 /** Texte placé à (x, y), ligne de base, taille de police en pixels. */
 type Spot = { x: number; y: number; size: number };
@@ -148,7 +148,7 @@ export function formatSize(format: ExportFormat): string {
 }
 
 /** Découpe un texte en lignes qui tiennent dans `maxWidth` (au plus `maxLines`). */
-function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
+export function wrap(ctx: CanvasRenderingContext2D, text: string, maxWidth: number, maxLines: number): string[] {
   const lines: string[] = [];
   let line = "";
   for (const word of text.split(" ")) {
@@ -306,7 +306,7 @@ function drawSourceLine(ctx: CanvasRenderingContext2D, layout: Layout, source = 
  */
 export type Encoding = "png" | "jpeg";
 
-async function encode(canvas: HTMLCanvasElement, encoding: Encoding): Promise<Uint8Array> {
+export async function encode(canvas: HTMLCanvasElement, encoding: Encoding): Promise<Uint8Array> {
   const type = encoding === "jpeg" ? "image/jpeg" : "image/png";
   const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, type, 0.92));
   if (!blob) throw new Error(`conversion en ${encoding.toUpperCase()} impossible`);
@@ -732,7 +732,7 @@ function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: num
 }
 
 /** Texte raccourci avec « … » s'il dépasse `maxWidth` (police déjà choisie). */
-function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
+export function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number): string {
   if (ctx.measureText(text).width <= maxWidth) return text;
   let cut = text;
   while (cut.length > 1 && ctx.measureText(`${cut}…`).width > maxWidth) cut = cut.slice(0, -1);
@@ -741,7 +741,7 @@ function fitText(ctx: CanvasRenderingContext2D, text: string, maxWidth: number):
 
 /** Envoie des pages JPEG à Rust (`command` : « save_carousel », « save_note »), qui les
  * assemble en PDF dans Images › Glaux. Renvoie le chemin du fichier. */
-function savePdfPages(command: string, pages: Uint8Array[]): Promise<string> {
+export function savePdfPages(command: string, pages: Uint8Array[], headers: Record<string, string> = {}): Promise<string> {
   const total = pages.reduce((sum, page) => sum + page.length, 0);
   const body = new Uint8Array(total);
   let offset = 0;
@@ -750,7 +750,7 @@ function savePdfPages(command: string, pages: Uint8Array[]): Promise<string> {
     offset += page.length;
   }
   return invoke<string>(command, body, {
-    headers: { "x-pages": pages.map((page) => page.length).join(",") },
+    headers: { ...headers, "x-pages": pages.map((page) => page.length).join(",") },
   });
 }
 

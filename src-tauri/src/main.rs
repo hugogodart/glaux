@@ -1,13 +1,15 @@
 // Glaux — cœur de l'application (Rust).
 // - Icône dans la barre des menus (Mac) / zone de notification (Windows)
 //   qui ouvre et ferme un panneau compact.
-// - Données de la BCE : téléchargées en arrière-plan, gardées en cache local.
+// - Fenêtre « Conjoncture » (carte, fiches pays), ouverte à la demande.
+// - Données de la BCE et d'Eurostat : téléchargées en arrière-plan, gardées en cache local.
 
 // En version finale sur Windows, évite l'ouverture d'une console noire à côté de l'app.
 #![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
 
 mod agenda;
 mod alerts;
+mod conjuncture;
 mod data;
 mod ecb;
 mod eurostat;
@@ -48,6 +50,14 @@ use updates::UpdateState;
 
 /// Nom (label) de la fenêtre déclarée dans tauri.conf.json.
 const PANEL: &str = "main";
+
+/// Fenêtre « Conjoncture » (v1.0) : vraie fenêtre, créée à la demande et détruite à la fermeture
+/// (rien en mémoire quand elle est fermée). Page : desk.html.
+const DESK: &str = "desk";
+
+/// Taille de la fenêtre « Conjoncture » à la première ouverture, et taille minimale (points).
+const DESK_SIZE: (f64, f64) = (1240.0, 860.0);
+const DESK_MIN_SIZE: (f64, f64) = (980.0, 640.0);
 
 /// Identifiant de l'icône de la barre des menus / zone de notification.
 const TRAY_ID: &str = "glaux-tray";
@@ -321,6 +331,138 @@ fn show_panel(app: &AppHandle) {
     }
 }
 
+/// Affiche la fenêtre « Conjoncture » au premier plan (créée si besoin) et masque le panneau.
+///
+/// Mac : tant qu'elle est ouverte, Glaux devient une app ordinaire (icône dans le Dock, ⌘⇥,
+/// barre des menus) ; il redevient une app de barre des menus à sa fermeture (`desk_closed`).
+fn show_desk(app: &AppHandle) {
+    hide_panel(app);
+    let app = app.clone();
+    // Hors du fil principal : sous Windows, créer une fenêtre depuis une commande ou un
+    // événement bloque l'app (WebView2).
+    std::thread::spawn(move || {
+        #[cfg(target_os = "macos")]
+        {
+            let _ = app.set_activation_policy(tauri::ActivationPolicy::Regular);
+            let _ = app.show();
+        }
+        let window = match app.get_webview_window(DESK) {
+            Some(window) => window,
+            None => match create_desk(&app) {
+                Ok(window) => window,
+                Err(e) => {
+                    eprintln!("Fenêtre « Conjoncture » : {e}");
+                    // Deux clics rapides : l'autre appel l'a créée, elle reste dans le Dock.
+                    if app.get_webview_window(DESK).is_none() {
+                        desk_closed(&app);
+                    }
+                    return;
+                }
+            },
+        };
+        let _ = window.unminimize();
+        let _ = window.show();
+        let _ = window.set_focus();
+    });
+}
+
+/// Crée la fenêtre, à la taille de la dernière fois, sans dépasser l'écran.
+fn create_desk(app: &AppHandle) -> tauri::Result<WebviewWindow> {
+    let store = app.state::<Store>();
+    let (width, height) = store.desk_size().unwrap_or(DESK_SIZE);
+    let (max_width, max_height) = app
+        .primary_monitor()?
+        .map(|m| {
+            let (area, scale) = (m.work_area(), m.scale_factor());
+            (
+                f64::from(area.size.width) / scale,
+                f64::from(area.size.height) / scale,
+            )
+        })
+        .unwrap_or(DESK_SIZE);
+    tauri::WebviewWindowBuilder::new(app, DESK, tauri::WebviewUrl::App("desk.html".into()))
+        .title(desk_title(store.lang()))
+        .inner_size(
+            width.min(max_width).max(DESK_MIN_SIZE.0),
+            height.min(max_height - 40.0).max(DESK_MIN_SIZE.1),
+        )
+        .min_inner_size(DESK_MIN_SIZE.0, DESK_MIN_SIZE.1)
+        .center()
+        .theme(Some(tauri::Theme::Dark))
+        // Bleu nuit dès l'ouverture : pas d'éclair blanc avant l'affichage de la page.
+        .background_color(tauri::window::Color(0x0E, 0x1A, 0x2B, 0xFF))
+        .build()
+}
+
+/// Retient la taille de la fenêtre à sa fermeture (pas en plein écran ni agrandie : la fenêtre
+/// rouvrirait à la taille de l'écran).
+fn remember_desk_size(window: &tauri::Window) {
+    if window.is_fullscreen().unwrap_or(false) || window.is_maximized().unwrap_or(false) {
+        return;
+    }
+    let (Ok(size), Ok(scale)) = (window.inner_size(), window.scale_factor()) else {
+        return;
+    };
+    let size = size.to_logical::<f64>(scale);
+    let store = window.app_handle().state::<Store>();
+    if let Err(e) = store.set_desk_size(size.width, size.height) {
+        eprintln!("Taille de la fenêtre non enregistrée : {e}");
+    }
+}
+
+fn desk_title(lang: Lang) -> &'static str {
+    lang.pick("Glaux · Conjoncture", "Glaux · Macro monitor")
+}
+
+/// Fenêtre « Conjoncture » fermée : sur Mac, Glaux quitte le Dock.
+fn desk_closed(app: &AppHandle) {
+    #[cfg(target_os = "macos")]
+    let _ = app.set_activation_policy(tauri::ActivationPolicy::Accessory);
+    #[cfg(not(target_os = "macos"))]
+    let _ = app;
+}
+
+/// Bouton « Conjoncture » du panneau (⌘D / Ctrl+D).
+#[tauri::command]
+fn open_desk(app: AppHandle) {
+    show_desk(&app);
+}
+
+/// Carte de conjoncture (`country` : « fr » ; None : zone euro). `complete` : « cache » (sans
+/// réseau), « eurostat » ou « all » (historiques longs téléchargés s'ils manquent).
+#[tauri::command]
+async fn get_map(
+    app: AppHandle,
+    country: Option<String>,
+    complete: String,
+) -> Result<conjuncture::MapView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let store = app.state::<Store>();
+        match complete.as_str() {
+            "eurostat" => store.complete_map(country.as_deref(), false),
+            "all" => store.complete_map(country.as_deref(), true),
+            _ => store.map(country.as_deref()),
+        }
+    })
+    .await
+    .map_err(|e| format!("carte interrompue : {e}"))?
+}
+
+/// Fiche d'un pays, ou de la zone euro : derniers chiffres comparés sur la même période.
+#[tauri::command]
+fn get_sheet(
+    store: State<'_, Store>,
+    country: Option<String>,
+) -> Result<conjuncture::SheetView, String> {
+    store.sheet(country.as_deref())
+}
+
+/// « Quoi de neuf » : publications et révisions repérées ces dernières semaines.
+#[tauri::command]
+fn get_news(store: State<'_, Store>) -> Vec<conjuncture::News> {
+    store.news()
+}
+
 /// Clic sur l'icône : ouvre le panneau s'il est fermé, le ferme sinon.
 fn toggle_panel(app: &AppHandle) {
     let Some(window) = app.get_webview_window(PANEL) else {
@@ -470,8 +612,15 @@ fn jpeg_pages<'a>(request: &'a tauri::ipc::Request<'_>) -> Result<Vec<&'a [u8]>,
 
 /// Assemble les pages en PDF, l'enregistre dans Images/Glaux (« Glaux_{name}_{date}.pdf »),
 /// puis le montre dans le Finder (ou l'Explorateur). Renvoie le chemin du fichier.
-fn save_pdf(app: &AppHandle, pages: &[&[u8]], title: &str, name: &str) -> Result<String, String> {
-    let pdf = pdf::build(pages, title, "Glaux")?;
+/// `width` : largeur imposée des pages (voir `pdf::build`).
+fn save_pdf(
+    app: &AppHandle,
+    pages: &[&[u8]],
+    title: &str,
+    name: &str,
+    width: Option<f64>,
+) -> Result<String, String> {
+    let pdf = pdf::build(pages, title, "Glaux", width)?;
     let dir = app
         .path()
         .picture_dir()
@@ -499,7 +648,26 @@ fn save_carousel(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<Str
             "Glaux — the euro area in numbers",
         ),
         lang.pick("carrousel", "carousel"),
+        None,
     )
+}
+
+/// Enregistre la fiche d'un pays (PDF A4) dans Images/Glaux. En-tête « x-country » : code du
+/// pays, ou vide pour la zone euro ; corps et « x-pages » : voir `jpeg_pages`.
+#[tauri::command]
+fn save_sheet(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String, String> {
+    let pages = jpeg_pages(&request)?;
+    let lang = app.state::<Store>().lang();
+    // Nom du fichier : un code connu, jamais le texte reçu.
+    let country = header(&request, "x-country");
+    let code = match ecb::COUNTRIES.into_iter().find(|known| *known == country) {
+        Some(code) => code,
+        None if country.is_empty() => lang.pick("zone_euro", "euro_area"),
+        None => return Err(format!("pays inconnu : {country}")),
+    };
+    let name = format!("{}_{code}", lang.pick("fiche", "sheet"));
+    let title = lang.pick("Glaux — fiche de conjoncture", "Glaux — macro sheet");
+    save_pdf(&app, &pages, title, &name, Some(pdf::A4_WIDTH))
 }
 
 // ---------- Note macro mensuelle (src-tauri/src/note.rs) ----------
@@ -545,7 +713,7 @@ fn save_note(app: AppHandle, request: tauri::ipc::Request<'_>) -> Result<String,
         store.note(chrono::Local::now().date_naive()).title
     );
     let name = store.lang().pick("note_macro", "macro_note");
-    save_pdf(&app, &pages, &title, name)
+    save_pdf(&app, &pages, &title, name, None)
 }
 
 /// Exporte toutes les séries dans un fichier Excel (Documents/Glaux), puis le montre dans le
@@ -808,6 +976,9 @@ fn set_country(app: AppHandle, id: String, country: Option<String>) -> Result<()
 #[tauri::command]
 fn set_language(app: AppHandle, language: Lang) -> Result<(), String> {
     app.state::<Store>().set_language(language)?;
+    if let Some(desk) = app.get_webview_window(DESK) {
+        let _ = desk.set_title(desk_title(language));
+    }
     refresh_tray_menu(&app)?;
     notify(&app);
     Ok(())
@@ -827,6 +998,13 @@ fn tray_menu<R: Runtime, M: Manager<R>>(
         true,
         Some(SHORTCUT_TEXT),
     )?;
+    let desk = MenuItem::with_id(
+        manager,
+        "desk",
+        lang.pick("Ouvrir la conjoncture", "Open the macro monitor"),
+        true,
+        None::<&str>,
+    )?;
     let at_login = CheckMenuItem::with_id(
         manager,
         "autostart",
@@ -843,7 +1021,7 @@ fn tray_menu<R: Runtime, M: Manager<R>>(
         true,
         None::<&str>,
     )?;
-    Menu::with_items(manager, &[&open, &at_login, &separator, &quit])
+    Menu::with_items(manager, &[&open, &desk, &at_login, &separator, &quit])
 }
 
 /// Affiche des notifications système, si l'utilisateur les a activées dans Glaux.
@@ -940,6 +1118,11 @@ fn main() {
             refresh_now,
             save_png,
             save_carousel,
+            save_sheet,
+            open_desk,
+            get_map,
+            get_sheet,
+            get_news,
             get_note,
             set_note_analysis,
             copy_note,
@@ -1029,6 +1212,7 @@ fn main() {
                 .show_menu_on_left_click(false)
                 .on_menu_event(|app, event| match event.id().as_ref() {
                     "open" => show_panel(app),
+                    "desk" => show_desk(app),
                     "autostart" => {
                         if let Err(e) = set_autostart(app, !autostart_enabled(app)) {
                             eprintln!("{e}");
@@ -1102,15 +1286,27 @@ fn main() {
                     hide_panel(window.app_handle());
                 }
             }
+            if window.label() == DESK {
+                match event {
+                    WindowEvent::CloseRequested { .. } => remember_desk_size(window),
+                    WindowEvent::Destroyed => desk_closed(window.app_handle()),
+                    _ => {}
+                }
+            }
         })
         .build(tauri::generate_context!())
         .expect("Glaux n'a pas pu démarrer")
         .run(|app, event| {
             // Mac : relancer Glaux alors qu'il tourne déjà (Finder, Launchpad, Spotlight)
-            // ouvre le panneau, au lieu de ne rien faire de visible.
+            // ouvre le panneau, au lieu de ne rien faire de visible. Clic sur l'icône du Dock :
+            // la fenêtre « Conjoncture », si elle est ouverte.
             #[cfg(target_os = "macos")]
             if let tauri::RunEvent::Reopen { .. } = event {
-                show_panel(app);
+                if app.get_webview_window(DESK).is_some() {
+                    show_desk(app);
+                } else {
+                    show_panel(app);
+                }
             }
             #[cfg(not(target_os = "macos"))]
             let _ = (app, event);

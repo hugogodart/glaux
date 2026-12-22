@@ -389,6 +389,8 @@ export type CanvasChartStyle = {
   dot: number;
   /** Distance entre le bas de la courbe et les étiquettes de temps. */
   labelGap: number;
+  /** Épaisseur des lignes de graduation (2 par défaut). */
+  grid?: number;
 };
 
 /**
@@ -427,7 +429,7 @@ export function drawChartOnCanvas(
 
   // Graduations : ligne horizontale + valeur alignée à droite dans la marge.
   ctx.strokeStyle = COLORS.ligne;
-  ctx.lineWidth = 2;
+  ctx.lineWidth = style.grid ?? 2;
   ctx.fillStyle = COLORS.cremeDoux;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";

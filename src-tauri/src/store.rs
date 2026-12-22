@@ -21,6 +21,7 @@ use crate::agenda::{self, agenda_view, due_reminders, AgendaView, Calendar};
 use crate::alerts::{
     announced_rate_alert, new_gdp_alert, new_inflation_alert, rate_change_alert, Alert,
 };
+use crate::conjuncture::{self, MapView, News, NewsKind, SheetView};
 use crate::data::{
     history, parse_period, real_rate, sparkline, spread, summarize, with_extremes, Frequency,
     Observation, Summary,
@@ -129,6 +130,8 @@ struct Prefs {
     countries: BTreeMap<String, String>,
     /// Écran d'accueil déjà validé (« C'est parti ») : il ne s'affiche qu'au premier lancement.
     welcomed: bool,
+    /// Taille de la fenêtre « Conjoncture » (points), retenue à sa fermeture.
+    desk_size: Option<(f64, f64)>,
 }
 
 impl Default for Prefs {
@@ -144,6 +147,7 @@ impl Default for Prefs {
             yields: Vec::new(),
             countries: BTreeMap::new(),
             welcomed: false,
+            desk_size: None,
         }
     }
 }
@@ -402,7 +406,7 @@ pub fn export_name(id: &str) -> Option<&'static str> {
         .chain(eurostat::ids())
         .chain(US_SERIES.iter().map(|def| def.id))
         .chain(DERIVED.iter().map(|(derived, _)| *derived))
-        .chain(["yields", "spreads", "curve"])
+        .chain(["yields", "spreads", "curve", "map", "sheet"])
         .find(|known| *known == id)
 }
 
@@ -564,9 +568,14 @@ pub struct Store {
     notes: Mutex<BTreeMap<String, String>>,
     notes_path: PathBuf,
     /// Historiques longs, lus dans history.json à la première demande (None : pas encore lus).
-    /// Verrou gardé pendant un téléchargement : deux demandes de la même série n'en font qu'une.
     long: Mutex<Option<LongHistories>>,
+    /// Un seul téléchargement d'historique long à la fois : deux demandes de la même série n'en
+    /// font qu'une. À part du verrou `long`, pour lire les autres historiques pendant ce temps.
+    long_download: Mutex<()>,
     long_path: PathBuf,
+    /// Nouveautés des dernières semaines (« Quoi de neuf »), dans news.json.
+    news: Mutex<Vec<News>>,
+    news_path: PathBuf,
     /// Langue du système, utilisée tant que l'utilisateur n'en a pas choisi une.
     system_lang: Lang,
 }
@@ -608,8 +617,17 @@ impl Store {
             .and_then(|text| serde_json::from_str::<BTreeMap<String, String>>(&text).ok())
             .unwrap_or_default();
 
+        let news_path = dir.join("news.json");
+        let news = fs::read_to_string(&news_path)
+            .ok()
+            .and_then(|text| serde_json::from_str::<Vec<News>>(&text).ok())
+            .unwrap_or_default();
+
         Self {
             long: Mutex::new(None),
+            long_download: Mutex::new(()),
+            news: Mutex::new(news),
+            news_path,
             long_path: dir.join("history.json"),
             path,
             prefs_path,
@@ -826,6 +844,7 @@ impl Store {
 
         let lang = self.lang();
         let mut alerts = Vec::new();
+        let mut news = Vec::new();
         if let Ok(mut cache) = self.cache.lock() {
             // Dernières valeurs connues AVANT la mise à jour (aucune au tout premier lancement :
             // pas d'alerte pour des données que l'utilisateur n'avait jamais vues).
@@ -834,6 +853,9 @@ impl Store {
             let previous_gdp = cached(&cache, "gdp_qoq").last().cloned();
 
             cache.version = CACHE_VERSION;
+            for series in &fresh {
+                news.extend(series_news(&cache, series, now));
+            }
             for series in fresh {
                 cache.series.retain(|s| s.id != series.id);
                 cache.series.push(series);
@@ -856,11 +878,30 @@ impl Store {
                 let pending = key_rates::pending(cache.announced.as_ref(), current);
                 if let Some(announced) = pending.filter(|a| already_known.as_ref() != Some(*a)) {
                     alerts.extend(announced_rate_alert(new, announced, lang));
+                    news.push(News {
+                        at: now,
+                        kind: NewsKind::Announced,
+                        id: "deposit_rate".into(),
+                        date: announced.effective.clone(),
+                        value: Some(announced.value),
+                        previous: Some(new.value),
+                    });
                 }
             }
             if let Some(sets) = extras.forecasts {
                 // Une source en échec garde ses anciennes prévisions.
                 for set in sets {
+                    let known = cache.forecasts.iter().find(|old| old.source == set.source);
+                    if known.is_some_and(|old| old.edition != set.edition) {
+                        news.push(News {
+                            at: now,
+                            kind: NewsKind::Forecast,
+                            id: set.source.id().into(),
+                            date: set.edition.clone(),
+                            value: None,
+                            previous: None,
+                        });
+                    }
                     cache.forecasts.retain(|old| old.source != set.source);
                     cache.forecasts.push(set);
                 }
@@ -883,6 +924,8 @@ impl Store {
                 errors.push(format!("enregistrement du cache impossible : {e}"));
             }
         }
+
+        self.add_news(news, now);
 
         if let Ok(mut last_error) = self.last_error.lock() {
             *last_error = (!errors.is_empty()).then(|| errors.join(" ; "));
@@ -919,6 +962,17 @@ impl Store {
             extras.forecasts = (!sets.is_empty()).then_some(sets);
         }
         extras
+    }
+
+    /// Taille de la fenêtre « Conjoncture » à sa dernière fermeture.
+    pub fn desk_size(&self) -> Option<(f64, f64)> {
+        self.prefs.lock().ok().and_then(|p| p.desk_size)
+    }
+
+    pub fn set_desk_size(&self, width: f64, height: f64) -> Result<(), String> {
+        let mut prefs = self.prefs.lock().map_err(|_| "préférences indisponibles")?;
+        prefs.desk_size = Some((width.round(), height.round()));
+        self.save_prefs(&prefs)
     }
 
     /// Notifications activées ?
@@ -1215,19 +1269,145 @@ impl Store {
         chart_points(&merged, id, months.min(MAX_LONG_MONTHS), today, until)
     }
 
+    /// Carte de conjoncture de la zone euro ou d'un pays (`country` : « fr »), depuis les données
+    /// en cache et les historiques longs déjà téléchargés. Sans réseau.
+    pub fn map(&self, country: Option<&str>) -> Result<MapView, String> {
+        let country = known_country(country)?;
+        let rows = conjuncture::map_rows(country);
+        let known = self.long_on_disk();
+        let cache = self
+            .cache
+            .lock()
+            .map_err(|_| "cache indisponible".to_string())?;
+        // Séries utiles, prolongées vers le passé quand leur historique long est là.
+        let mut merged = CacheFile::default();
+        for id in rows
+            .iter()
+            .filter_map(|(_, id)| source_series(id))
+            .flatten()
+        {
+            if merged.series.iter().any(|s| s.id == id) {
+                continue;
+            }
+            let Some(key) = ecb::series_info(id).map(|info| info.key) else {
+                continue;
+            };
+            let recent = cached(&cache, id);
+            let observations = match known.get(id).filter(|long| long.key == key) {
+                Some(long) => extend_history(long.observations.clone(), recent),
+                None => recent.to_vec(),
+            };
+            merged.series.push(CachedSeries {
+                id: id.to_string(),
+                key,
+                observations,
+            });
+        }
+        drop(cache);
+
+        let data: Vec<_> = rows
+            .iter()
+            .filter_map(|(theme, id)| Some((*theme, id.as_str(), series_data(&merged, id)?)))
+            .collect();
+        let monthly = data
+            .iter()
+            .filter(|(_, _, (_, frequency, _))| *frequency == Frequency::Monthly)
+            .map(|(_, _, (observations, _, _))| observations.as_ref());
+        let Some(last) = conjuncture::last_month(monthly) else {
+            return Ok(MapView {
+                country: country.map(str::to_string),
+                months: Vec::new(),
+                rows: Vec::new(),
+            });
+        };
+        let rows = data
+            .into_iter()
+            .map(|(theme, id, (observations, frequency, step))| {
+                let values = conjuncture::by_month(&observations, frequency, step, last);
+                conjuncture::map_row(id, theme, &values, frequency, last)
+            })
+            .collect();
+        Ok(MapView {
+            country: country.map(str::to_string),
+            months: conjuncture::map_columns(last),
+            rows,
+        })
+    }
+
+    /// Télécharge les historiques longs qui manquent à la carte (référence de 10 ans), puis la
+    /// renvoie. Bloquant : hors du fil principal. Eurostat d'abord (rapide), la BCE ensuite si
+    /// `all` ; au premier échec, on s'arrête : la carte garde 5 ans de référence pour le reste.
+    pub fn complete_map(&self, country: Option<&str>, all: bool) -> Result<MapView, String> {
+        let known = known_country(country)?;
+        let mut sources: Vec<&'static str> = conjuncture::map_rows(known)
+            .iter()
+            .filter_map(|(_, id)| source_series(id))
+            .flatten()
+            .collect();
+        let from_eurostat = |id: &str| eurostat::ids().any(|e| e == id);
+        sources.sort_by_key(|id| !from_eurostat(id)); // tri stable
+        sources.dedup();
+        for id in sources.iter().filter(|id| all || from_eurostat(id)) {
+            if let Err(e) = self.long_series(&[id]) {
+                eprintln!("Carte de conjoncture, historique incomplet ({id}) : {e}");
+                break;
+            }
+        }
+        self.map(country)
+    }
+
+    /// Fiche d'un pays (ou de la zone euro), depuis le cache.
+    pub fn sheet(&self, country: Option<&str>) -> Result<SheetView, String> {
+        let country = known_country(country)?;
+        let cache = self
+            .cache
+            .lock()
+            .map_err(|_| "cache indisponible".to_string())?;
+        let get = |id: &str| {
+            series_data(&cache, id)
+                .map(|(observations, _, _)| observations.into_owned())
+                .unwrap_or_default()
+        };
+        Ok(conjuncture::sheet(country, &get))
+    }
+
+    /// Nouveautés récentes, la dernière en premier.
+    pub fn news(&self) -> Vec<News> {
+        self.news.lock().map(|n| n.clone()).unwrap_or_default()
+    }
+
+    fn add_news(&self, mut found: Vec<News>, now: i64) {
+        if found.is_empty() {
+            return;
+        }
+        let Ok(mut news) = self.news.lock() else {
+            return;
+        };
+        found.append(&mut news);
+        *news = conjuncture::keep_recent(found, now);
+        if let Err(e) = write_json(&self.news_path, &*news) {
+            eprintln!("Nouveautés non enregistrées : {e}");
+        }
+    }
+
+    /// Historiques longs connus, lus dans history.json la première fois (copie).
+    fn long_on_disk(&self) -> LongHistories {
+        let Ok(mut guard) = self.long.lock() else {
+            return LongHistories::default();
+        };
+        guard
+            .get_or_insert_with(|| read_long(&self.long_path))
+            .clone()
+    }
+
     /// Historiques longs de ces séries : ceux gardés sur le disque s'ils ont moins d'une
     /// semaine, sinon téléchargés. Hors ligne, un historique plus ancien fait l'affaire.
     fn long_series(&self, ids: &[&'static str]) -> Result<Vec<CachedSeries>, String> {
-        let mut guard = self
-            .long
+        let _one_at_a_time = self
+            .long_download
             .lock()
             .map_err(|_| "historique indisponible".to_string())?;
-        let known = guard.get_or_insert_with(|| {
-            fs::read_to_string(&self.long_path)
-                .ok()
-                .and_then(|text| serde_json::from_str(&text).ok())
-                .unwrap_or_default()
-        });
+        let mut known = self.long_on_disk();
         let now = Utc::now().timestamp();
         let key_of = |id: &str| ecb::series_info(id).map(|info| info.key);
         let fresh = |known: &LongHistories, id: &str| {
@@ -1239,7 +1419,7 @@ impl Store {
         let mut failure = None;
         let mut changed = false;
         for id in ids {
-            if fresh(known, id) {
+            if fresh(&known, id) {
                 continue; // aussi : reçu avec le groupe de la série précédente
             }
             match self.download_long(id) {
@@ -1259,8 +1439,11 @@ impl Store {
             }
         }
         if changed {
-            if let Err(e) = write_json(&self.long_path, known) {
+            if let Err(e) = write_json(&self.long_path, &known) {
                 eprintln!("Historique long non enregistré : {e}");
+            }
+            if let Ok(mut long) = self.long.lock() {
+                *long = Some(known.clone());
             }
         }
         ids.iter()
@@ -1478,6 +1661,39 @@ fn write_json<T: Serialize>(path: &Path, content: &T) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+/// Historiques longs enregistrés (vide si le fichier manque ou est illisible).
+fn read_long(path: &Path) -> LongHistories {
+    fs::read_to_string(path)
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
+}
+
+/// Code d'un pays suivi, ou None pour la zone euro ; erreur pour un code inconnu.
+fn known_country(country: Option<&str>) -> Result<Option<&'static str>, String> {
+    country
+        .map(|code| {
+            COUNTRIES
+                .into_iter()
+                .find(|known| *known == code)
+                .ok_or_else(|| format!("pays inconnu : {code}"))
+        })
+        .transpose()
+}
+
+/// Nouveautés d'une série reçue, par rapport au cache. Séries quotidiennes de marché exclues :
+/// elles changent tous les jours.
+fn series_news(cache: &CacheFile, series: &CachedSeries, now: i64) -> Vec<News> {
+    let Some(info) = ecb::series_info(&series.id) else {
+        return Vec::new();
+    };
+    if info.frequency == Frequency::Daily && !info.step {
+        return Vec::new();
+    }
+    let known = cached(cache, &series.id);
+    conjuncture::changes(&series.id, known, &series.observations, info.step, now)
 }
 
 /// Une actualisation : heure de la dernière complète (secondes Unix), requêtes encore en échec.
@@ -2386,6 +2602,79 @@ mod tests {
         assert_eq!(real[1].value, -1.0);
         assert_eq!(real.last().unwrap().value, -1.2);
         assert!(store.history("inconnu", 120, today, None).is_err());
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn carte_de_conjoncture_depuis_le_cache_et_l_historique_long() {
+        let dir = temp_dir("carte");
+        let months = |from: i32, to: i32| -> Vec<Observation> {
+            (from..=to)
+                .flat_map(|year| (1..=12).map(move |month| (year, month)))
+                .map(|(year, month)| Observation {
+                    date: format!("{year}-{month:02}"),
+                    value: f64::from(year - 2000),
+                })
+                .filter(|o| o.date.as_str() <= "2026-11")
+                .collect()
+        };
+        let filled = |id: &str, observations| CachedSeries {
+            observations,
+            ..series(id, &[])
+        };
+        let long: LongHistories = [(
+            "hicp_fr".to_string(),
+            LongSeries {
+                key: series("hicp_fr", &[]).key,
+                fetched_at: 0, // périmé : sert quand même, hors ligne
+                observations: months(2000, 2021),
+            },
+        )]
+        .into();
+        write_json(&dir.join("history.json"), &long).unwrap();
+        let store = Store::load(dir.clone(), Lang::Fr);
+        assert!(store.map(Some("it")).unwrap().rows.is_empty()); // aucune donnée
+        if let Ok(mut cache) = store.cache.lock() {
+            cache.series = vec![
+                filled("hicp_fr", months(2022, 2026)),
+                filled("esi_fr", months(2022, 2026)),
+                series("yield_fr", &[("2026-10", 4.89), ("2026-11", 4.81)]),
+                series("yield_de", &[("2026-10", 3.41), ("2026-11", 3.29)]),
+            ];
+        }
+        let map = store.map(Some("fr")).unwrap();
+        assert_eq!(map.months.last().map(String::as_str), Some("2026-11"));
+        let row = |id: &str| map.rows.iter().find(|r| r.id == id).unwrap();
+        // Référence de 10 ans avec l'historique long, sinon ce que contient le cache.
+        assert_eq!(row("hicp_fr").from.as_deref(), Some("2016-12"));
+        assert_eq!(row("esi_fr").from.as_deref(), Some("2022-01"));
+        let spread = row("spread_fr").cells.last().unwrap();
+        assert!((spread.value.unwrap() - 1.52).abs() < 1e-9);
+        assert_eq!(spread.rank, None); // deux mois seulement
+        assert!(store.map(Some("xx")).is_err());
+        assert!(store.sheet(Some("xx")).is_err());
+        let sheet = store.sheet(Some("fr")).unwrap();
+        assert_eq!(sheet.rows[0].latest.as_ref().unwrap().date, "2026-11");
+        let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn nouveautes_reperees_et_gardees() {
+        let dir = temp_dir("nouveautes");
+        let store = Store::load(dir.clone(), Lang::Fr);
+        let cache = cache_with(vec![
+            series("hicp_fr", &[("2026-10", 3.7)]),
+            series("yield_10y", &[("2026-12-21", 3.8)]),
+        ]);
+        let received = series("hicp_fr", &[("2026-10", 3.7), ("2026-11", 3.1)]);
+        let now = Utc::now().timestamp();
+        let found = series_news(&cache, &received, now);
+        assert_eq!(found.len(), 1);
+        // Taux de marché quotidien : jamais dans « Quoi de neuf ».
+        let daily = series("yield_10y", &[("2026-12-22", 3.9)]);
+        assert!(series_news(&cache, &daily, now).is_empty());
+        store.add_news(found.clone(), now);
+        assert_eq!(Store::load(dir.clone(), Lang::Fr).news(), found);
         let _ = fs::remove_dir_all(dir);
     }
 

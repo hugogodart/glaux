@@ -49,9 +49,18 @@ fn pdf_text(text: &str) -> String {
     format!("<FEFF{hex}>")
 }
 
-/// Construit le PDF : une page par image JPEG, à la taille de l'image (96 points par pouce,
-/// soit 810 × 1012,5 points pour une page 1080 × 1350). Refuse une page qui n'est pas un JPEG.
-pub fn build(pages: &[&[u8]], title: &str, author: &str) -> Result<Vec<u8>, String> {
+/// Largeur d'une page A4 en points (210 mm).
+pub const A4_WIDTH: f64 = 595.28;
+
+/// Construit le PDF : une page par image JPEG. `page_width` : largeur des pages en points (A4
+/// pour un document à imprimer) ; None : taille de l'image (96 points par pouce, soit
+/// 810 × 1012,5 points pour une page 1080 × 1350). Refuse une page qui n'est pas un JPEG.
+pub fn build(
+    pages: &[&[u8]],
+    title: &str,
+    author: &str,
+    page_width: Option<f64>,
+) -> Result<Vec<u8>, String> {
     if pages.is_empty() || pages.len() > MAX_PAGES {
         return Err(format!("entre 1 et {MAX_PAGES} pages attendues"));
     }
@@ -101,8 +110,13 @@ pub fn build(pages: &[&[u8]], title: &str, author: &str) -> Result<Vec<u8>, Stri
 
     for (k, (page, (width, height))) in pages.iter().zip(&sizes).enumerate() {
         let (page_id, content_id, image_id) = (4 + 3 * k, 5 + 3 * k, 6 + 3 * k);
-        // Taille de la page en points (1 px = 0,75 pt).
-        let (w, h) = (f64::from(*width) * 0.75, f64::from(*height) * 0.75);
+        // Taille de la page en points (1 px = 0,75 pt, sauf largeur imposée).
+        let scale = page_width.map_or(0.75, |points| points / f64::from(*width));
+        let round = |v: f64| (v * 100.0).round() / 100.0;
+        let (w, h) = (
+            round(f64::from(*width) * scale),
+            round(f64::from(*height) * scale),
+        );
         object(
             &mut pdf,
             format!(
@@ -172,7 +186,7 @@ mod tests {
             fake_jpeg(1080, 1350),
         ];
         let refs: Vec<&[u8]> = pages.iter().map(Vec::as_slice).collect();
-        let pdf = build(&refs, "Glaux — la zone euro en chiffres", "Glaux").unwrap();
+        let pdf = build(&refs, "Glaux — la zone euro en chiffres", "Glaux", None).unwrap();
         let text = String::from_utf8_lossy(&pdf);
         assert!(pdf.starts_with(b"%PDF-1.4"));
         assert!(text.ends_with("%%EOF\n"));
@@ -208,11 +222,19 @@ mod tests {
     }
 
     #[test]
+    fn page_a4_pour_une_fiche() {
+        let page = fake_jpeg(1654, 2339);
+        let pdf = build(&[page.as_slice()], "Fiche", "Glaux", Some(A4_WIDTH)).unwrap();
+        // 595,28 × 841,8 points : 210 × 297 mm.
+        assert!(String::from_utf8_lossy(&pdf).contains("/MediaBox [0 0 595.28 841.81]"));
+    }
+
+    #[test]
     fn refuse_ce_qui_n_est_pas_un_jpeg() {
-        assert!(build(&[], "t", "a").is_err());
-        assert!(build(&[b"pas une image".as_slice()], "t", "a").is_err());
+        assert!(build(&[], "t", "a", None).is_err());
+        assert!(build(&[b"pas une image".as_slice()], "t", "a", None).is_err());
         let page = fake_jpeg(10, 10);
         let many = vec![page.as_slice(); MAX_PAGES + 1];
-        assert!(build(&many, "t", "a").is_err());
+        assert!(build(&many, "t", "a", None).is_err());
     }
 }

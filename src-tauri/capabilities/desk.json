@@ -1,0 +1,12 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "desk",
+  "description": "Permissions de la fenêtre « Conjoncture » : écouter les événements de Rust (données à jour). Rien d'autre.",
+  "windows": [
+    "desk"
+  ],
+  "permissions": [
+    "core:event:allow-listen",
+    "core:event:allow-unlisten"
+  ]
+}

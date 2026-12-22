@@ -108,3 +108,55 @@ export type NoteView = {
   post: string;
   postLimit: number;
 };
+
+/** Carte de conjoncture (src-tauri/src/conjuncture.rs). */
+export type MapCell = {
+  /** « 2026-11 » ou « 2026-Q3 ». */
+  period: string;
+  /** Colonnes occupées (jusqu'à 3 pour un trimestre). */
+  span: number;
+  value: number | null;
+  /** Rang centile sur la période de référence : 0 (la plus basse) à 1 (la plus haute). */
+  rank: number | null;
+};
+
+export type MapRow = {
+  id: string;
+  theme: string;
+  cells: MapCell[];
+  median: number | null;
+  min: number | null;
+  max: number | null;
+  /** Début réel de la période de référence. */
+  from: string | null;
+};
+
+export type MapView = { country: string | null; months: string[]; rows: MapRow[] };
+
+/** Fiche pays : comparaisons à la période de `latest`. */
+export type CountryValue = { country: string; value: number };
+
+export type SheetRow = {
+  id: string;
+  theme: string;
+  latest: Observation | null;
+  previous: Observation | null;
+  euro: number | null;
+  rank: number | null;
+  compared: number;
+  highest: CountryValue | null;
+  lowest: CountryValue | null;
+};
+
+export type SheetView = { country: string | null; rows: SheetRow[] };
+
+/** « Quoi de neuf » : une publication, une révision, un taux décidé ou de nouvelles prévisions. */
+export type News = {
+  /** Secondes Unix. */
+  at: number;
+  kind: "new" | "revised" | "announced" | "forecast";
+  id: string;
+  date: string;
+  value: number | null;
+  previous: number | null;
+};

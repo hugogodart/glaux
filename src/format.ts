@@ -6,6 +6,11 @@ import type { AnnouncedRate, IndicatorView } from "./types";
 
 export const IS_MAC = navigator.userAgent.includes("Mac");
 
+/** Raccourci clavier affiché dans les infobulles : « ⌘R » sur Mac, « Ctrl+R » sous Windows. */
+export function keys(key: string): string {
+  return `${IS_MAC ? "⌘" : "Ctrl+"}${key}`;
+}
+
 export function formatNumber(value: number, decimals: number, signed = false): string {
   return (
     new Intl.NumberFormat(locale(), {
@@ -13,7 +18,8 @@ export function formatNumber(value: number, decimals: number, signed = false): s
       maximumFractionDigits: decimals,
       signDisplay: signed ? "exceptZero" : "auto",
     })
-      .format(value)
+      // Arrondi à zéro : « 0,0 », jamais « −0,0 ».
+      .format(Math.abs(value) < 0.5 * 10 ** -decimals ? 0 : value)
       // Vrai signe moins typographique (−) plutôt que le tiret (-).
       .replace(/-/g, "\u2212")
   );

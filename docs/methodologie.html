@@ -1,0 +1,472 @@
+<!doctype html>
+<!--
+  Méthodologie de Glaux, publiée par GitHub Pages : https://hugogodart.github.io/glaux/methodologie.html
+  Mêmes couleurs et même choix de langue que index.html. Fichier unique, sans mesure d'audience.
+  À mettre à jour avec les séries (src-tauri/src/ecb.rs, eurostat.rs, usa.rs) et les calculs
+  (data.rs, conjuncture.rs).
+-->
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Glaux · Méthodologie</title>
+    <meta name="description" content="Les séries officielles utilisées par Glaux (Eurostat, BCE, Fed, BLS), les calculs, la carte de conjoncture et leurs limites." />
+    <meta property="og:title" content="Glaux · Méthodologie" />
+    <meta property="og:description" content="Séries officielles, calculs, comparaisons et limites." />
+    <meta property="og:url" content="https://hugogodart.github.io/glaux/methodologie.html" />
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <style>
+      :root {
+        --nuit: #0e1a2b;
+        --nuit-clair: #16263d;
+        --ligne: #22344f;
+        --creme: #f5f1e8;
+        --creme-doux: #b9b4a8;
+        --or: #c9a24a;
+        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      }
+
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+      }
+
+      html {
+        scroll-behavior: smooth;
+      }
+
+      body {
+        background: var(--nuit);
+        color: var(--creme);
+        font: 16px/1.6 var(--sans);
+        -webkit-font-smoothing: antialiased;
+      }
+
+      /* Une langue à la fois. */
+      html[lang="fr"] [data-lang="en"],
+      html[lang="en"] [data-lang="fr"] {
+        display: none !important;
+      }
+
+      a {
+        color: var(--or);
+      }
+
+      .wrap {
+        max-width: 1080px;
+        margin: 0 auto;
+        padding: 0 24px;
+      }
+
+      /* ---------- En-tête ---------- */
+      .top {
+        border-bottom: 1px solid var(--ligne);
+      }
+
+      .top .wrap {
+        display: flex;
+        align-items: center;
+        gap: 24px;
+        height: 64px;
+      }
+
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        color: var(--or);
+        font: 600 24px var(--serif);
+        text-decoration: none;
+      }
+
+      .brand img {
+        width: 34px;
+        height: 34px;
+      }
+
+      .top nav {
+        display: flex;
+        gap: 20px;
+        margin-left: auto;
+        font-size: 14px;
+      }
+
+      .top nav a {
+        color: var(--creme-doux);
+        text-decoration: none;
+      }
+
+      .top nav a:hover {
+        color: var(--creme);
+      }
+
+      .lang {
+        border: 1px solid var(--ligne);
+        border-radius: 6px;
+        background: none;
+        color: var(--creme);
+        font: 600 13px var(--sans);
+        padding: 5px 10px;
+        cursor: pointer;
+      }
+
+      .lang:hover {
+        border-color: var(--or);
+      }
+
+
+      h1 {
+        font: 600 42px/1.15 var(--serif);
+      }
+
+      h2 {
+        font: 600 28px/1.2 var(--serif);
+      }
+
+      .head {
+        padding-top: 56px;
+        padding-bottom: 48px;
+      }
+
+      .lead,
+      .intro {
+        margin-top: 12px;
+        max-width: 720px;
+        color: var(--creme-doux);
+      }
+
+      .lead {
+        font-size: 18px;
+      }
+
+      section.band {
+        padding: 48px 0;
+        border-top: 1px solid var(--ligne);
+      }
+
+      /* Tableau plus large qu'un téléphone : il défile dans son cadre. */
+      .scroll {
+        margin-top: 24px;
+        overflow-x: auto;
+      }
+
+      table {
+        width: 100%;
+        min-width: 760px;
+        border-collapse: collapse;
+        font-size: 14.5px;
+      }
+
+      th,
+      td {
+        padding: 9px 16px 9px 0;
+        border-bottom: 1px solid var(--ligne);
+        text-align: left;
+        vertical-align: top;
+      }
+
+      thead th {
+        font-size: 13px;
+        font-weight: 400;
+        color: var(--creme-doux);
+      }
+
+      tbody th {
+        font-weight: 600;
+        white-space: nowrap;
+      }
+
+      td {
+        color: var(--creme-doux);
+      }
+
+      .key {
+        font-size: 13px;
+        overflow-wrap: anywhere;
+      }
+
+      .filter {
+        display: block;
+        font-size: 12px;
+      }
+
+      .defs {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 28px 48px;
+        margin-top: 28px;
+      }
+
+      .defs h3 {
+        font-size: 16px;
+      }
+
+      .defs p {
+        margin-top: 6px;
+        font-size: 15px;
+        color: var(--creme-doux);
+      }
+
+      footer {
+        padding: 36px 0 48px;
+        border-top: 1px solid var(--ligne);
+        font-size: 13.5px;
+        color: var(--creme-doux);
+      }
+
+      @media (max-width: 860px) {
+        h1 {
+          font-size: 34px;
+        }
+
+        .top nav a {
+          display: none;
+        }
+
+        .defs {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="top">
+      <div class="wrap">
+        <a class="brand" href="./"><img src="icon.png" alt="" />Glaux</a>
+        <nav>
+          <a href="#series"><span data-lang="fr">Séries</span><span data-lang="en">Series</span></a>
+          <a href="#calculs"><span data-lang="fr">Calculs</span><span data-lang="en">Calculations</span></a>
+          <a href="#carte"><span data-lang="fr">Carte</span><span data-lang="en">Heatmap</span></a>
+          <a href="#limites"><span data-lang="fr">Limites</span><span data-lang="en">Limits</span></a>
+        </nav>
+        <button class="lang" id="lang" type="button" aria-label="Changer de langue / Change language">EN</button>
+      </div>
+    </header>
+
+    <main>
+      <div class="wrap head">
+        <h1 data-lang="fr">Méthodologie</h1>
+        <h1 data-lang="en">Methodology</h1>
+        <p class="lead" data-lang="fr">D'où vient chaque chiffre, ce que Glaux calcule, et ce qu'il ne faut pas lui faire dire. Chaque série est liée à sa source officielle pour que vous puissiez vérifier.</p>
+        <p class="lead" data-lang="en">Where each figure comes from, what Glaux computes, and what it should not be used to claim. Every series links to its official source so you can check.</p>
+      </div>
+
+      <section class="band" id="series">
+        <div class="wrap">
+          <h2 data-lang="fr">Prix, activité et emploi : Eurostat</h2>
+          <h2 data-lang="en">Prices, activity and jobs: Eurostat</h2>
+          <p class="intro" data-lang="fr">Zone euro et 8 pays. Les enquêtes de climat économique et de moral des ménages sont produites par la Commission européenne.</p>
+          <p class="intro" data-lang="en">Euro area and 8 countries. The economic sentiment and consumer confidence surveys are produced by the European Commission.</p>
+          <div class="scroll"><table>
+              <thead><tr><th scope="col"><span data-lang="fr">Indicateur</span><span data-lang="en">Indicator</span></th><th scope="col"><span data-lang="fr">Mesure</span><span data-lang="en">Measure</span></th><th scope="col"><span data-lang="fr">Série</span><span data-lang="en">Series</span></th><th scope="col"><span data-lang="fr">Rythme</span><span data-lang="en">Frequency</span></th></tr></thead>
+              <tbody>
+              <tr><th scope="row"><span data-lang="fr">Inflation</span><span data-lang="en">Inflation</span></th><td><span data-lang="fr">IPCH, tous postes, sur 1 an</span><span data-lang="en">HICP, all items, y/y</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/prc_hicp_minr">prc_hicp_minr</a> <span class="filter">RCH_A · TOTAL</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Inflation sous-jacente</span><span data-lang="en">Core inflation</span></th><td><span data-lang="fr">Hors énergie, alimentation, alcool et tabac</span><span data-lang="en">Excluding energy, food, alcohol and tobacco</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/prc_hicp_minr">prc_hicp_minr</a> <span class="filter">RCH_A · TOT_X_NRG_FOOD</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Inflation des services</span><span data-lang="en">Services inflation</span></th><td><span data-lang="fr">Services, sur 1 an</span><span data-lang="en">Services, y/y</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/prc_hicp_minr">prc_hicp_minr</a> <span class="filter">RCH_A · SERV</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Inflation des biens</span><span data-lang="en">Goods inflation</span></th><td><span data-lang="fr">Biens industriels hors énergie, sur 1 an</span><span data-lang="en">Non-energy industrial goods, y/y</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/prc_hicp_minr">prc_hicp_minr</a> <span class="filter">RCH_A · IGD_NNRG</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Inflation alimentaire</span><span data-lang="en">Food inflation</span></th><td><span data-lang="fr">Alcool et tabac compris, sur 1 an</span><span data-lang="en">Including alcohol and tobacco, y/y</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/prc_hicp_minr">prc_hicp_minr</a> <span class="filter">RCH_A · FOOD</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Inflation de l'énergie</span><span data-lang="en">Energy inflation</span></th><td><span data-lang="fr">Carburants, gaz, électricité, sur 1 an</span><span data-lang="en">Fuel, gas, electricity, y/y</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/prc_hicp_minr">prc_hicp_minr</a> <span class="filter">RCH_A · NRG</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">PIB sur 1 trimestre</span><span data-lang="en">GDP, q/q</span></th><td><span data-lang="fr">Volume, corrigé des saisons et des jours ouvrés</span><span data-lang="en">Volume, seasonally and calendar adjusted</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/namq_10_gdp">namq_10_gdp</a> <span class="filter">CLV_PCH_PRE · SCA · B1GQ</span></td><td><span data-lang="fr">trimestriel</span><span data-lang="en">quarterly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">PIB sur 1 an</span><span data-lang="en">GDP, y/y</span></th><td><span data-lang="fr">Volume, mêmes corrections</span><span data-lang="en">Volume, same adjustments</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/namq_10_gdp">namq_10_gdp</a> <span class="filter">CLV_PCH_SM · SCA · B1GQ</span></td><td><span data-lang="fr">trimestriel</span><span data-lang="en">quarterly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Climat économique</span><span data-lang="en">Economic sentiment</span></th><td><span data-lang="fr">Indice ESI, moyenne de longue période = 100</span><span data-lang="en">ESI, long-term average = 100</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/ei_bssi_m_r2">ei_bssi_m_r2</a> <span class="filter">BS-ESI-I · SA</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Moral des ménages</span><span data-lang="en">Consumer confidence</span></th><td><span data-lang="fr">Solde d'opinions, corrigé des saisons</span><span data-lang="en">Balance of opinions, seasonally adjusted</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/ei_bssi_m_r2">ei_bssi_m_r2</a> <span class="filter">BS-CSMCI-BAL · SA</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Production industrielle</span><span data-lang="en">Industrial production</span></th><td><span data-lang="fr">Hors construction, volume, sur 1 an, jours ouvrés</span><span data-lang="en">Excluding construction, volume, y/y, calendar adjusted</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/sts_inpr_m">sts_inpr_m</a> <span class="filter">PRD · B-D · CA · PCH_SM</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Ventes au détail</span><span data-lang="en">Retail sales</span></th><td><span data-lang="fr">Hors automobile, volume, sur 1 an, jours ouvrés</span><span data-lang="en">Excluding motor vehicles, volume, y/y, calendar adjusted</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/sts_trtu_m">sts_trtu_m</a> <span class="filter">VOL_SLS · G47 · CA · PCH_SM</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Chômage</span><span data-lang="en">Unemployment</span></th><td><span data-lang="fr">15-74 ans, % de la population active, corrigé des saisons</span><span data-lang="en">Ages 15-74, % of the labour force, seasonally adjusted</span></td><td class="key"><a href="https://ec.europa.eu/eurostat/databrowser/product/view/une_rt_m">une_rt_m</a> <span class="filter">PC_ACT · SA · TOTAL · T</span></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              </tbody></table></div>
+        </div>
+      </section>
+
+      <section class="band" id="bce">
+        <div class="wrap">
+          <h2 data-lang="fr">Taux, change, monnaie et crédit : BCE</h2>
+          <h2 data-lang="en">Rates, currency, money and credit: ECB</h2>
+          <p class="intro" data-lang="fr">Pour la courbe AAA et les taux par pays, le lien mène à une série du groupe (10 ans, France).</p>
+          <p class="intro" data-lang="en">For the AAA curve and country yields, the link leads to one series of the group (10 years, France).</p>
+          <div class="scroll"><table>
+              <thead><tr><th scope="col"><span data-lang="fr">Indicateur</span><span data-lang="en">Indicator</span></th><th scope="col"><span data-lang="fr">Mesure</span><span data-lang="en">Measure</span></th><th scope="col"><span data-lang="fr">Série</span><span data-lang="en">Series</span></th><th scope="col"><span data-lang="fr">Rythme</span><span data-lang="en">Frequency</span></th></tr></thead>
+              <tbody>
+              <tr><th scope="row"><span data-lang="fr">Taux de dépôt</span><span data-lang="en">Deposit rate</span></th><td><span data-lang="fr">Facilité de dépôt de la BCE</span><span data-lang="en">ECB deposit facility</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/FM/FM.D.U2.EUR.4F.KR.DFR.LEV">FM.D.U2.EUR.4F.KR.DFR.LEV</a></td><td><span data-lang="fr">quotidien</span><span data-lang="en">daily</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">€STR</span><span data-lang="en">€STR</span></th><td><span data-lang="fr">Taux au jour le jour, moyenne tronquée pondérée par les volumes</span><span data-lang="en">Overnight rate, volume-weighted trimmed mean</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/EST/EST.B.EU000A2X2A25.WT">EST.B.EU000A2X2A25.WT</a></td><td><span data-lang="fr">quotidien</span><span data-lang="en">daily</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Taux souverain 10 ans</span><span data-lang="en">10-year sovereign yield</span></th><td><span data-lang="fr">Zone euro, toutes notations, zéro coupon</span><span data-lang="en">Euro area, all ratings, zero coupon</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/YC/YC.B.U2.EUR.4F.G_N_C.SV_C_YM.SR_10Y">YC.B.U2.EUR.4F.G_N_C.SV_C_YM.SR_10Y</a></td><td><span data-lang="fr">quotidien</span><span data-lang="en">daily</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Courbe des taux AAA</span><span data-lang="en">AAA yield curve</span></th><td><span data-lang="fr">États notés AAA, 11 échéances de 3 mois à 30 ans</span><span data-lang="en">AAA-rated governments, 11 maturities, 3 months to 30 years</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/YC/YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y">YC.B.U2.EUR.4F.G_N_A.SV_C_YM.SR_10Y</a></td><td><span data-lang="fr">quotidien</span><span data-lang="en">daily</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Taux à 10 ans par pays</span><span data-lang="en">10-year yields by country</span></th><td><span data-lang="fr">Statistiques de convergence, moyenne du mois</span><span data-lang="en">Convergence statistics, monthly average</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/IRS/IRS.M.FR.L.L40.CI.0000.EUR.N.Z">IRS.M.FR.L.L40.CI.0000.EUR.N.Z</a></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">EUR/USD</span><span data-lang="en">EUR/USD</span></th><td><span data-lang="fr">Cours de référence de la BCE</span><span data-lang="en">ECB reference rate</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/EXR/EXR.D.USD.EUR.SP00.A">EXR.D.USD.EUR.SP00.A</a></td><td><span data-lang="fr">quotidien</span><span data-lang="en">daily</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Masse monétaire M3</span><span data-lang="en">M3 money supply</span></th><td><span data-lang="fr">Croissance sur 1 an</span><span data-lang="en">Annual growth</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/BSI/BSI.M.U2.Y.V.M30.X.I.U2.2300.Z01.A">BSI.M.U2.Y.V.M30.X.I.U2.2300.Z01.A</a></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Crédit aux entreprises</span><span data-lang="en">Loans to firms</span></th><td><span data-lang="fr">Croissance sur 1 an, corrigée des cessions et titrisations</span><span data-lang="en">Annual growth, adjusted for sales and securitisation</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/BSI/BSI.M.U2.Y.U.A20T.A.I.U2.2240.Z01.A">BSI.M.U2.Y.U.A20T.A.I.U2.2240.Z01.A</a></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Crédit aux ménages</span><span data-lang="en">Loans to households</span></th><td><span data-lang="fr">Croissance sur 1 an, mêmes corrections</span><span data-lang="en">Annual growth, same adjustments</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/BSI/BSI.M.U2.Y.U.A20T.A.I.U2.2250.Z01.A">BSI.M.U2.Y.U.A20T.A.I.U2.2250.Z01.A</a></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              </tbody></table></div>
+        </div>
+      </section>
+
+      <section class="band" id="etats-unis">
+        <div class="wrap">
+          <h2 data-lang="fr">États-Unis</h2>
+          <h2 data-lang="en">United States</h2>
+          <p class="intro" data-lang="fr">Rubrique masquée par défaut. Chaque série est tracée avec son équivalent européen : taux de dépôt, IPCH, chômage de la zone euro, taux allemand. Les définitions diffèrent un peu, par exemple l'âge de départ du chômage.</p>
+          <p class="intro" data-lang="en">Section hidden by default. Each series is charted with its European counterpart: deposit rate, HICP, euro area unemployment, German yield. Definitions differ slightly, for instance the starting age for unemployment.</p>
+          <div class="scroll"><table>
+              <thead><tr><th scope="col"><span data-lang="fr">Indicateur</span><span data-lang="en">Indicator</span></th><th scope="col"><span data-lang="fr">Mesure</span><span data-lang="en">Measure</span></th><th scope="col"><span data-lang="fr">Série</span><span data-lang="en">Series</span></th><th scope="col"><span data-lang="fr">Rythme</span><span data-lang="en">Frequency</span></th></tr></thead>
+              <tbody>
+              <tr><th scope="row"><span data-lang="fr">Taux de la Fed</span><span data-lang="en">Fed funds rate</span></th><td><span data-lang="fr">Haut de la fourchette cible</span><span data-lang="en">Upper limit of the target range</span></td><td class="key"><a href="https://www.newyorkfed.org/markets/reference-rates/effr">New York Fed, EFFR</a></td><td><span data-lang="fr">quotidien</span><span data-lang="en">daily</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Inflation</span><span data-lang="en">Inflation</span></th><td><span data-lang="fr">CPI-U, tous postes ; variation sur 1 an calculée par Glaux sur l'indice brut</span><span data-lang="en">CPI-U, all items; y/y change computed by Glaux from the unadjusted index</span></td><td class="key"><a href="https://data.bls.gov/timeseries/CUUR0000SA0">CUUR0000SA0</a></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Chômage</span><span data-lang="en">Unemployment</span></th><td><span data-lang="fr">16 ans et plus, corrigé des saisons</span><span data-lang="en">Ages 16 and over, seasonally adjusted</span></td><td class="key"><a href="https://data.bls.gov/timeseries/LNS14000000">LNS14000000</a></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              <tr><th scope="row"><span data-lang="fr">Taux à 10 ans</span><span data-lang="en">10-year yield</span></th><td><span data-lang="fr">Moyenne du mois, publiée par la BCE</span><span data-lang="en">Monthly average, published by the ECB</span></td><td class="key"><a href="https://data.ecb.europa.eu/data/datasets/FM/FM.M.US.USD.4F.BB.US10YT_RR.YLDA">FM.M.US.USD.4F.BB.US10YT_RR.YLDA</a></td><td><span data-lang="fr">mensuel</span><span data-lang="en">monthly</span></td></tr>
+              </tbody></table></div>
+        </div>
+      </section>
+
+      <section class="band" id="calculs">
+        <div class="wrap">
+          <h2 data-lang="fr">Ce que Glaux calcule</h2>
+          <h2 data-lang="en">What Glaux computes</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">Taux directeur réel</span><span data-lang="en">Real policy rate</span></h3>
+              <p data-lang="fr">Taux de dépôt en vigueur le dernier jour du mois, moins l'inflation de la zone euro sur 1 an du même mois. C'est un taux réel <em>constaté</em> : il ne tient pas compte de l'inflation attendue.</p>
+              <p data-lang="en">Deposit rate in force on the last day of the month, minus euro area y/y inflation for the same month. This is an <em>ex post</em> real rate: it ignores expected inflation.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Pente 2-10 ans</span><span data-lang="en">2-10 year slope</span></h3>
+              <p data-lang="fr">Taux AAA à 10 ans moins taux AAA à 2 ans, en points de base. Sur les seuls États notés AAA, car la courbe « toutes notations » ajoute une prime de risque qui gonfle la pente.</p>
+              <p data-lang="en">10-year AAA yield minus 2-year AAA yield, in basis points. AAA governments only: the all-ratings curve includes a risk premium that inflates the slope.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Écarts avec l'Allemagne</span><span data-lang="en">Spreads vs Germany</span></h3>
+              <p data-lang="fr">Taux à 10 ans de chaque pays moins celui de l'Allemagne, en points de base, sur les moyennes du même mois. Un écart mensuel lisse les tensions de quelques jours.</p>
+              <p data-lang="en">Each country's 10-year yield minus Germany's, in basis points, using averages for the same month. A monthly spread smooths out stress lasting only a few days.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="carte">
+        <div class="wrap">
+          <h2 data-lang="fr">La carte de conjoncture</h2>
+          <h2 data-lang="en">The macro heatmap</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">Un rang, pas une moyenne</span><span data-lang="en">A rank, not an average</span></h3>
+              <p data-lang="fr">La couleur d'une case dit quelle part des valeurs des 10 dernières années est plus basse. Un écart à la moyenne serait trompeur : les trimestres du Covid gonflent tellement la dispersion du PIB que toutes les autres cases paraîtraient neutres.</p>
+              <p data-lang="en">A cell's colour shows what share of the last 10 years' values is lower. Distance from the average would mislead: the Covid quarters inflate GDP's dispersion so much that every other cell would look neutral.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Cinq classes</span><span data-lang="en">Five classes</span></h3>
+              <p data-lang="fr">10 % les plus bas, bas (jusqu'à 25 %), habituel (la moitié du milieu), haut (à partir de 75 %), 10 % les plus hauts. En dessous de 2 ans de données : pas de couleur.</p>
+              <p data-lang="en">Lowest 10%, low (up to 25%), usual (the middle half), high (from 75%), highest 10%. With less than 2 years of data, no colour.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Ni bon ni mauvais signe</span><span data-lang="en">Neither good nor bad</span></h3>
+              <p data-lang="fr">Le bleu veut dire bas, l'or veut dire haut, rien de plus. Un chômage en bleu est une bonne nouvelle, une production industrielle en bleu n'en est pas une.</p>
+              <p data-lang="en">Blue means low, gold means high, nothing more. Blue unemployment is good news; blue industrial production is not.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Taux quotidiens</span><span data-lang="en">Daily rates</span></h3>
+              <p data-lang="fr">Ramenés au mois : moyenne du mois pour les taux de marché, niveau en vigueur en fin de mois pour le taux de dépôt.</p>
+              <p data-lang="en">Converted to months: monthly average for market rates, level in force at month end for the deposit rate.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="comparaisons">
+        <div class="wrap">
+          <h2 data-lang="fr">Comparer les pays</h2>
+          <h2 data-lang="en">Comparing countries</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">Toujours la même période</span><span data-lang="en">Always the same period</span></h3>
+              <p data-lang="fr">Un pays est comparé à la zone euro et aux autres pays sur le même mois ou le même trimestre. Si la France n'a publié qu'octobre, elle est comparée à la zone euro d'octobre, même si novembre est sorti.</p>
+              <p data-lang="en">A country is compared with the euro area and other countries for the same month or quarter. If France has only published October, it is compared with October for the euro area, even if November is out.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Huit pays, pas vingt et un</span><span data-lang="en">Eight countries, not twenty-one</span></h3>
+              <p data-lang="fr">Allemagne, France, Italie, Espagne, Grèce, Portugal, Belgique, Pays-Bas. Un rang de 1 sur 8 porte sur ces pays seulement, pas sur toute la zone euro.</p>
+              <p data-lang="en">Germany, France, Italy, Spain, Greece, Portugal, Belgium, Netherlands. A rank of 1 out of 8 covers these countries only, not the whole euro area.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Composition de la zone euro</span><span data-lang="en">Euro area composition</span></h3>
+              <p data-lang="fr">Inflation : les pays membres à chaque époque. Chômage, PIB, activité et enquêtes : les 21 pays actuels sur tout l'historique.</p>
+              <p data-lang="en">Inflation: the member countries at each point in time. Unemployment, GDP, activity and surveys: today's 21 countries over the whole history.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="limites">
+        <div class="wrap">
+          <h2 data-lang="fr">Limites</h2>
+          <h2 data-lang="en">Limits</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">Révisions</span><span data-lang="en">Revisions</span></h3>
+              <p data-lang="fr">Le PIB, la production et les ventes sont révisés, parfois plusieurs mois après. Glaux affiche toujours la dernière version publiée, pas celle que les marchés avaient sous les yeux à l'époque.</p>
+              <p data-lang="en">GDP, production and sales get revised, sometimes months later. Glaux always shows the latest published version, not the one markets saw at the time.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Estimations rapides</span><span data-lang="en">Flash estimates</span></h3>
+              <p data-lang="fr">La première estimation de l'inflation et du PIB arrive avant les chiffres complets. Elle peut changer de quelques dixièmes.</p>
+              <p data-lang="en">The first estimate of inflation and GDP comes out before the full figures. It can change by a few tenths.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Prévisions</span><span data-lang="en">Forecasts</span></h3>
+              <p data-lang="fr">Projections des services de l'Eurosystème et de la BCE, et enquête de la BCE auprès des prévisionnistes professionnels. Glaux les reprend telles quelles et ne fait aucune prévision.</p>
+              <p data-lang="en">Eurosystem and ECB staff projections, and the ECB Survey of Professional Forecasters. Glaux reports them as they are and makes no forecast of its own.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Taux de dépôt annoncé</span><span data-lang="en">Announced deposit rate</span></h3>
+              <p data-lang="fr">Une décision s'applique quelques jours après son annonce. Glaux lit le nouveau taux sur la page officielle de la BCE et l'affiche à côté du taux en vigueur, avec sa date d'effet.</p>
+              <p data-lang="en">A decision takes effect a few days after it is announced. Glaux reads the new rate on the ECB's official page and shows it next to the current rate, with its effective date.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Fraîcheur</span><span data-lang="en">Freshness</span></h3>
+              <p data-lang="fr">Données relues toutes les 6 heures, et à l'heure prévue les jours de décision de la BCE, d'inflation et de PIB. Hors ligne, Glaux affiche les dernières données reçues.</p>
+              <p data-lang="en">Data is refreshed every 6 hours, and at the scheduled time on days with an ECB decision, inflation or GDP release. Offline, Glaux shows the last data received.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Ce que Glaux ne contient pas</span><span data-lang="en">What Glaux leaves out</span></h3>
+              <p data-lang="fr">Ni indices PMI ni consensus de marché : ces données sont payantes et leur diffusion est restreinte.</p>
+              <p data-lang="en">No PMI indices and no market consensus: that data is paid for and its redistribution is restricted.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="wrap">
+        <p>© 2026 Hugo Godart · <a href="./"><span data-lang="fr">Présentation de Glaux</span><span data-lang="en">About Glaux</span></a> · <a href="https://github.com/hugogodart/glaux/issues"><span data-lang="fr">Signaler une erreur</span><span data-lang="en">Report an error</span></a></p>
+        <p data-lang="fr">Projet indépendant, sans lien avec les institutions citées. Pas un conseil en investissement.</p>
+        <p data-lang="en">Independent project, not affiliated with the institutions mentioned. Not investment advice.</p>
+      </div>
+    </footer>
+
+    <script>
+      // Langue : choix enregistré (le même que sur la page de présentation), sinon celle du navigateur.
+      (() => {
+        const root = document.documentElement;
+        const button = document.getElementById("lang");
+        let saved = null;
+        try {
+          saved = localStorage.getItem("glaux-lang");
+        } catch {}
+        const setLang = (lang) => {
+          root.lang = lang;
+          button.textContent = lang === "fr" ? "EN" : "FR";
+          document.title = lang === "fr" ? "Glaux · Méthodologie" : "Glaux · Methodology";
+        };
+        const browserLang = (navigator.language || "").toLowerCase().startsWith("fr") ? "fr" : "en";
+        setLang(saved === "fr" || saved === "en" ? saved : browserLang);
+        button.addEventListener("click", () => {
+          const next = root.lang === "fr" ? "en" : "fr";
+          setLang(next);
+          try {
+            localStorage.setItem("glaux-lang", next);
+          } catch {}
+        });
+      })();
+    </script>
+  </body>
+</html>

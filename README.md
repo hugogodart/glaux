@@ -37,6 +37,7 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Monthly macro note: the month's key facts written from the data (every figure dated, no generated opinion), your own analysis, a ready-to-paste LinkedIn post and a 4:5 PDF
 - Excel export of all historical series (daily, monthly, by country, Eurostat, quarterly, yield curve and forecast sheets, sources), in one click
 - Choose which indicators to show and drag them into your own order; the panel shrinks to fit
+- Macro monitor window: a heatmap of 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; country sheets with every figure compared over the same period, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it
 - Calendar: next ECB decision and next flash inflation and GDP releases (Eurostat), with a reminder on the day
 - Notifications when the ECB changes rates or a new inflation or GDP figure comes out

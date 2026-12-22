@@ -15,5 +15,7 @@ export default defineConfig({
   build: {
     // Cibles assez récentes pour le moteur web de macOS 14 et de Windows 10/11.
     target: ["safari17", "chrome120"],
+    // Deux pages : le panneau (index.html) et la fenêtre « Conjoncture » (desk.html).
+    rollupOptions: { input: ["index.html", "desk.html"] },
   },
 });

@@ -20,12 +20,27 @@ ACTUELLE="$(node -p 'require("./package.json").version')"
 echo "Version actuelle : $ACTUELLE"
 echo "  1) correctif   (ex. 0.1.0 → 0.1.1)"
 echo "  2) nouveautés  (ex. 0.1.0 → 0.2.0)"
-read -r -p "Type de version [1/2] : " TYPE
+echo "  3) version majeure (ex. 0.10.0 → 1.0.0)"
+
+# Rien n'a changé depuis la dernière version : sans doute un deuxième lancement par erreur.
+if [ -z "$(git status --porcelain)" ] && git diff --quiet "v$ACTUELLE" HEAD 2>/dev/null; then
+  read -r -p "Rien n'a changé depuis la version $ACTUELLE. Publier quand même ? [o/N] : " SUR
+  case "$SUR" in
+    o | O | oui) ;;
+    *)
+      echo "Rien n'est publié."
+      exit 0
+      ;;
+  esac
+fi
+
+read -r -p "Type de version [1/2/3] : " TYPE
 case "$TYPE" in
   1) NIVEAU="patch" ;;
   2) NIVEAU="minor" ;;
+  3) NIVEAU="major" ;;
   *)
-    echo "Réponse attendue : 1 ou 2. Rien n'est publié."
+    echo "Réponse attendue : 1, 2 ou 3. Rien n'est publié."
     exit 1
     ;;
 esac
@@ -47,3 +62,4 @@ echo
 echo "Glaux $(node -p 'require("./package.json").version') envoyée."
 echo "Compilation (environ 15 min) : https://github.com/$DEPOT/actions"
 echo "Ensuite : https://github.com/$DEPOT/releases → ouvre le brouillon → « Publish release »."
+echo "Avant de publier : le brouillon doit contenir 6 fichiers (Mac + Windows)."

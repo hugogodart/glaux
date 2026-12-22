@@ -68,6 +68,7 @@ export function renderWelcome(view: DashboardView): void {
       ["customize-open", strings.welcomeIconCustomize],
       ["note-open", strings.welcomeIconNote],
       ["excel", strings.welcomeIconExcel],
+      ["desk-open", strings.welcomeIconDesk],
       ["refresh", strings.welcomeIconRefresh],
       ["large-toggle", strings.welcomeIconLarge],
     ];

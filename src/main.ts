@@ -36,6 +36,7 @@ import {
   formatUpdate,
   formatValue,
   isQuarter,
+  keys,
   setAnnounced,
   shortChange,
   shortUnit,
@@ -1651,11 +1652,6 @@ function toggleLanguage(): void {
   );
 }
 
-/** Raccourci clavier affiché dans les infobulles : « ⌘R » sur Mac, « Ctrl+R » sous Windows. */
-function keys(key: string): string {
-  return `${IS_MAC ? "⌘" : "Ctrl+"}${key}`;
-}
-
 /** Boutons de la vue détail : format, « Copier », « Enregistrer » (dans la langue du moment). */
 function applyExportButtons(): void {
   const strings = t();
@@ -1720,6 +1716,9 @@ function applyStaticTexts(): void {
   noteButton?.setAttribute("aria-label", strings.noteAria);
   noteButton?.setAttribute("data-tooltip", strings.noteHint(keys("N")));
   applyNoteTexts();
+  const desk = $("desk-open");
+  desk?.setAttribute("aria-label", strings.deskAria);
+  desk?.setAttribute("data-tooltip", strings.deskHint(keys("D")));
   const excel = $("excel");
   excel?.setAttribute("aria-label", strings.excelAria);
   excel?.setAttribute("data-tooltip", strings.excelHint);
@@ -1736,6 +1735,12 @@ function applyStaticTexts(): void {
 
 function quitApp(): void {
   invoke("quit_app").catch((err) => console.error("Impossible de quitter :", err));
+}
+
+/** Fenêtre « Conjoncture » (desk.html) : Rust l'ouvre et masque le panneau. */
+function openDesk(): void {
+  if (noteOpen) void flushNote();
+  invoke("open_desk").catch((err) => console.error("Fenêtre Conjoncture impossible à ouvrir :", err));
 }
 
 function refreshNow(): void {
@@ -1768,6 +1773,7 @@ function setupButtons(): void {
   $("alerts")?.addEventListener("click", toggleAlerts);
 
   $("back")?.addEventListener("click", closeDetail);
+  $("desk-open")?.addEventListener("click", openDesk);
   $("export")?.addEventListener("click", () => void exportCurrent("save"));
   $("copy")?.addEventListener("click", () => void exportCurrent("copy"));
   $("export-format")?.addEventListener("change", (event) => {
@@ -1792,7 +1798,7 @@ function setupButtons(): void {
 }
 
 // Échap : retour à la liste, ou ferme le panneau. ⌘Q quitte, ⌘R actualise,
-// ⌘, ouvre « Indicateurs affichés », ⌘N la note macro (⌘E y enregistre le PDF) ;
+// ⌘D ouvre la fenêtre « Conjoncture », ⌘, « Indicateurs affichés », ⌘N la note macro (⌘E y enregistre le PDF) ;
 // en vue détail : ⌘E enregistre l'image, ⌘C la copie (sauf si du texte est sélectionné).
 function listenForShortcuts(): void {
   window.addEventListener("keydown", (event) => {
@@ -1826,13 +1832,16 @@ function listenForShortcuts(): void {
     if (!modifier) return;
     const key = event.key.toLowerCase();
     // Accueil affiché : ses boutons d'en-tête sont inactifs, leurs raccourcis aussi.
-    if (welcomeOpen && (key === "," || key === "n")) return;
+    if (welcomeOpen && (key === "," || key === "n" || key === "d")) return;
     if (key === "q") {
       event.preventDefault();
       quitApp();
     } else if (key === "r") {
       event.preventDefault(); // évite le rechargement de la page web
       refreshNow();
+    } else if (key === "d") {
+      event.preventDefault();
+      openDesk();
     } else if (key === ",") {
       event.preventDefault();
       if (customizeOpen) closeCustomize();

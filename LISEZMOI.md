@@ -186,6 +186,34 @@ Rubrique « États-Unis », masquée par défaut (« Indicateurs affichés » po
 - Export Excel : taux de la Fed dans « Quotidien », les trois autres dans « Mensuel » ; source décrite dans « Sources ».
 - Vérifier les vrais téléchargements : `cd src-tauri && cargo test -- --ignored` (BCE, Eurostat, prévisions, États-Unis).
 
+## Fenêtre « Conjoncture » (v1.0)
+
+Vraie fenêtre (Dock et ⌘⇥ sur Mac tant qu'elle est ouverte), créée à la demande et détruite à la fermeture. Ouverture :
+icône en damier du panneau, ⌘D / Ctrl+D, ou menu de l'icône. Page `desk.html`, code `src/desk.ts`, styles
+`src/desk.css`, exports `src/desk-export.ts` ; calculs dans `src-tauri/src/conjuncture.rs`. Un seul choix de pays pour
+les deux onglets (⌘1, ⌘2), retenu d'une fois sur l'autre ; taille de la fenêtre dans prefs.json (`deskSize`).
+
+**Carte de conjoncture** (`get_map`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.
+- Couleur = **rang centile** de la valeur sur les 10 dernières années de l'indicateur (part des valeurs plus basses,
+  les égales pour moitié). 5 classes : moins de 10 %, moins de 25 %, la moitié du milieu, plus de 75 %, plus de 90 %.
+- Pourquoi un rang et pas un écart à la moyenne : les trimestres du Covid (−11 %, +12 %) gonflent tellement l'écart
+  type du PIB que toutes les autres cases paraîtraient neutres. Aucun jugement « bon / mauvais ».
+- Dernière colonne : le mois le plus récent publié par une série mensuelle. Séries quotidiennes ramenées au mois :
+  moyenne (taux à 10 ans, pente) ou niveau en vigueur en fin de mois (taux de dépôt). Trimestre étalé sur ses 3 mois.
+- Référence de 10 ans : historiques longs de `history.json`, téléchargés à l'ouverture s'ils manquent ou ont plus d'une
+  semaine (Eurostat puis BCE). En attendant : les 5 ans du cache, « couleurs provisoires » dans la légende.
+  Moins de 2 ans de données : pas de couleur.
+- Clic sur une ligne (ou ↑ ↓) : sa courbe dessous, zone euro en pointillés pour un pays.
+
+**Fiche pays** (`get_sheet`) : l'essentiel en phrases (faits datés), tableau, quatre courbes sur 5 ans. Toutes les
+comparaisons portent sur **la même période** : le chômage français d'octobre est comparé à celui de la zone euro
+d'octobre, même si novembre est déjà publié. Rang : 1 = valeur la plus élevée, 5 pays au moins. « Enregistrer le PDF » :
+page A4 (`save_sheet`), dans Images › Glaux.
+
+**Quoi de neuf** (`get_news`, `news.json`, 60 jours) : à chaque actualisation, comparaison des données reçues à celles du
+cache : nouvelle période, révision visible à une décimale, taux de dépôt décidé, nouvelles projections. Les séries
+quotidiennes de marché n'y figurent pas.
+
 ## Image exportée
 
 Vue détail : choix du format (retenu d'une fois sur l'autre), « Copier » (⌘C) et « Enregistrer » (⌘E).
@@ -350,10 +378,12 @@ Version de l'app : `package.json` (une seule source ; `publier.command` l'augmen
 `icon.png`, `favicon.png`, les images du README, `.nojekyll` (page servie telle quelle).
 - Le bouton principal propose le fichier du système du visiteur (Mac : `…_universal.dmg`, Windows :
   `…_x64-setup.exe`) ; sur téléphone, les deux fichiers et un message « à installer sur ordinateur ».
-- Liens et numéro de version lus par le navigateur du visiteur dans l'API GitHub (dernière version publiée) ;
-  sans réponse (limite de 60 requêtes par heure et par adresse), les liens mènent à la page Releases.
+- Liens et numéro de version lus par le navigateur du visiteur dans l'API GitHub (pour chaque
+  système, la dernière version publiée qui a son fichier) ; sans réponse (limite de 60 requêtes par heure et par adresse), les liens mènent à la page Releases.
 - Rien à faire à chaque version : la page suit la dernière version publiée. Modifier un texte : éditer
   `docs/index.html` (blocs `data-lang="fr"` et `data-lang="en"`), commit, push ; en ligne en une minute.
+- `methodologie.html` : séries et liens vers les sources, calculs, carte, comparaisons, limites. À mettre à jour en même
+  temps qu'une série (`ecb.rs`, `eurostat.rs`, `usa.rs`) ou un calcul (`data.rs`, `conjuncture.rs`).
 - Activation (une fois) : GitHub › dépôt › Settings › Pages › Build and deployment › Source « Deploy from a
   branch » › branche `main`, dossier `/docs` › Save.
 
@@ -362,7 +392,7 @@ Version de l'app : `package.json` (une seule source ; `publier.command` l'augmen
 | Quand | Quoi | Comment |
 |---|---|---|
 | Chaque année (décembre) | Dates de l'agenda | Compléter les trois listes d'`agenda.json` (sources en tête du fichier), puis `git add agenda.json && git commit -m "Calendrier 2028" && git push`. Le test « Tests » de GitHub vérifie le fichier ; pas de nouvelle version. |
-| Avant chaque version | Vérifications | `cd src-tauri && cargo test && cd .. && npx tsc --noEmit && npm run tauri dev`, puis `bash publier.command` (1 = correctif, 2 = nouveautés). |
+| Avant chaque version | Vérifications | `cd src-tauri && cargo test && cd .. && npx tsc --noEmit && npm run tauri dev`, puis `bash publier.command` (1 = correctif, 2 = nouveautés, 3 = version majeure). Le brouillon doit contenir 6 fichiers : 3 seulement = Mac manquant, ne pas publier et relancer (`gh run list`, puis `gh run rerun <id> --failed`). |
 | Tous les 2-3 mois | Failles connues | `npm audit` et `cd src-tauri && cargo audit`. En cas de faille : `cargo update -p <paquet>` ou `npm update <paquet>`, vérifications ci-dessus, puis version corrective. |
 | Un indicateur reste vide (« — ») | Série de la BCE modifiée | `cd src-tauri && cargo test -- --ignored` télécharge toutes les séries et nomme celle qui manque. Chercher sa nouvelle clé sur data.ecb.europa.eu, la remplacer dans `SERIES` (`ecb.rs`), vérifier l'intitulé officiel. |
 | Compilation GitHub en rouge | Lire l'erreur | Onglet Actions › étape en rouge. Machines Mac indisponibles : `gh run rerun <numéro> --failed`. Rien n'est publié tant que le brouillon n'est pas validé. |
@@ -406,6 +436,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src-tauri/src/key_rates.rs` | Taux de dépôt annoncé, avant son entrée en vigueur (v0.9) |
 | `src-tauri/src/usa.rs` | Données américaines (v0.8) : Fed de New York, Bureau of Labor Statistics |
 | `src-tauri/src/excel.rs` | Export Excel des historiques (feuilles quotidienne, mensuelle, par pays, courbe des taux, sources) |
+| `src-tauri/src/conjuncture.rs` | Fenêtre « Conjoncture » : carte (rangs sur 10 ans), fiche pays, nouveautés et révisions |
 | `src-tauri/src/pdf.rs` | Carrousel LinkedIn et note macro : PDF minimal, une image JPEG par page |
 | `src-tauri/src/note.rs` | Note macro mensuelle : faits du mois en phrases FR/EN, texte du post LinkedIn |
 | `src-tauri/src/updates.rs` | Mises à jour automatiques : vérification au lancement, toutes les 6 h et au réveil, installation au clic |
@@ -423,6 +454,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src/main.ts` | Interface : liste, vue détail, indicateurs affichés (glisser, interrupteurs), hauteur du panneau, boutons, raccourcis |
 | `src/chart.ts` | Courbes sans bibliothèque : mini-courbes, courbe de la vue détail, courbe de l'image |
 | `src/curve.ts` | Courbe des taux : écart 10 ans − 2 ans, courbes à comparer, échéances de l'axe |
+| `desk.html` · `src/desk.ts` · `src/desk.css` · `src/desk-export.ts` | Fenêtre « Conjoncture » : page, affichage, styles, image de la carte et fiche A4 |
 | `src/export.ts` | Image exportée : portrait 1080 × 1350, paysage 1200 × 675, story 1080 × 1920 (une table de positions par format), enregistrée dans Images › Glaux ou copiée ; pages du carrousel (couverture, sources) |
 | `src/agenda.ts` | Bandeau d'agenda : compte à rebours (les dates viennent de Rust) |
 | `src/note.ts` | Écran « Note macro » : analyse enregistrée, copie du post, PDF |

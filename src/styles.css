@@ -135,6 +135,7 @@ body {
   list-style: none;
   flex: 1;
   overflow-y: auto;
+  scrollbar-width: thin;
 }
 
 .indicator {
@@ -349,6 +350,7 @@ body {
 #excel,
 #note-open,
 #customize-open,
+#desk-open,
 #large-toggle {
   align-self: center;
 }
@@ -1139,7 +1141,9 @@ body {
 
 .panel.is-large {
   display: grid;
-  grid-template-columns: 400px minmax(0, 1fr);
+  /* 16 px de plus que le panneau : avec une souris, macOS affiche toujours la barre de
+     défilement, qui coupait « Taux souverain 10 ans ». */
+  grid-template-columns: 416px minmax(0, 1fr);
   grid-template-rows: auto auto minmax(0, 1fr) auto;
   grid-template-areas:
     "header header"

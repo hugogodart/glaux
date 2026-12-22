@@ -382,6 +382,7 @@
           <a href="#fonctions"><span data-lang="fr">Fonctions</span><span data-lang="en">Features</span></a>
           <a href="#installer"><span data-lang="fr">Installer</span><span data-lang="en">Install</span></a>
           <a href="#questions"><span data-lang="fr">Questions</span><span data-lang="en">FAQ</span></a>
+          <a href="methodologie.html"><span data-lang="fr">Méthodologie</span><span data-lang="en">Methodology</span></a>
         </nav>
         <button class="lang" id="lang" type="button" aria-label="Changer de langue / Change language">EN</button>
       </div>
@@ -447,6 +448,24 @@
           </p>
 
           <div class="features">
+            <div class="feature">
+              <h3 data-lang="fr">Carte de conjoncture</h3>
+              <h3 data-lang="en">Macro heatmap</h3>
+              <p data-lang="fr">Un an de conjoncture en un tableau, pour la zone euro et 8 pays. La couleur situe chaque chiffre dans ses 10 dernières années.</p>
+              <p data-lang="en">A year of macro data in one table, for the euro area and 8 countries. Colour shows where each figure stands in its last 10 years.</p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Fiches pays</h3>
+              <h3 data-lang="en">Country sheets</h3>
+              <p data-lang="fr">Une page A4 par pays : l'essentiel en quatre phrases, un tableau comparé sur la même période et quatre courbes.</p>
+              <p data-lang="en">One A4 page per country: the key points in four sentences, a table comparing the same period, and four charts.</p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Prévisions et décisions</h3>
+              <h3 data-lang="en">Forecasts and decisions</h3>
+              <p data-lang="fr">Projections de la BCE et enquête auprès des experts, avec leurs révisions. Un nouveau taux s'affiche dès son annonce.</p>
+              <p data-lang="en">ECB projections and the survey of professional forecasters, with revisions. A new rate shows up as soon as it is announced.</p>
+            </div>
             <div class="feature">
               <h3 data-lang="fr">25 indicateurs au choix</h3>
               <h3 data-lang="en">25 indicators to choose from</h3>
@@ -644,6 +663,7 @@
               <p>
                 Des API officielles de la Banque centrale européenne et d'Eurostat, actualisées automatiquement. Les dates des
                 publications viennent des calendriers de la BCE et d'Eurostat. Chaque image exportée cite sa source.
+                Le détail est sur la page <a href="methodologie.html">Méthodologie</a>.
               </p>
             </details>
             <details>
@@ -682,6 +702,7 @@
               <p>
                 From the official APIs of the European Central Bank and Eurostat, refreshed automatically. Release dates come from the ECB
                 and Eurostat calendars. Every exported image cites its source.
+                See the <a href="methodologie.html">Methodology</a> page for details.
               </p>
             </details>
             <details>
@@ -785,17 +806,27 @@
         render();
 
         // ---------- Dernière version publiée (sinon : page Releases) ----------
-        fetch(`https://api.github.com/repos/${REPO}/releases/latest`, {
+        // Par système, la plus récente qui a son fichier : il peut manquer celui du Mac quand GitHub
+        // n'avait pas de machine libre (v0.7.0, v0.9.0).
+        fetch(`https://api.github.com/repos/${REPO}/releases?per_page=10`, {
           headers: { Accept: "application/vnd.github+json" },
         })
           .then((response) => (response.ok ? response.json() : Promise.reject(response.status)))
-          .then((release) => {
-            const asset = (suffix) => release.assets.find((a) => a.name.endsWith(suffix));
-            const dmg = asset("_universal.dmg");
-            const exe = asset("_x64-setup.exe");
-            if (dmg) links.mac = dmg.browser_download_url;
-            if (exe) links.windows = exe.browser_download_url;
-            const version = String(release.tag_name || "").replace(/^v/, "");
+          .then((releases) => {
+            const published = releases.filter((r) => !r.draft && !r.prerelease);
+            const newest = (suffix) => {
+              for (const release of published) {
+                const asset = release.assets.find((a) => a.name.endsWith(suffix));
+                if (asset) return { url: asset.browser_download_url, tag: release.tag_name };
+              }
+              return null;
+            };
+            const dmg = newest("_universal.dmg");
+            const exe = newest("_x64-setup.exe");
+            if (dmg) links.mac = dmg.url;
+            if (exe) links.windows = exe.url;
+            const offered = system === "mac" ? dmg : system === "windows" ? exe : null;
+            const version = String(offered?.tag ?? published[0]?.tag_name ?? "").replace(/^v/, "");
             if (version) {
               for (const node of document.querySelectorAll(".version")) {
                 node.textContent = `Version ${version} · `;

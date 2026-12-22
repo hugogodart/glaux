@@ -35,6 +35,16 @@ pub struct Forecast {
     pub previous: Option<f64>,
 }
 
+impl Source {
+    /// Nom court, comme dans l'interface.
+    pub fn id(self) -> &'static str {
+        match self {
+            Source::Ecb => "ecb",
+            Source::Spf => "spf",
+        }
+    }
+}
+
 /// Une édition des prévisions d'une source.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
