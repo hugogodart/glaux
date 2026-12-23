@@ -216,6 +216,19 @@ export type Article = {
 /** Carte d'Europe : indicateur → pays → [période, valeur] (src-tauri/src/europe.rs). */
 export type EuropeView = Record<string, Record<string, [string, number][]>>;
 
+/** Taux directeurs et réactions aux décisions de la BCE (src-tauri/src/central_banks.rs). */
+export type Bank = { code: string; changes: [string, number][]; until: string };
+
+export type Reaction = { date: string; rate: number | null; change: number | null; two: number; ten: number };
+
+type Moves = { two: number; ten: number };
+
+export type BanksView = {
+  at: number | null;
+  banks: Bank[];
+  reactions: { items: Reaction[]; decision: Moves; ordinary: Moves };
+};
+
 /** Indices et poids des composantes de l'inflation (src-tauri/src/components.rs). */
 export type ComponentsView = { indices: Record<string, Observation[]>; weights: Record<string, Observation[]> };
 

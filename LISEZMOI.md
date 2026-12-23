@@ -209,13 +209,20 @@ BCE. Éditions de décembre 2025 à décembre 2026 dans `src-tauri/projections.j
 la BCE (page des projections, puis son fichier Excel). Attendu d'un mois : 3 × la moyenne du trimestre, moins les mois
 connus, divisé par les mois qui manquent.
 
+**Banques centrales** (`get_banks`, `central_banks.rs`, `src/desk-banks.ts`) : taux directeurs de 15 banques centrales, dans
+le fichier public de la BRI (`WS_CBPOL_csv_col.zip`, 285 Ko, relu deux fois par jour au plus) ; la BCE vient du taux de dépôt
+de Glaux, car la BRI change de taux pour elle en septembre 2024. Fed : la BRI donne le milieu de la fourchette, Glaux ajoute
+0,125 pour montrer la borne haute, comme ailleurs. Un aller-retour d'une semaine au plus est une erreur de saisie : retiré.
+Réactions aux décisions de la BCE : écart des taux AAA à 2 et 10 ans (déjà dans le cache) entre la veille et le jour J.
+Réunions : `MEETINGS`, puis celles d'`agenda.json`. Elles commencent le 21 juillet 2022, quand l'annonce passe à 14 h 15.
+
 **Carte d'Europe** (`get_europe`, `europe.rs`, `src/desk-europe.ts`) : 27 pays, 5 requêtes à Eurostat, deux fois par jour au
 plus. Contours : `src/europe-shapes.json`, tirés de Natural Earth (domaine public).
 
 **Simulateur d'inflation** (`get_components`, `components.rs`, `src/inflation.ts`, `src/desk-simulator.ts`) : la formule et ses
 contrôles sont décrits en tête de `src/inflation.ts`.
 
-Ces quatre jeux de données ont chacun leur fichier (`press.json`, `europe.json`, `components.json`, `projections.json`), à
+Ces cinq jeux de données ont chacun leur fichier (`press`, `banks`, `europe`, `components` et `projections.json`), à
 part du cache principal (`desk_data.rs`) : rien n'est demandé tant que l'écran n'est pas ouvert.
 
 **Tableau de conjoncture** (`get_map`, `conjuncture.rs`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.

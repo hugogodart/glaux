@@ -102,6 +102,33 @@
         <div class="calendar__charts" id="calendar-charts"></div>
       </div>
 
+      <!-- Banques centrales (src/desk-banks.ts). -->
+      <div class="page" id="view-banks" role="region" hidden>
+        <p class="desk__empty" id="banks-empty"></p>
+        <div class="banks" id="banks-content" hidden>
+          <section>
+            <table class="sheet__table banks__table" id="banks-table"></table>
+            <p class="soft hint" id="banks-note"></p>
+          </section>
+          <div class="banks__right">
+            <section class="figure">
+              <div class="head"><h2 id="banks-chart-title"></h2><span class="readout" id="banks-chart-readout"></span></div>
+              <div class="figure__plot" id="banks-chart"></div>
+            </section>
+            <section class="figure" id="banks-reactions-block">
+              <div class="head">
+                <h2 id="banks-reactions-title"></h2>
+                <div class="segmented" role="group" id="banks-maturity"></div>
+              </div>
+              <p class="readout banks__readout" id="banks-reactions-readout"></p>
+              <div class="figure__plot" id="banks-reactions"></div>
+              <div class="legend" id="banks-reactions-legend"></div>
+              <p class="soft hint" id="banks-reactions-score"></p>
+            </section>
+          </div>
+        </div>
+      </div>
+
       <!-- Carte d'Europe (src/desk-europe.ts). -->
       <div class="page" id="view-europe" role="region" hidden>
         <p class="desk__empty" id="europe-empty"></p>

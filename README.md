@@ -49,6 +49,7 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
   - Today: one sentence, 12 euro area indicators placed in their last 10 years, what drives inflation (energy, services, food, goods), figures at their highest or lowest in years, next releases and news
   - News: releases from the ECB, Eurostat, Insee and the Fed, from their own public feeds, by source and topic
   - Calendar and surprises: what the ECB expects before each inflation and GDP release, and the gap with the published figure over the last 12 months
+  - Central banks: policy rates of 16 central banks (last move, change over 1 year, 10-year chart against the ECB), and how the 2-year and 10-year yields moved on each ECB decision day since July 2022, next to an ordinary day
   - Map of Europe: inflation, unemployment, GDP, public debt and balance for the 27 EU countries, date by date over 10 years
   - Inflation simulator: a yearly pace for each component, inflation month by month until the end of next year, next to the ECB's quarterly path and its scenarios
   - Heatmap and country sheets: 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; sheets with every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
@@ -95,7 +96,7 @@ Glaux then opens its panel with a short welcome screen. If its icon is not visib
 
 - No account, no analytics, no tracking.
 - Glaux only connects to the ECB (data portal and key rates page), to Eurostat (both every 6 hours, and again after a scheduled release) and to GitHub (every 6 hours, to check whether a new version exists and to read the ECB, inflation and GDP release calendar).
-- Only if you open the matching screen of the Glaux window, it also connects to Insee and the Federal Reserve (news feeds). Clicking a headline opens the original page in your browser.
+- Only if you open the matching screen of the Glaux window, it also connects to Insee and the Federal Reserve (news feeds) and to the Bank for International Settlements (central bank rates). Clicking a headline opens the original page in your browser.
 - Only if you show the United States section, it also connects to the Federal Reserve Bank of New York (Fed rate) and the US Bureau of Labor Statistics (inflation, unemployment), at most every 2 hours.
 - Data and settings stay on your computer.
 

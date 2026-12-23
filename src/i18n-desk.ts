@@ -7,6 +7,7 @@ const fr = {
     today: "Aujourd'hui",
     press: "Actualités",
     calendar: "Calendrier et surprises",
+    banks: "Banques centrales",
     europe: "Carte d'Europe",
     simulator: "Simulateur d'inflation",
     map: "Tableau de conjoncture",
@@ -116,6 +117,55 @@ const fr = {
     "La BCE prévoit une moyenne par trimestre. L'attendu d'un mois est ce qu'il faut pour la tenir, une fois retirés les mois déjà publiés, avec la dernière édition des projections parue avant le chiffre. Ce calcul est celui de Glaux ; un écart de 0,1 point peut venir des arrondis.",
   edition: (date: string) => `Dernière édition : ${date}`,
 
+  // Banques centrales
+  banks: {
+    XM: "BCE", US: "Fed (États-Unis)", GB: "Royaume-Uni", JP: "Japon", CH: "Suisse", CA: "Canada", AU: "Australie",
+    SE: "Suède", NO: "Norvège", DK: "Danemark", PL: "Pologne", CZ: "Tchéquie", HU: "Hongrie", CN: "Chine", IN: "Inde",
+    BR: "Brésil",
+  } as Record<string, string>,
+  bankRates: {
+    XM: "Taux de dépôt",
+    US: "Taux des fonds fédéraux, borne haute",
+    GB: "Taux de la Banque d'Angleterre",
+    JP: "Taux au jour le jour visé par la Banque du Japon",
+    CH: "Taux directeur de la BNS",
+    CA: "Taux cible de la Banque du Canada",
+    AU: "Taux cible de la Banque d'Australie",
+    SE: "Taux directeur de la Riksbank",
+    NO: "Taux directeur de la Norges Bank",
+    DK: "Certificats de dépôt de la Banque du Danemark",
+    PL: "Taux de référence de la Banque de Pologne",
+    CZ: "Taux repo à 2 semaines",
+    HU: "Taux de base de la Banque de Hongrie",
+    CN: "Taux préférentiel des prêts à 1 an",
+    IN: "Taux repo de la Banque de réserve de l'Inde",
+    BR: "Taux Selic visé",
+  } as Record<string, string>,
+  banksTitle: (up: number, down: number, all: number) =>
+    up === 0 && down === 0
+      ? `Aucune des ${all} banques centrales suivies n'a changé son taux en trois mois.`
+      : up === 0
+        ? `En trois mois, ${down} banques centrales sur ${all} ont baissé leur taux, aucune ne l'a relevé.`
+        : `En trois mois, ${up} banques centrales sur ${all} ont relevé leur taux, ${down === 0 ? "aucune ne l'a baissé" : down === 1 ? "une seule l'a baissé" : `${down} l'ont baissé`}.`,
+  banksSub: (date: string, change: number, move: string, usual: string) =>
+    `Le ${date}, la BCE a ${change > 0 ? `relevé le sien de ${change} pb` : change < 0 ? `baissé le sien de ${-change} pb` : "laissé le sien inchangé"} : le taux à 2 ans a bougé de ${move} pb ce jour-là, contre ${usual} un jour ordinaire.`,
+  banksHead: ["Banque centrale", "Taux", "Dernier geste", "En vigueur depuis", "Sur 1 an, points"],
+  banksNote: "Source : Banque des règlements internationaux, sauf la BCE. Clique sur une ligne pour voir 10 ans.",
+  banksMissing: "La Banque des règlements internationaux n'a pas répondu : seule la BCE est affichée. Réessaie avec le bouton ↻.",
+  dataUntil: (date: string) => `au ${date}`,
+  ecbDashed: "BCE en pointillés",
+  reactionsTitle: "Réaction aux décisions de la BCE",
+  maturities: { two: "Taux à 2 ans", ten: "Taux à 10 ans" } as Record<string, string>,
+  decisions: ["Taux relevé", "Taux inchangé", "Taux baissé"],
+  rateDecision: (change: number) => (change > 0 ? `taux relevé de ${change} pb` : change < 0 ? `taux baissé de ${-change} pb` : "taux inchangé"),
+  rateUnknown: "taux pas encore connu",
+  reactionReadout: (date: string, decision: string, maturity: string, move: string) => `${date} : ${decision}. ${maturity} : ${move}`,
+  basisPoints: (value: string) => `${value} pb`,
+  ordinaryBand: (value: string) => `Jour ordinaire : ± ${value} pb`,
+  reactionScore: (decision: string, ordinary: string, count: number) =>
+    `Mouvement moyen : ${decision} pb les ${count} jours de décision, ${ordinary} pb les autres jours. Taux des États notés AAA, de la veille au soir au soir même : les autres nouvelles du jour comptent aussi.`,
+  banksSource: "Sources : Banque des règlements internationaux, BCE ; calculs Glaux",
+
   // Carte d'Europe
   europe: {
     hicp: "Inflation",
@@ -194,6 +244,7 @@ const fr = {
   sourcesRows: [
     ["Eurostat", "Inflation, chômage, PIB, industrie, ventes, dette, déficit, enquêtes de la Commission", "Office statistique de l'Union européenne"],
     ["BCE", "Taux directeurs, taux de marché, monnaie, crédit, change, projections", "Banque centrale, producteur des données"],
+    ["Banque des règlements internationaux", "Taux directeurs de 15 banques centrales hors zone euro", "Institution des banques centrales, d'après leurs données"],
     ["Commission européenne", "Chômage d'équilibre, pour la règle de Taylor", "Estimation, pas une mesure"],
     ["Fed de New York, BLS", "Taux, inflation et chômage américains", "Producteurs officiels aux États-Unis"],
     ["BCE, Eurostat, Insee, Fed", "Actualités : titre, date et lien", "Flux publics des institutions elles-mêmes"],
@@ -220,6 +271,7 @@ const en: Texts = {
     today: "Today",
     press: "News",
     calendar: "Calendar and surprises",
+    banks: "Central banks",
     europe: "Map of Europe",
     simulator: "Inflation simulator",
     map: "Heatmap",
@@ -319,6 +371,54 @@ const en: Texts = {
     "The ECB projects quarterly averages. A month's expected figure is what it takes to reach that average once published months are taken out, using the last projections released before the figure. This is Glaux's own calculation; a 0.1-point gap can come from rounding.",
   edition: (date) => `Latest edition: ${date}`,
 
+  banks: {
+    XM: "ECB", US: "Fed (United States)", GB: "United Kingdom", JP: "Japan", CH: "Switzerland", CA: "Canada", AU: "Australia",
+    SE: "Sweden", NO: "Norway", DK: "Denmark", PL: "Poland", CZ: "Czechia", HU: "Hungary", CN: "China", IN: "India",
+    BR: "Brazil",
+  },
+  bankRates: {
+    XM: "Deposit rate",
+    US: "Federal funds rate, upper limit",
+    GB: "Bank Rate",
+    JP: "Overnight rate targeted by the Bank of Japan",
+    CH: "SNB policy rate",
+    CA: "Bank of Canada target rate",
+    AU: "Reserve Bank of Australia cash rate target",
+    SE: "Riksbank policy rate",
+    NO: "Norges Bank policy rate",
+    DK: "Danmarks Nationalbank certificates of deposit",
+    PL: "National Bank of Poland reference rate",
+    CZ: "2-week repo rate",
+    HU: "Magyar Nemzeti Bank base rate",
+    CN: "1-year loan prime rate",
+    IN: "Reserve Bank of India repo rate",
+    BR: "Selic target rate",
+  },
+  banksTitle: (up, down, all) =>
+    up === 0 && down === 0
+      ? `None of the ${all} central banks covered has changed its rate in three months.`
+      : up === 0
+        ? `In three months, ${down} of ${all} central banks have cut their rate and none has raised it.`
+        : `In three months, ${up} of ${all} central banks have raised their rate, ${down === 0 ? "none has cut it" : down === 1 ? "only one has cut it" : `${down} have cut it`}.`,
+  banksSub: (date, change, move, usual) =>
+    `On ${date}, the ECB ${change > 0 ? `raised its rate by ${change} bp` : change < 0 ? `cut its rate by ${-change} bp` : "left its rate unchanged"}: the 2-year yield moved ${move} bp that day, against ${usual} on an ordinary day.`,
+  banksHead: ["Central bank", "Rate", "Last move", "In force since", "Over 1 year, points"],
+  banksNote: "Source: Bank for International Settlements, except the ECB. Click a row to see 10 years.",
+  banksMissing: "The Bank for International Settlements did not answer: only the ECB is shown. Try again with the ↻ button.",
+  dataUntil: (date) => `as of ${date}`,
+  ecbDashed: "ECB dashed",
+  reactionsTitle: "Reaction to ECB decisions",
+  maturities: { two: "2-year yield", ten: "10-year yield" },
+  decisions: ["Rate raised", "Rate unchanged", "Rate cut"],
+  rateDecision: (change) => (change > 0 ? `rate raised by ${change} bp` : change < 0 ? `rate cut by ${-change} bp` : "rate unchanged"),
+  rateUnknown: "rate not known yet",
+  reactionReadout: (date, decision, maturity, move) => `${date}: ${decision}. ${maturity}: ${move}`,
+  basisPoints: (value) => `${value} bp`,
+  ordinaryBand: (value) => `Ordinary day: ± ${value} bp`,
+  reactionScore: (decision, ordinary, count) =>
+    `Average move: ${decision} bp on the ${count} decision days, ${ordinary} bp on other days. AAA-rated government yields, from the previous evening to that evening: other news of the day counts too.`,
+  banksSource: "Sources: Bank for International Settlements, ECB; Glaux calculations",
+
   europe: { hicp: "Inflation", unemployment: "Unemployment", gdp_yoy: "GDP, 1 year", debt: "Public debt", deficit: "Public balance" },
   europeTitle: {
     hicp: (when, low, high) => `${when}, inflation ranges from ${low} to ${high}.`,
@@ -382,6 +482,7 @@ const en: Texts = {
   sourcesRows: [
     ["Eurostat", "Inflation, unemployment, GDP, industry, retail, debt, deficit, Commission surveys", "Statistical office of the European Union"],
     ["ECB", "Policy rates, market rates, money, credit, exchange rates, projections", "Central bank, producer of the data"],
+    ["Bank for International Settlements", "Policy rates of 15 central banks outside the euro area", "Institution of the central banks, from their own data"],
     ["European Commission", "Equilibrium unemployment, for the Taylor rule", "An estimate, not a measurement"],
     ["New York Fed, BLS", "US rates, inflation and unemployment", "Official US producers"],
     ["ECB, Eurostat, Insee, Fed", "News: title, date and link", "Public feeds from the institutions themselves"],

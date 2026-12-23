@@ -1,10 +1,11 @@
 // Exports de la fenêtre « Conjoncture », dessinés en canvas :
 // - carte de conjoncture : image paysage (PNG) ;
-// - journal de prévisions, règle de Taylor, carte d'Europe, simulateur : images paysage (PNG) ;
+// - journal de prévisions, règle de Taylor, carte d'Europe, banques centrales, simulateur : images paysage (PNG) ;
 // - fiche pays : page A4 (JPEG, mise en PDF par Rust ; PNG pour « Copier »).
 
-import { COLORS, drawChartOnCanvas, type ChartSeries } from "./chart";
+import { COLORS, drawChartOnCanvas, niceScale, type ChartSeries } from "./chart";
 import { SANS, encode, fitText, savePdfPages, wrap, type Encoding } from "./export";
+import { formatNumber } from "./format";
 import { locale, t } from "./i18n";
 import type { Display } from "./indicators";
 import { PART_COLORS, drawStacked, type Stacked } from "./stacked";
@@ -353,6 +354,105 @@ export async function renderEuropeImage(image: EuropeImage): Promise<Uint8Array>
     ctx.font = `12px ${SANS}`;
     ctx.fillText(key.name, x, y + 26);
   });
+  drawSources(ctx, image.source, left, right, height - 16, 12);
+  return encode(canvas, "png");
+}
+
+// ---------- Banques centrales ----------
+
+export type BanksImage = {
+  title: string;
+  note: string;
+  head: string[];
+  rows: { cells: string[]; color: string }[];
+  chartTitle: string;
+  chartNote: string;
+  bars: { date: number; value: number; color: string }[];
+  /** Mouvement d'un jour ordinaire, dans les deux sens. */
+  ordinary: number;
+  legend: { name: string; color: string }[];
+  band: string;
+  score: string;
+  source: string;
+};
+
+export async function renderBanksImage(image: BanksImage): Promise<Uint8Array> {
+  const [width, height, left, right] = [1200, 760, 48, 1152];
+  const { canvas, ctx } = canvasOf(width, height, 2);
+  drawBrand(ctx, left, right, 46, 28);
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 25px ${SANS}`;
+  ctx.fillText(fitText(ctx, image.title, right - left), left, 102);
+  ctx.fillStyle = COLORS.doux;
+  ctx.font = `15px ${SANS}`;
+  ctx.fillText(fitText(ctx, image.note, right - left), left, 129);
+
+  // Tableau : bord droit de chaque colonne (gauche pour le nom).
+  const columns = [left, left + 196, left + 286, left + 412, left + 520];
+  const top = 172;
+  ctx.font = `12px ${SANS}`;
+  image.head.forEach((name, k) => {
+    ctx.textAlign = k === 0 ? "left" : "right";
+    ctx.fillText(name, columns[k], top);
+  });
+  const step = (height - 74 - top) / image.rows.length;
+  image.rows.forEach(({ cells, color }, i) => {
+    const y = top + 14 + i * step;
+    ctx.fillStyle = COLORS.trait;
+    ctx.fillRect(left, y - 5, columns[4] - left, 1);
+    const base = y + step / 2;
+    cells.forEach((cell, k) => {
+      ctx.textAlign = k === 0 ? "left" : "right";
+      ctx.fillStyle = k < 2 ? COLORS.texte : COLORS.doux;
+      ctx.font = `${k === 1 ? "600 " : ""}15px ${SANS}`;
+      ctx.fillText(cell, columns[k], base);
+      if (k !== 2) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(columns[2] - ctx.measureText(cell).width - 18, base - 10, 10, 10);
+    });
+  });
+
+  // Réactions : une barre par réunion, sur la bande d'un jour ordinaire.
+  const [x0, x1, y0, y1] = [left + 572, right - 34, 232, height - 176];
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 18px ${SANS}`;
+  ctx.fillText(image.chartTitle, x0, top + 2);
+  ctx.fillStyle = COLORS.doux;
+  ctx.font = `14px ${SANS}`;
+  ctx.fillText(image.chartNote, x0, top + 26);
+  const scale = niceScale([...image.bars.map((b) => b.value), 0, image.ordinary, -image.ordinary], 0, 5);
+  const y = (v: number) => y0 + ((scale.hi - v) / (scale.hi - scale.lo)) * (y1 - y0);
+  ctx.fillStyle = COLORS.creux;
+  ctx.fillRect(x0, y(image.ordinary), x1 - x0, y(-image.ordinary) - y(image.ordinary));
+  ctx.font = `13px ${SANS}`;
+  for (const tick of scale.ticks) {
+    ctx.fillStyle = tick === 0 ? COLORS.gris : COLORS.trait;
+    ctx.fillRect(x0, y(tick), x1 - x0, 1);
+    ctx.fillStyle = COLORS.doux;
+    ctx.fillText(formatNumber(tick, 0, true), x1 + 8, y(tick) + 4);
+  }
+  const band = (x1 - x0) / image.bars.length;
+  image.bars.forEach((bar, i) => {
+    const x = x0 + (i + 0.18) * band;
+    const [a, b] = [y(Math.max(0, bar.value)), y(Math.min(0, bar.value))];
+    ctx.fillStyle = bar.color;
+    ctx.fillRect(x, a, band * 0.64, Math.max(1.5, b - a));
+    if (bar.date !== image.bars[i - 1]?.date && i + 2 < image.bars.length) {
+      ctx.fillStyle = COLORS.doux;
+      ctx.fillText(String(bar.date), x, y1 + 20);
+    }
+  });
+  let x = x0;
+  for (const { name, color } of [...image.legend, { name: image.band, color: COLORS.creux }]) {
+    ctx.fillStyle = color;
+    ctx.fillRect(x, y1 + 38, 11, 11);
+    ctx.fillStyle = COLORS.doux;
+    ctx.fillText(name, x + 17, y1 + 48);
+    x += ctx.measureText(name).width + 33;
+  }
+  wrap(ctx, image.score, right - x0, 3).forEach((line, k) => ctx.fillText(line, x0, y1 + 78 + k * 18));
   drawSources(ctx, image.source, left, right, height - 16, 12);
   return encode(canvas, "png");
 }

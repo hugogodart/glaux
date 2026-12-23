@@ -21,11 +21,13 @@ use crate::agenda::{self, agenda_view, due_reminders, AgendaView, Calendar};
 use crate::alerts::{
     announced_rate_alert, new_gdp_alert, new_inflation_alert, rate_change_alert, Alert,
 };
+use crate::central_banks::{self, Bank, BanksView};
 use crate::conjuncture::{self, MapView, News, NewsKind, SheetView};
 use crate::data::{
     history, parse_period, real_rate, sparkline, spread, summarize, with_extremes, Frequency,
     Observation, Summary,
 };
+use crate::desk_data::Dated;
 use crate::ecb::{self, COUNTRIES, SERIES};
 use crate::eurostat::{self, EUROSTAT};
 use crate::forecasts::{self, ForecastSet};
@@ -427,6 +429,7 @@ pub fn export_name(id: &str) -> Option<&'static str> {
             "taylor",
             "europe",
             "simulator",
+            "banks",
         ])
         .find(|known| *known == id)
 }
@@ -1421,6 +1424,40 @@ impl Store {
             today,
             series,
         ))
+    }
+
+    /// Écran « Banques centrales » : `world`, les taux reçus de la BRI (None : pas encore, ou
+    /// injoignable). `complete` : télécharge d'abord 10 ans de taux de dépôt s'ils manquent.
+    pub fn banks(
+        &self,
+        world: Option<Dated<Vec<Bank>>>,
+        complete: bool,
+    ) -> Result<BanksView, String> {
+        if complete {
+            self.complete_sources(vec!["deposit_rate"], true);
+        }
+        let merged = self.merged(["deposit_rate", "yc_2y", "yc_10y"].into_iter())?;
+        let deposit = cached(&merged, "deposit_rate");
+        let announced = {
+            let cache = self.cache.lock().map_err(|_| "cache indisponible")?;
+            cache.announced.clone()
+        };
+        let pending = key_rates::pending(announced.as_ref(), deposit);
+        let (at, world) = world.map_or((None, Vec::new()), |w| (Some(w.at), w.data));
+        Ok(BanksView {
+            at,
+            banks: central_banks::ecb(deposit, pending)
+                .into_iter()
+                .chain(world)
+                .collect(),
+            reactions: central_banks::reactions(
+                &self.calendar(),
+                deposit,
+                announced.as_ref(),
+                cached(&merged, "yc_2y"),
+                cached(&merged, "yc_10y"),
+            ),
+        })
     }
 
     /// Dernier mois d'inflation connu (« 2026-11 »).

@@ -9,6 +9,7 @@
 
 mod agenda;
 mod alerts;
+mod central_banks;
 mod components;
 mod conjuncture;
 mod data;
@@ -540,6 +541,20 @@ async fn get_outlook(app: AppHandle, refresh: bool) -> Result<projections::Outlo
         let today = chrono::Local::now().date_naive();
         let editions = app.state::<DeskData>().projections(refresh, today);
         app.state::<Store>().outlook(editions, today)
+    })
+    .await
+}
+
+/// Taux des banques centrales et réaction du marché aux décisions de la BCE. BRI injoignable : la
+/// BCE seule, plutôt qu'un écran vide.
+#[tauri::command]
+async fn get_banks(app: AppHandle, refresh: bool) -> Result<central_banks::BanksView, String> {
+    in_background(app, move |app| {
+        let world = app.state::<DeskData>().banks(refresh).unwrap_or_else(|e| {
+            eprintln!("Banques centrales : {e}");
+            None
+        });
+        app.state::<Store>().banks(world, refresh)
     })
     .await
 }
@@ -1284,6 +1299,7 @@ fn main() {
             get_today,
             get_press,
             get_europe,
+            get_banks,
             get_components,
             get_outlook,
             open_article,

@@ -3,8 +3,8 @@
 // - carte de conjoncture (13 mois, couleur selon le rang sur 10 ans), courbe de la ligne
 //   choisie, prochains rendez-vous et « Quoi de neuf » ;
 // - fiche pays : l'essentiel en phrases, tableau comparé, quatre courbes ; PDF A4.
-// Les autres écrans ont chacun leur fichier : desk-today, desk-press, desk-calendar, desk-europe,
-// desk-simulator, desk-taylor, desk-journal, desk-sources.
+// Les autres écrans ont chacun leur fichier : desk-today, desk-press, desk-calendar, desk-banks,
+// desk-europe, desk-simulator, desk-taylor, desk-journal, desk-sources.
 // Rust calcule (conjuncture.rs) ; ici, seulement de l'affichage.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -12,6 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import { formatCountdown, formatEventDate, upcomingEvents } from "./agenda";
 import { COLORS, renderDetailChart, type ChartSeries } from "./chart";
+import { banksPng, loadBanks, resizeBanks, setupBanks } from "./desk-banks";
 import { loadCalendar, resizeCalendar, setupCalendar } from "./desk-calendar";
 import { europePng, loadEurope, resizeEurope, setupEurope } from "./desk-europe";
 import { renderMapImage, renderSheetPage, saveSheetPdf, type MapImage, type SheetPage } from "./desk-export";
@@ -19,7 +20,7 @@ import { setHeading, showScreen } from "./desk-heading";
 import { journalPng, loadJournal, setupJournal } from "./desk-journal";
 import { loadPress, setupPress } from "./desk-press";
 import { loadSimulator, resizeSimulator, setupSimulator, simulatorPng } from "./desk-simulator";
-import { components, europe, outlook, press } from "./desk-source";
+import { banks, components, europe, outlook, press } from "./desk-source";
 import { loadSources } from "./desk-sources";
 import { loadTaylor, renderTaylorChart, setupTaylor, taylorPng } from "./desk-taylor";
 import { loadToday, refreshTodayPress, resizeToday, setupToday } from "./desk-today";
@@ -56,11 +57,11 @@ import { setTheme, setupTheme, theme, type Theme } from "./theme";
 import { setupTooltips } from "./tooltip";
 import type { DashboardView, MapCell, MapRow, MapView, News, Observation, SheetRow, SheetView } from "./types";
 
-/** Écrans, dans l'ordre du menu et des raccourcis (⌘1 à ⌘9, puis ⌘0). */
-const TABS = ["today", "press", "calendar", "europe", "simulator", "map", "sheet", "taylor", "journal", "sources"] as const;
+/** Écrans, dans l'ordre du menu et des raccourcis (⌘1 à ⌘9, puis ⌘0 ; le dernier n'en a pas). */
+const TABS = ["today", "press", "calendar", "banks", "europe", "simulator", "map", "sheet", "taylor", "journal", "sources"] as const;
 type Tab = (typeof TABS)[number];
 /** Écrans qui s'exportent en image (la fiche : en PDF). */
-const EXPORTED: Tab[] = ["europe", "simulator", "map", "sheet", "taylor", "journal"];
+const EXPORTED: Tab[] = ["banks", "europe", "simulator", "map", "sheet", "taylor", "journal"];
 
 // ---------- État ----------
 
@@ -837,8 +838,8 @@ async function runExport(action: "copy" | "save"): Promise<void> {
       const png = await renderMapImage(image);
       if (action === "copy") await copyPng(png);
       else await savePng(png, "map", "landscape");
-    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator") {
-      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng }[tab];
+    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks") {
+      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng }[tab];
       const png = await draw();
       if (!png) throw new Error(tab === "journal" ? strings.journalEmpty : strings.mapEmpty);
       if (action === "copy") await copyPng(png);
@@ -920,7 +921,7 @@ function renderTexts(): void {
       const button = el("button", "", td().screens[name]);
       button.type = "button";
       button.dataset.tab = name;
-      button.setAttribute("data-tooltip", keys(String((k + 1) % 10)));
+      if (k < 10) button.setAttribute("data-tooltip", keys(String((k + 1) % 10)));
       return button;
     }),
   );
@@ -981,6 +982,7 @@ function refreshView(): void {
     today: loadToday,
     press: loadPress,
     calendar: loadCalendar,
+    banks: loadBanks,
     europe: loadEurope,
     simulator: loadSimulator,
     map: loadMap,
@@ -1023,7 +1025,7 @@ function render(view: DashboardView): void {
 
 function refreshNow(): void {
   // Actualités et données de l'écran affiché : Rust ne redemande que ce qui a vieilli.
-  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], europe: [europe], simulator: [components] };
+  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe], simulator: [components] };
   for (const source of own[tab as keyof typeof own] ?? []) void source.load(() => undefined, true).then(refreshView);
   invoke("refresh_now").catch((err) => console.error("Actualisation impossible :", err));
 }
@@ -1111,6 +1113,7 @@ function listenToUser(): void {
       const resize: Partial<Record<Tab, () => unknown>> = {
         today: resizeToday,
         calendar: resizeCalendar,
+        banks: resizeBanks,
         europe: resizeEurope,
         simulator: resizeSimulator,
         map: renderFocus,
@@ -1157,6 +1160,7 @@ async function start(): Promise<void> {
   setupToday(rowDisplay, () => dashboard, openTab);
   setupPress();
   setupCalendar(() => dashboard);
+  setupBanks();
   setupEurope();
   setupSimulator(() => dashboard);
   listenToUser();

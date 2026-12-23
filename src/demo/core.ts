@@ -5,6 +5,7 @@
 import { parsePeriod } from "../format";
 import type {
   Article,
+  BanksView,
   ComponentsView,
   DashboardView,
   Dated,
@@ -34,6 +35,7 @@ type DemoData = {
   today?: TodayView;
   press?: Dated<Article[]> | null;
   europe?: Dated<EuropeView> | null;
+  banks?: BanksView | null;
   components?: Dated<ComponentsView> | null;
   outlook?: OutlookView;
   /** Série mensuelle : tout l'historique ; série quotidienne : une liste par période. */
@@ -123,6 +125,8 @@ async function answer(command: string, args: Args, body: Uint8Array | null, head
       return demo.press ?? null;
     case "get_europe":
       return demo.europe ?? null;
+    case "get_banks":
+      return demo.banks ?? null;
     case "get_components":
       return demo.components ?? null;
     case "get_outlook":

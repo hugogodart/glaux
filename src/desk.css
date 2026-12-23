@@ -1301,6 +1301,102 @@ button.aside__item {
   fill: var(--texte);
 }
 
+/* ---------- Banques centrales ---------- */
+
+.banks {
+  display: grid;
+  grid-template-columns: minmax(430px, 1fr) minmax(0, 1.15fr);
+  gap: 24px 36px;
+  height: 100%;
+}
+
+.banks[hidden] {
+  display: none;
+}
+
+.banks__table {
+  font-size: 13px;
+}
+
+.banks__table tr[data-code] {
+  cursor: pointer;
+}
+
+.banks__table tr[data-code]:hover {
+  background: var(--creux);
+}
+
+.banks__table tr.is-selected th,
+.banks__table tr.is-selected td {
+  border-bottom-color: var(--texte);
+}
+
+.banks__table tr.is-selected .banks__name {
+  font-weight: 700;
+}
+
+.banks__name {
+  padding: 0;
+  font: inherit;
+  color: var(--texte);
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.banks__right {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.banks__right .figure {
+  flex: 1 1 220px;
+  min-height: 230px;
+}
+
+.banks__right #banks-reactions-block {
+  flex-grow: 1.25;
+  min-height: 290px;
+}
+
+.banks__right .head {
+  align-items: center;
+}
+
+.banks__readout {
+  margin-top: 6px;
+  text-align: left;
+  color: var(--texte);
+}
+
+.banks__band {
+  fill: var(--creux);
+}
+
+.banks__zero {
+  stroke: var(--gris);
+}
+
+.key--band::before {
+  background: var(--creux);
+  outline: 1px solid var(--trait);
+}
+
+@media (max-width: 1130px) {
+  .banks {
+    grid-template-columns: minmax(0, 1fr);
+    height: auto;
+  }
+
+  .banks__right .figure {
+    flex: none;
+    height: 290px;
+  }
+}
+
 /* ---------- Carte d'Europe ---------- */
 
 .europe {

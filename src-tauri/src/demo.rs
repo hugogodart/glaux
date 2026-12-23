@@ -138,6 +138,7 @@ fn build(
         "today": today_view,
         "press": desk.press(complete)?,
         "europe": desk.europe(complete)?,
+        "banks": store.banks(desk.banks(complete)?, complete)?,
         "components": desk.components(complete, store.latest_inflation().as_deref())?,
         "outlook": store.outlook(desk.projections(complete, today), today)?,
         "histories": histories,
