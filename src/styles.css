@@ -1,17 +1,50 @@
-/* Identité visuelle de Glaux : bleu nuit, blanc cassé, accent or
-   (même palette que la note macro). */
+/* Identité visuelle de Glaux (v2.0). Une règle : l'interface est en noir, blanc et gris ; seules
+   les données sont en couleur. Deux versions, choisies dans la fenêtre (src/theme.ts). */
+@font-face {
+  /* Archivo, d'Omnibus-Type, licence libre OFL (src/fonts/LICENCE-Archivo.txt). */
+  font-family: Archivo;
+  src: url("./fonts/archivo.woff2") format("woff2");
+  font-weight: 100 900;
+  font-stretch: 62% 125%;
+}
+
 :root {
-  --nuit: #0e1a2b;
-  --nuit-clair: #16263d;
-  --ligne: #22344f;
-  --creme: #f5f1e8;
-  --creme-doux: #b9b4a8;
-  --or: #c9a24a;
+  --sol: #1e2124;
+  --creux: #272b2f;
+  --trait: #383d42;
+  --texte: #eceef0;
+  --doux: #a4abb2;
+  /* Élément choisi, courbe principale : la couleur du texte. */
+  --accent: #eceef0;
+  --gris: #7b828a;
+  /* Données. L'ordre d'empilement (énergie, services, alimentation, biens) garde les couleurs
+     voisines distinctes, y compris pour un daltonien : contrôlé pour les deux versions. */
+  --energie: #e06a3b;
+  --services: #4a90d9;
+  --aliments: #b8901f;
+  --biens: #17a08a;
+  --extreme: #e0568f;
 
   color-scheme: dark;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
+  font-family: Archivo, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif;
   font-size: 14px;
   -webkit-font-smoothing: antialiased;
+}
+
+:root[data-theme="light"] {
+  --sol: #ffffff;
+  --creux: #f1f3f4;
+  --trait: #d9dde0;
+  --texte: #15181b;
+  --doux: #5a6168;
+  --accent: #15181b;
+  --gris: #8a9198;
+  --energie: #c9502a;
+  --services: #2f74c9;
+  --aliments: #a87900;
+  --biens: #0f8a72;
+  --extreme: #c2306b;
+  color-scheme: light;
 }
 
 /* L'attribut hidden l'emporte toujours sur les display: flex des composants. */
@@ -28,8 +61,8 @@
 html,
 body {
   height: 100%;
-  background: var(--nuit);
-  color: var(--creme);
+  background: var(--sol);
+  color: var(--texte);
   /* Un panneau de barre des menus ne se sélectionne pas comme une page web. */
   user-select: none;
   -webkit-user-select: none;
@@ -41,7 +74,7 @@ body {
   display: flex;
   flex-direction: column;
   height: 100%;
-  border: 1px solid var(--ligne);
+  border: 1px solid var(--trait);
 }
 
 .panel__header {
@@ -49,7 +82,7 @@ body {
   align-items: baseline;
   justify-content: space-between;
   padding: 16px 18px 12px;
-  border-bottom: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--trait);
   /* Poignée de déplacement du panneau : pas de sélection de texte en glissant. */
   -webkit-user-select: none;
   user-select: none;
@@ -62,24 +95,23 @@ body {
 }
 
 .brand__name {
-  font-family: "Iowan Old Style", Georgia, "Times New Roman", serif;
+  font-stretch: 112%;
   font-size: 20px;
   font-weight: 600;
-  letter-spacing: 0.02em;
-  color: var(--or);
+  color: var(--accent);
 }
 
 .brand__tagline,
 .panel__date {
   font-size: 12px;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 /* ---------- Agenda ---------- */
 
 .agenda {
   display: flex;
-  border-bottom: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--trait);
 }
 
 .agenda[hidden] {
@@ -102,19 +134,17 @@ body {
 }
 
 .agenda__item + .agenda__item {
-  border-left: 1px solid var(--ligne);
+  border-left: 1px solid var(--trait);
 }
 
 .agenda__item:hover {
-  background: var(--nuit-clair);
+  background: var(--creux);
 }
 
 .agenda__label {
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .agenda__when {
@@ -127,7 +157,7 @@ body {
 
 /* Aujourd'hui ou demain : mis en avant. */
 .agenda__item.is-soon .agenda__when {
-  color: var(--or);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -144,7 +174,7 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding: 9px 18px;
-  border-bottom: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--trait);
 }
 
 .indicator {
@@ -154,16 +184,14 @@ body {
 /* Intertitre « Calculés par Glaux » avant le taux réel et la pente. */
 .indicators__section {
   padding: 10px 18px 4px;
-  font-size: 10.5px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--or);
-  border-bottom: 1px solid var(--ligne);
+  color: var(--texte);
+  border-bottom: 1px solid var(--trait);
 }
 
 .indicator:hover {
-  background: var(--nuit-clair);
+  background: var(--creux);
 }
 
 /* Deux lignes par indicateur : nom + date à gauche, valeur + variation à droite. */
@@ -216,15 +244,14 @@ body {
 .group-cell__code {
   font-size: 10px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  color: var(--serie, var(--or));
+  color: var(--serie, var(--accent));
 }
 
 .group-cell__value {
   font-variant-numeric: tabular-nums;
   font-size: 15px;
   font-weight: 600;
-  color: var(--creme);
+  color: var(--texte);
 }
 
 /* Vue détail d'un groupe : légende avec la dernière valeur de chaque courbe. */
@@ -239,7 +266,7 @@ body {
   align-items: baseline;
   gap: 6px;
   font-size: 12px;
-  color: var(--creme-doux);
+  color: var(--doux);
   font-variant-numeric: tabular-nums;
 }
 
@@ -248,20 +275,20 @@ body {
   width: 8px;
   height: 8px;
   border-radius: 50%;
-  background: var(--serie, var(--or));
+  background: var(--serie, var(--accent));
   align-self: center;
 }
 
 .legend-item__value {
   font-size: 15px;
   font-weight: 700;
-  color: var(--creme);
+  color: var(--texte);
 }
 
 /* Mois de la dernière donnée, quand les deux séries comparées n'en sont pas au même. */
 .legend-item__date {
   font-size: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 /* Zone euro en pointillés (indicateur affiché pour un pays) : un tiret à la place du point. */
@@ -270,7 +297,7 @@ body {
   height: 0;
   border-radius: 0;
   background: none;
-  border-top: 2px dashed var(--serie, var(--creme));
+  border-top: 2px dashed var(--serie, var(--texte));
 }
 
 /* Mini-courbe d'un an, entre le nom et la valeur. */
@@ -281,14 +308,14 @@ body {
 
 .spark__line {
   fill: none;
-  stroke: var(--or);
+  stroke: var(--accent);
   stroke-width: 1.5;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
 .spark__dot {
-  fill: var(--or);
+  fill: var(--accent);
 }
 
 .indicator__right {
@@ -304,19 +331,19 @@ body {
   font-variant-numeric: tabular-nums;
   font-size: 15px;
   font-weight: 600;
-  color: var(--creme);
+  color: var(--texte);
 }
 
 .indicator__sub {
   font-size: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
 /* Taux de dépôt déjà décidé par la BCE, avant son entrée en vigueur. */
 .indicator__sub--gold {
-  color: var(--or);
+  color: var(--accent);
 }
 
 .panel__actions {
@@ -329,7 +356,7 @@ body {
 .icon-button {
   font-size: 15px;
   line-height: 1;
-  color: var(--creme-doux);
+  color: var(--doux);
   background: none;
   border: none;
   padding: 2px;
@@ -338,7 +365,7 @@ body {
 
 .icon-button:hover,
 .icon-button:focus-visible {
-  color: var(--or);
+  color: var(--accent);
   outline: none;
 }
 
@@ -367,17 +394,17 @@ body {
 
 /* Icône « réglages » : les curseurs masquent la ligne qu'ils recouvrent. */
 .icon-button .knob {
-  fill: var(--nuit);
+  fill: var(--sol);
 }
 
-/* Écran « Indicateurs affichés » ouvert : son icône reste en or. */
+/* Écran « Indicateurs affichés » ouvert : son icône reste en évidence. */
 .icon-button.is-active {
-  color: var(--or);
+  color: var(--accent);
 }
 
-/* Export Excel en cours : l'icône pulse en or. */
+/* Export Excel en cours : l'icône pulse en évidence. */
 .icon-button.is-busy {
-  color: var(--or);
+  color: var(--accent);
   animation: pulse 0.9s ease-in-out infinite alternate;
 }
 
@@ -388,7 +415,7 @@ body {
 }
 
 .icon-button.is-spinning {
-  color: var(--or);
+  color: var(--accent);
   animation: spin 0.9s linear infinite;
 }
 
@@ -405,7 +432,7 @@ body {
   gap: 8px;
   padding: 10px 18px;
   font-size: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .panel__footer-actions {
@@ -422,19 +449,19 @@ body {
   text-overflow: ellipsis;
 }
 
-/* « Alertes : non » : atténué. « Alertes : bloquées » (refus de macOS) : en or. */
+/* « Alertes : non » : atténué. « Alertes : bloquées » (refus de macOS) : en évidence. */
 .link-button.is-off {
   opacity: 0.6;
 }
 
 .link-button.is-blocked {
-  color: var(--or);
+  color: var(--accent);
 }
 
 /* Bouton discret, style lien (ex. « Quitter » en bas du panneau). */
 .link-button {
   font: inherit;
-  color: var(--creme-doux);
+  color: var(--doux);
   background: none;
   border: none;
   padding: 2px 0;
@@ -443,7 +470,7 @@ body {
 
 .link-button:hover,
 .link-button:focus-visible {
-  color: var(--or);
+  color: var(--accent);
   outline: none;
 }
 
@@ -455,10 +482,10 @@ body {
   padding: 6px 9px;
   font-size: 11.5px;
   line-height: 1.35;
-  color: var(--creme);
-  background: #1c2e47;
-  border: 1px solid rgba(201, 162, 74, 0.45);
-  border-radius: 6px;
+  color: var(--texte);
+  background: var(--creux);
+  border: 1px solid var(--gris);
+  border-radius: 0;
   box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
   pointer-events: none;
 }
@@ -476,7 +503,7 @@ body {
   gap: 9px;
   padding: 8px 18px 4px;
   overflow: hidden;
-  border-bottom: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--trait);
 }
 
 .detail[hidden],
@@ -522,12 +549,12 @@ body {
   font-size: 22px;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
-  color: var(--or);
+  color: var(--accent);
 }
 
 .detail__readout {
   font-size: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
   font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
@@ -551,7 +578,7 @@ body {
   font-size: 12px;
   line-height: 1.5;
   text-align: center;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 /* Historique long en cours de téléchargement : la courbe précédente s'efface. */
@@ -564,10 +591,10 @@ body {
   flex: 0 0 auto;
   width: 100%;
   border-collapse: collapse;
-  border-top: 1px solid var(--ligne);
+  border-top: 1px solid var(--trait);
   font-size: 11px;
   font-variant-numeric: tabular-nums;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .forecasts th,
@@ -595,7 +622,7 @@ body {
 .forecasts td {
   font-size: 12px;
   font-weight: 600;
-  color: var(--creme);
+  color: var(--texte);
 }
 
 /* Sens de la dernière révision, discret (détail en infobulle). */
@@ -603,18 +630,18 @@ body {
   display: inline-block;
   width: 10px;
   font-weight: 400;
-  color: var(--or);
+  color: var(--accent);
 }
 
 .detail__explain {
   flex: 0 0 auto;
   font-size: 11.5px;
   line-height: 1.45;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .link-button--gold {
-  color: var(--or);
+  color: var(--accent);
 }
 
 /* Vue détail : format de l'image, « Copier », « Enregistrer ». */
@@ -628,7 +655,7 @@ body {
 .format-select {
   font: inherit;
   font-size: 12px;
-  color: var(--creme-doux);
+  color: var(--doux);
   background: transparent
     url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23b9b4a8' stroke-width='1.2'/%3E%3C/svg%3E")
     right 1px center / 8px 5px no-repeat;
@@ -641,7 +668,7 @@ body {
 
 .format-select:hover,
 .format-select:focus-visible {
-  color: var(--or);
+  color: var(--accent);
   outline: none;
 }
 
@@ -653,15 +680,15 @@ body {
 .segmented {
   display: inline-flex;
   flex: 0 0 auto;
-  border: 1px solid var(--ligne);
-  border-radius: 6px;
+  border: 1px solid var(--trait);
+  border-radius: 0;
   overflow: hidden;
 }
 
 .segmented button {
   font: inherit;
   font-size: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
   background: none;
   border: none;
   padding: 3px 7px;
@@ -669,36 +696,37 @@ body {
 }
 
 .segmented button + button {
-  border-left: 1px solid var(--ligne);
+  border-left: 1px solid var(--trait);
 }
 
 .segmented button.is-active {
-  color: var(--or);
-  background: var(--nuit-clair);
+  font-weight: 600;
+  color: var(--sol);
+  background: var(--accent);
 }
 
 /* Courbe de la vue détail (voir renderDetailChart dans src/chart.ts). */
 .chart__grid {
-  stroke: var(--ligne);
+  stroke: var(--trait);
   stroke-width: 1;
 }
 
 .chart__label {
-  fill: var(--creme-doux);
+  fill: var(--doux);
   font-size: 10px;
   font-variant-numeric: tabular-nums;
 }
 
 .chart__line {
   fill: none;
-  stroke: var(--or);
+  stroke: var(--accent);
   stroke-width: 1.8;
   stroke-linejoin: round;
   stroke-linecap: round;
 }
 
 .chart__cursor {
-  stroke: var(--creme-doux);
+  stroke: var(--doux);
   stroke-width: 1;
   stroke-dasharray: 2 3;
 }
@@ -709,8 +737,8 @@ body {
 }
 
 .chart__dot {
-  fill: var(--or);
-  stroke: var(--nuit);
+  fill: var(--accent);
+  stroke: var(--sol);
   stroke-width: 1.5;
 }
 
@@ -719,7 +747,7 @@ body {
 .customize {
   flex: 1;
   overflow-y: auto;
-  border-bottom: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--trait);
 }
 
 .customize__bar {
@@ -739,7 +767,7 @@ body {
 .customize__help {
   font-size: 11.5px;
   line-height: 1.4;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .customize__list {
@@ -753,21 +781,21 @@ body {
   align-items: center;
   gap: 11px;
   padding: 7px 18px;
-  border-bottom: 1px solid var(--ligne);
-  background: var(--nuit);
+  border-bottom: 1px solid var(--trait);
+  background: var(--sol);
   cursor: grab;
   touch-action: none;
 }
 
 .custom-item:hover {
-  background: var(--nuit-clair);
+  background: var(--creux);
 }
 
 /* Ligne en cours de déplacement : au-dessus des autres, ombre portée. */
 .custom-item.is-dragging {
   z-index: 2;
   cursor: grabbing;
-  background: var(--nuit-clair);
+  background: var(--creux);
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.4);
 }
 
@@ -780,7 +808,7 @@ body {
   flex: 0 0 auto;
   width: 7px;
   height: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
   opacity: 0.55;
   background: radial-gradient(circle, currentColor 1px, transparent 1.3px) 0 0 / 3.5px 3.67px;
 }
@@ -788,7 +816,7 @@ body {
 .custom-item:hover .custom-item__grip,
 .custom-item.is-dragging .custom-item__grip {
   opacity: 1;
-  color: var(--or);
+  color: var(--accent);
 }
 
 /* Nom (et, pour les écarts de taux, pastilles des pays) entre la poignée et l'interrupteur. */
@@ -809,7 +837,7 @@ body {
 
 /* Ligne masquée : nom atténué. */
 .custom-item.is-hidden .custom-item__label {
-  color: var(--creme-doux);
+  color: var(--doux);
   opacity: 0.65;
 }
 
@@ -820,9 +848,9 @@ body {
   width: 26px;
   height: 15px;
   padding: 0;
-  border: 1px solid var(--ligne);
+  border: 1px solid var(--trait);
   border-radius: 8px;
-  background: var(--nuit-clair);
+  background: var(--creux);
   cursor: pointer;
   transition: background 0.15s, border-color 0.15s;
 }
@@ -835,18 +863,18 @@ body {
   width: 9px;
   height: 9px;
   border-radius: 50%;
-  background: var(--creme-doux);
+  background: var(--doux);
   transition: transform 0.15s;
 }
 
 .switch[aria-checked="true"] {
-  background: var(--or);
-  border-color: var(--or);
+  background: var(--accent);
+  border-color: var(--accent);
 }
 
 .switch[aria-checked="true"]::after {
   transform: translateX(11px);
-  background: var(--nuit);
+  background: var(--sol);
 }
 
 /* Dernier indicateur affiché : on ne peut pas le masquer. */
@@ -856,7 +884,7 @@ body {
 }
 
 .switch:focus-visible {
-  outline: 1px solid var(--or);
+  outline: 1px solid var(--accent);
   outline-offset: 2px;
 }
 
@@ -871,26 +899,25 @@ body {
   font: inherit;
   font-size: 10.5px;
   font-weight: 600;
-  letter-spacing: 0.05em;
   line-height: 1;
   padding: 3px 6px;
-  color: var(--creme-doux);
+  color: var(--doux);
   background: none;
-  border: 1px solid var(--ligne);
-  border-radius: 4px;
+  border: 1px solid var(--trait);
+  border-radius: 0;
   cursor: pointer;
 }
 
 .chip:hover,
 .chip:focus-visible {
-  border-color: var(--creme-doux);
+  border-color: var(--doux);
   outline: none;
 }
 
 .chip[aria-pressed="true"] {
-  color: var(--serie, var(--or));
-  border-color: var(--serie, var(--or));
-  background: var(--nuit-clair);
+  color: var(--serie, var(--accent));
+  border-color: var(--serie, var(--accent));
+  background: var(--creux);
 }
 
 /* Vue détail (inflation, chômage) : zone euro ou un pays, une pastille à la fois. */
@@ -913,7 +940,7 @@ body {
 .note {
   flex: 1;
   overflow-y: auto;
-  border-bottom: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--trait);
 }
 
 .note[hidden] {
@@ -928,11 +955,9 @@ body {
 }
 
 .note__label {
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
-  color: var(--or);
+  color: var(--texte);
 }
 
 .note__analysis {
@@ -940,10 +965,10 @@ body {
   min-height: 96px;
   resize: vertical;
   padding: 8px 10px;
-  border: 1px solid var(--ligne);
-  border-radius: 6px;
-  background: var(--nuit-clair);
-  color: var(--creme);
+  border: 1px solid var(--trait);
+  border-radius: 0;
+  background: var(--creux);
+  color: var(--texte);
   font: inherit;
   font-size: 12.5px;
   line-height: 1.45;
@@ -951,22 +976,22 @@ body {
 
 .note__analysis:focus {
   outline: none;
-  border-color: var(--or);
+  border-color: var(--accent);
 }
 
 .note__analysis::placeholder {
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .note__count {
   align-self: flex-end;
   font-size: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
   font-variant-numeric: tabular-nums;
 }
 
 .note__count.is-warning {
-  color: var(--or);
+  color: var(--accent);
 }
 
 .note__facts {
@@ -989,13 +1014,13 @@ body {
   top: 11px;
   width: 7px;
   height: 1.5px;
-  background: var(--or);
+  background: var(--accent);
 }
 
 .note__empty {
   padding: 4px 18px 14px;
   font-size: 12px;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 /* ---------- Premier lancement : message de chargement, écran d'accueil ---------- */
@@ -1004,8 +1029,8 @@ body {
   padding: 14px 18px;
   font-size: 12px;
   line-height: 1.45;
-  color: var(--creme-doux);
-  border-bottom: 1px solid var(--ligne);
+  color: var(--doux);
+  border-bottom: 1px solid var(--trait);
 }
 
 .welcome {
@@ -1013,21 +1038,21 @@ body {
   flex-direction: column;
   gap: 12px;
   padding: 18px 20px 16px;
-  border-bottom: 1px solid var(--ligne);
+  border-bottom: 1px solid var(--trait);
   overflow-y: auto;
 }
 
 .welcome__title {
-  font-family: "Iowan Old Style", Georgia, "Times New Roman", serif;
+  font-stretch: 112%;
   font-size: 22px;
   font-weight: 600;
-  color: var(--creme);
+  color: var(--texte);
 }
 
 .welcome__lead {
   font-size: 12.5px;
   line-height: 1.45;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .welcome__points {
@@ -1052,17 +1077,17 @@ body {
   top: 8px;
   width: 7px;
   height: 1.5px;
-  background: var(--or);
+  background: var(--accent);
 }
 
 .welcome__points kbd {
   padding: 1px 5px;
-  border: 1px solid var(--ligne);
-  border-radius: 4px;
-  background: var(--nuit-clair);
+  border: 1px solid var(--trait);
+  border-radius: 0;
+  background: var(--creux);
   font: inherit;
   font-weight: 600;
-  color: var(--or);
+  color: var(--accent);
 }
 
 .welcome__icons {
@@ -1070,7 +1095,7 @@ body {
   flex-wrap: wrap;
   gap: 4px 12px;
   margin-top: 5px;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .welcome__icon {
@@ -1081,7 +1106,7 @@ body {
 
 .welcome__icon svg,
 .welcome__glyph {
-  color: var(--creme);
+  color: var(--texte);
 }
 
 .welcome__choices {
@@ -1102,16 +1127,16 @@ body {
 
 .welcome__check input {
   margin-top: 2px;
-  accent-color: var(--or);
+  accent-color: var(--accent);
 }
 
 .welcome__start {
   align-self: flex-start;
   padding: 7px 18px;
   border: none;
-  border-radius: 6px;
-  background: var(--or);
-  color: var(--nuit);
+  border-radius: 0;
+  background: var(--accent);
+  color: var(--sol);
   font: inherit;
   font-size: 13px;
   font-weight: 600;
@@ -1125,11 +1150,11 @@ body {
 
 .welcome__status {
   font-size: 11px;
-  color: var(--creme-doux);
+  color: var(--doux);
 }
 
 .welcome__status.is-ready {
-  color: var(--or);
+  color: var(--accent);
 }
 
 /* Pendant l'accueil, les boutons de l'en-tête ne servent que de légende. */
@@ -1162,7 +1187,7 @@ body {
 
 .panel.is-large .indicators {
   grid-area: list;
-  border-right: 1px solid var(--ligne);
+  border-right: 1px solid var(--trait);
 }
 
 .panel.is-large .detail,
@@ -1181,7 +1206,7 @@ body {
 
 .panel.is-large .panel__footer {
   grid-area: footer;
-  border-top: 1px solid var(--ligne);
+  border-top: 1px solid var(--trait);
 }
 
 /* Pas de retour à la liste : elle est déjà à gauche. */
@@ -1203,6 +1228,6 @@ body {
 
 /* Ligne ouverte à droite : fond plus clair et filet or. */
 .panel.is-large .indicator.is-selected {
-  background: var(--nuit-clair);
-  box-shadow: inset 3px 0 0 var(--or);
+  background: var(--creux);
+  box-shadow: inset 3px 0 0 var(--accent);
 }

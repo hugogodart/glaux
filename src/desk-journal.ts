@@ -6,6 +6,7 @@ import { invoke } from "@tauri-apps/api/core";
 import { renderJournalImage, type JournalImage } from "./desk-export";
 import { formatFullPeriod, formatNumber, formatValue } from "./format";
 import { t } from "./i18n";
+import { td } from "./i18n-desk";
 import { COUNTRY_CODES, countryCode, countryName, type Display } from "./indicators";
 import type { JournalChoice, JournalEntry, JournalView, Observation } from "./types";
 
@@ -304,7 +305,7 @@ export async function journalPng(): Promise<Uint8Array | null> {
   const strings = t();
   const { main, detail } = scoreText();
   const image: JournalImage = {
-    title: strings.journalTab,
+    title: td().screens.journal,
     score: main,
     detail,
     columns: columns().map((column) => column.name),

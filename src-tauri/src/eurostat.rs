@@ -221,6 +221,18 @@ pub fn downloads() -> Vec<Download> {
         .collect()
 }
 
+/// Une demande libre (carte d'Europe, décomposition de l'inflation) : `query` donne le jeu et ses
+/// filtres, `by` la dimension à plusieurs valeurs.
+pub fn fetch_by(
+    agent: &ureq::Agent,
+    query: &str,
+    by: &str,
+) -> Result<Vec<(String, Vec<Observation>)>, String> {
+    let (dataset, filter) = query.split_once('?').ok_or("requête invalide")?;
+    get(agent, &format!("{API_BASE}/{dataset}?format=JSON&{filter}"))
+        .and_then(|body| parse_json_stat_by(&body, by))
+}
+
 /// Exécute une requête d'Eurostat depuis `start` ; None si `download` n'en est pas une.
 pub fn fetch(
     agent: &ureq::Agent,
@@ -295,11 +307,21 @@ fn dimension_codes(root: &Value, name: &str) -> Option<Vec<String>> {
     Some(codes.into_iter().map(|(_, code)| code).collect())
 }
 
+/// « 2026 » : jeux annuels (poids de l'inflation).
+fn is_year(time: &str) -> bool {
+    time.len() == 4 && time.bytes().all(|b| b.is_ascii_digit())
+}
+
 /// Lit une réponse JSON-stat 2.0 : observations de chaque zone (dimension « geo »), triées par
 /// date. Les valeurs sont numérotées ligne par ligne (dernière dimension la plus rapide) et les
 /// absentes sont omises. Toute dimension autre que « geo » et « time » doit n'avoir qu'une valeur :
 /// sinon la réponse mélangerait plusieurs indicateurs, et on la refuse.
 fn parse_json_stat(body: &str) -> Result<Vec<(String, Vec<Observation>)>, String> {
+    parse_json_stat_by(body, "geo")
+}
+
+/// Même lecture, une série par valeur de la dimension `by` (« geo », « coicop18 »).
+fn parse_json_stat_by(body: &str, by: &str) -> Result<Vec<(String, Vec<Observation>)>, String> {
     let root: Value =
         serde_json::from_str(body).map_err(|e| format!("réponse d'Eurostat illisible ({e})"))?;
     let unexpected = || "réponse d'Eurostat inattendue".to_string();
@@ -324,13 +346,13 @@ fn parse_json_stat(body: &str) -> Result<Vec<(String, Vec<Observation>)>, String
         Some(sizes[position + 1..].iter().product())
     };
     for (name, size) in names.iter().zip(&sizes) {
-        if *size != 1 && *name != "geo" && *name != "time" {
+        if *size != 1 && *name != by && *name != "time" {
             return Err(format!("réponse d'Eurostat ambiguë (dimension {name})"));
         }
     }
-    let geos = dimension_codes(&root, "geo").ok_or_else(unexpected)?;
+    let codes = dimension_codes(&root, by).ok_or_else(unexpected)?;
     let times = dimension_codes(&root, "time").ok_or_else(unexpected)?;
-    let geo_stride = stride("geo").ok_or_else(unexpected)?;
+    let code_stride = stride(by).ok_or_else(unexpected)?;
     let time_stride = stride("time").ok_or_else(unexpected)?;
 
     // « value » : objet rang → valeur (forme habituelle), ou liste avec des null.
@@ -339,16 +361,16 @@ fn parse_json_stat(body: &str) -> Result<Vec<(String, Vec<Observation>)>, String
         Value::Array(list) => list.get(rank).and_then(Value::as_f64),
         _ => values.get(rank.to_string()).and_then(Value::as_f64),
     };
-    Ok(geos
+    Ok(codes
         .into_iter()
         .enumerate()
-        .map(|(g, geo)| {
+        .map(|(c, code)| {
             let mut observations: Vec<Observation> = times
                 .iter()
                 .enumerate()
-                .filter(|(_, time)| parse_period(time).is_some())
+                .filter(|(_, time)| parse_period(time).is_some() || is_year(time))
                 .filter_map(|(k, time)| {
-                    let value = value_at(g * geo_stride + k * time_stride)?;
+                    let value = value_at(c * code_stride + k * time_stride)?;
                     value.is_finite().then(|| Observation {
                         date: time.clone(),
                         value,
@@ -356,7 +378,7 @@ fn parse_json_stat(body: &str) -> Result<Vec<(String, Vec<Observation>)>, String
                 })
                 .collect();
             observations.sort_by(|a, b| a.date.cmp(&b.date));
-            (geo, observations)
+            (code, observations)
         })
         .collect())
 }
@@ -404,6 +426,14 @@ mod tests {
         let mixed = ESI.replace("[1, 1, 1, 2, 3]", "[1, 1, 2, 2, 3]");
         assert!(parse_json_stat(&mixed).is_err());
         assert!(parse_json_stat("<html>").is_err());
+        // Plusieurs composantes, données annuelles : lecture par « coicop18 ».
+        let weights = ESI
+            .replace("\"geo\"", "\"coicop18\"")
+            .replace("2026-09", "2024")
+            .replace("2026-10", "2025")
+            .replace("2026-11", "2026");
+        let weights = parse_json_stat_by(&weights, "coicop18").unwrap();
+        assert_eq!(weights[1].1.last().unwrap().date, "2026");
         assert!(parse_json_stat(r#"{"error": [{"status": 400}]}"#).is_err());
     }
 

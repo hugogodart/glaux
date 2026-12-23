@@ -3,7 +3,20 @@
 // copies et enregistrements passent par le navigateur du visiteur.
 
 import { parsePeriod } from "../format";
-import type { DashboardView, MapView, News, Observation, SheetView } from "../types";
+import type {
+  Article,
+  ComponentsView,
+  DashboardView,
+  Dated,
+  EuropeView,
+  MapView,
+  News,
+  Observation,
+  OutlookView,
+  SheetView,
+  TaylorView,
+  TodayView,
+} from "../types";
 import { emitDashboard } from "./event";
 import { imagePdf } from "./pdf";
 
@@ -17,6 +30,12 @@ type DemoData = {
   maps: Record<string, MapView>;
   /** « pays/comparaison » : « fr/it », « fr/ » (zone euro), « / ». */
   sheets: Record<string, SheetView>;
+  taylor?: TaylorView;
+  today?: TodayView;
+  press?: Dated<Article[]> | null;
+  europe?: Dated<EuropeView> | null;
+  components?: Dated<ComponentsView> | null;
+  outlook?: OutlookView;
   /** Série mensuelle : tout l'historique ; série quotidienne : une liste par période. */
   histories: Record<string, Points | Record<string, Points>>;
   news: News[];
@@ -83,7 +102,7 @@ function download(bytes: BlobPart, type: string, name: string): string {
   return name;
 }
 
-type Args = Record<string, string | number | null>;
+type Args = Record<string, string | number | boolean | null>;
 
 async function answer(command: string, args: Args, body: Uint8Array | null, headers: Record<string, string>) {
   const demo = await data;
@@ -96,6 +115,21 @@ async function answer(command: string, args: Args, body: Uint8Array | null, head
       return demo.maps[country];
     case "get_sheet":
       return demo.sheets[`${country}/${args.compare ?? ""}`];
+    case "get_taylor":
+      return demo.taylor ?? null;
+    case "get_today":
+      return demo.today ?? { rows: [], unusual: [], extreme: 0, compared: 0 };
+    case "get_press":
+      return demo.press ?? null;
+    case "get_europe":
+      return demo.europe ?? null;
+    case "get_components":
+      return demo.components ?? null;
+    case "get_outlook":
+      return demo.outlook ?? null;
+    case "open_article":
+      window.open(String(args.link), "_blank", "noopener,noreferrer");
+      return null;
     case "get_news":
       return demo.news;
     case "get_history":
@@ -103,7 +137,7 @@ async function answer(command: string, args: Args, body: Uint8Array | null, head
     case "copy_png":
       return navigator.clipboard.write([new ClipboardItem({ "image/png": new Blob([bytes], { type: "image/png" }) })]);
     case "save_png":
-      return download(bytes, "image/png", `Glaux_carte_${demo.date}.png`);
+      return download(bytes, "image/png", `Glaux_${headers["x-indicator"] === "map" ? "carte" : headers["x-indicator"]}_${demo.date}.png`);
     case "save_sheet": {
       const name = headers["x-country"] || (language() === "fr" ? "zone_euro" : "euro_area");
       return download(imagePdf(body ?? new Uint8Array()), "application/pdf", `Glaux_${name}_${demo.date}.pdf`);

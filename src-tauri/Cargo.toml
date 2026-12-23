@@ -28,6 +28,9 @@ sys-locale = "0.3"
 tauri-plugin-clipboard-manager = "2"
 # Export Excel des historiques (.xlsx), sans fonctionnalité optionnelle
 rust_xlsxwriter = "0.104"
+# Lecture du fichier Excel des projections de la BCE (src/projections.rs) : même version et mêmes
+# options que rust_xlsxwriter, donc rien de plus à télécharger
+zip = { version = "9.0", default-features = false, features = ["deflate"] }
 # Mises à jour automatiques (src/updates.rs)
 tauri-plugin-updater = "2"
 # Ouverture au démarrage de la session (accueil, menu de l'icône)

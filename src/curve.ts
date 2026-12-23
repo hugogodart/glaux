@@ -43,13 +43,13 @@ function points(curve: CurvePoint | null): Observation[] {
 }
 
 /**
- * Courbes à dessiner : la comparaison en pointillés crème, puis celle du jour en or (au-dessus),
+ * Courbes à dessiner : la comparaison en pointillés gris, puis celle du jour en trait plein (au-dessus),
  * et les échéances comme étiquettes de l'axe horizontal.
  */
 export function curveChart(curve: CurveView): { series: ChartSeries[]; labels: AxisLabel[] } {
   const series: ChartSeries[] = [];
-  if (curve.past) series.push({ points: points(curve.past), color: COLORS.creme, dashed: true });
-  series.push({ points: points(curve.latest), color: COLORS.or });
+  if (curve.past) series.push({ points: points(curve.past), color: COLORS.doux, dashed: true });
+  series.push({ points: points(curve.latest), color: COLORS.accent });
   // Rangs dans la liste réunie des échéances présentes (celle des fonctions de dessin).
   const keys = [...new Set(series.flatMap((s) => s.points.map((p) => p.date)))].sort();
   const labels = CURVE_TENORS.flatMap((tenor, k) => {

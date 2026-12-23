@@ -1,9 +1,10 @@
-// Fenêtre « Conjoncture » (desk.html), ouverte depuis le panneau (⌘D) ou le menu de l'icône.
-// Deux onglets de lecture, pour la zone euro ou un pays :
+// Fenêtre de Glaux (desk.html), ouverte depuis le panneau (⌘D) ou le menu de l'icône : un écran à
+// la fois, choisi à gauche. Ici, la navigation et deux écrans, pour la zone euro ou un pays :
 // - carte de conjoncture (13 mois, couleur selon le rang sur 10 ans), courbe de la ligne
 //   choisie, prochains rendez-vous et « Quoi de neuf » ;
 // - fiche pays : l'essentiel en phrases, tableau comparé, quatre courbes ; PDF A4.
-// Troisième onglet, « Mes prévisions » : src/desk-journal.ts.
+// Les autres écrans ont chacun leur fichier : desk-today, desk-press, desk-calendar, desk-europe,
+// desk-simulator, desk-taylor, desk-journal, desk-sources.
 // Rust calcule (conjuncture.rs) ; ici, seulement de l'affichage.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -11,8 +12,17 @@ import { listen } from "@tauri-apps/api/event";
 
 import { formatCountdown, formatEventDate, upcomingEvents } from "./agenda";
 import { COLORS, renderDetailChart, type ChartSeries } from "./chart";
+import { loadCalendar, resizeCalendar, setupCalendar } from "./desk-calendar";
+import { europePng, loadEurope, resizeEurope, setupEurope } from "./desk-europe";
 import { renderMapImage, renderSheetPage, saveSheetPdf, type MapImage, type SheetPage } from "./desk-export";
+import { setHeading, showScreen } from "./desk-heading";
 import { journalPng, loadJournal, setupJournal } from "./desk-journal";
+import { loadPress, setupPress } from "./desk-press";
+import { loadSimulator, resizeSimulator, setupSimulator, simulatorPng } from "./desk-simulator";
+import { components, europe, outlook, press } from "./desk-source";
+import { loadSources } from "./desk-sources";
+import { loadTaylor, renderTaylorChart, setupTaylor, taylorPng } from "./desk-taylor";
+import { loadToday, refreshTodayPress, resizeToday, setupToday } from "./desk-today";
 import { copyPng, savePng } from "./export";
 import {
   IS_MAC,
@@ -30,6 +40,7 @@ import {
   shortValue,
 } from "./format";
 import { locale, setLang, t } from "./i18n";
+import { td } from "./i18n-desk";
 import {
   COUNTRY_CODES,
   countryArticle,
@@ -41,16 +52,20 @@ import {
   splitCountrySeries,
   type Display,
 } from "./indicators";
+import { setTheme, setupTheme, theme, type Theme } from "./theme";
 import { setupTooltips } from "./tooltip";
 import type { DashboardView, MapCell, MapRow, MapView, News, Observation, SheetRow, SheetView } from "./types";
 
-type Tab = "map" | "sheet" | "journal";
-const TABS: Tab[] = ["map", "sheet", "journal"];
+/** Écrans, dans l'ordre du menu et des raccourcis (⌘1 à ⌘9, puis ⌘0). */
+const TABS = ["today", "press", "calendar", "europe", "simulator", "map", "sheet", "taylor", "journal", "sources"] as const;
+type Tab = (typeof TABS)[number];
+/** Écrans qui s'exportent en image (la fiche : en PDF). */
+const EXPORTED: Tab[] = ["europe", "simulator", "map", "sheet", "taylor", "journal"];
 
 // ---------- État ----------
 
 let dashboard: DashboardView | null = null;
-let tab: Tab = TABS.find((name) => name === load("glaux.desk.tab")) ?? "map";
+let tab: Tab = TABS.find((name) => name === load("glaux.desk.screen")) ?? "today";
 /** Pays affiché (undefined : zone euro), retenu d'une fois sur l'autre. */
 let country = COUNTRY_CODES.find((code) => code === load("glaux.desk.country"));
 /** Fiche pays : pays de comparaison (undefined : zone euro). */
@@ -330,8 +345,8 @@ async function chartSeries(
     loadHistory(id, months, until),
     reference ? loadHistory(reference, months, until) : Promise.resolve([]),
   ]);
-  const series: ChartSeries[] = [{ points, color: COLORS.or }];
-  if (reference && euro.length > 0) series.unshift({ points: euro, color: COLORS.cremeDoux, dashed: true });
+  const series: ChartSeries[] = [{ points, color: COLORS.accent }];
+  if (reference && euro.length > 0) series.unshift({ points: euro, color: COLORS.doux, dashed: true });
   return { series, euro: series.length > 1 };
 }
 
@@ -650,7 +665,6 @@ function renderCompare(): void {
 }
 
 function renderSheet(): void {
-  setText("sheet-title", countryName(country));
   renderCompare();
   // Premier lancement : un message plutôt qu'un tableau et des courbes vides.
   const filled = (sheet?.rows ?? []).some((row) => row.latest);
@@ -810,6 +824,7 @@ async function sheetPage(): Promise<SheetPage | null> {
 }
 
 async function runExport(action: "copy" | "save"): Promise<void> {
+  if (!EXPORTED.includes(tab)) return;
   const button = $(action === "copy" ? "desk-copy" : "desk-save");
   if (!button || button.dataset.busy) return;
   const strings = t();
@@ -822,11 +837,12 @@ async function runExport(action: "copy" | "save"): Promise<void> {
       const png = await renderMapImage(image);
       if (action === "copy") await copyPng(png);
       else await savePng(png, "map", "landscape");
-    } else if (tab === "journal") {
-      const png = await journalPng();
-      if (!png) throw new Error(strings.journalEmpty);
+    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator") {
+      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng }[tab];
+      const png = await draw();
+      if (!png) throw new Error(tab === "journal" ? strings.journalEmpty : strings.mapEmpty);
       if (action === "copy") await copyPng(png);
-      else await savePng(png, "journal", "landscape");
+      else await savePng(png, tab, "landscape");
     } else {
       const page = await sheetPage();
       if (!page) throw new Error(strings.mapEmpty);
@@ -851,6 +867,7 @@ function renderButtons(): void {
   const strings = t();
   const copy = $("desk-copy");
   const save = $("desk-save");
+  for (const button of [copy, save]) button?.toggleAttribute("hidden", !EXPORTED.includes(tab));
   if (copy && !copy.dataset.busy) {
     copy.textContent = strings.deskCopy;
     copy.setAttribute("data-tooltip", keys("C"));
@@ -898,10 +915,18 @@ function renderStatus(view: DashboardView): void {
 /** Textes fixes, dans la langue de Glaux. */
 function renderTexts(): void {
   const strings = t();
-  setText("desk-tagline", strings.deskTagline);
-  setText("tab-map", strings.mapTab);
-  setText("tab-sheet", strings.sheetTab);
-  setText("tab-journal", strings.journalTab);
+  $("desk-menu")?.replaceChildren(
+    ...TABS.map((name, k) => {
+      const button = el("button", "", td().screens[name]);
+      button.type = "button";
+      button.dataset.tab = name;
+      button.setAttribute("data-tooltip", keys(String((k + 1) % 10)));
+      return button;
+    }),
+  );
+  $("desk-nav")?.setAttribute("aria-label", td().menu);
+  $("desk-theme")?.setAttribute("aria-label", td().appearance);
+  renderTheme();
   setText("agenda-title", strings.comingUp);
   setText("news-title", strings.whatsNew);
   const periods: Record<string, string> = {
@@ -919,32 +944,59 @@ function renderTexts(): void {
   refresh?.setAttribute("data-tooltip", strings.refreshHint(keys("R")));
 }
 
-function showTab(): void {
-  $("view-map")?.toggleAttribute("hidden", tab !== "map");
-  $("view-sheet")?.toggleAttribute("hidden", tab !== "sheet");
-  $("view-journal")?.toggleAttribute("hidden", tab !== "journal");
-  // Le journal réunit tous les pays : le choix se fait dans son formulaire.
-  $("desk-countries")?.toggleAttribute("hidden", tab === "journal");
-  document.querySelectorAll<HTMLButtonElement>("#desk-tabs button").forEach((button) => {
-    const active = button.dataset.tab === tab;
-    button.classList.toggle("is-active", active);
-    button.setAttribute("aria-selected", String(active));
+function renderTheme(): void {
+  document.querySelectorAll<HTMLButtonElement>("#desk-theme button").forEach((button) => {
+    const choice = button.dataset.themeChoice as Theme;
+    button.textContent = choice === "dark" ? td().dark : td().light;
+    button.classList.toggle("is-active", choice === theme());
+    button.setAttribute("aria-pressed", String(choice === theme()));
   });
+}
+
+function showTab(): void {
+  showScreen(tab);
+  for (const name of TABS) {
+    const view = $(`view-${name}`);
+    view?.toggleAttribute("hidden", tab !== name);
+    view?.setAttribute("aria-label", td().screens[name]);
+  }
+  // Zone euro ou un pays : seulement pour le tableau de conjoncture et la fiche.
+  $("desk-countries")?.toggleAttribute("hidden", tab !== "map" && tab !== "sheet");
+  document.querySelectorAll<HTMLButtonElement>("#desk-menu button").forEach((button) => {
+    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
+    else button.removeAttribute("aria-current");
+  });
+  // Écrans anciens : leur nom ; les autres écrivent leur propre phrase.
+  const zone = country ? countryName(country) : countryName(undefined).toLowerCase();
+  if (tab === "map") setHeading("map", `${td().screens.map}, ${zone}`);
+  if (tab === "sheet") setHeading("sheet", countryName(country));
+  if (tab === "taylor" || tab === "journal") setHeading(tab, td().screens[tab]);
   renderButtons();
 }
 
 /** Recharge l'onglet affiché. */
 function refreshView(): void {
   showTab();
-  if (tab === "map") void loadMap();
-  else if (tab === "sheet") void loadSheet();
-  else void loadJournal();
+  const loaders: Record<Tab, () => unknown> = {
+    today: loadToday,
+    press: loadPress,
+    calendar: loadCalendar,
+    europe: loadEurope,
+    simulator: loadSimulator,
+    map: loadMap,
+    sheet: loadSheet,
+    taylor: loadTaylor,
+    journal: loadJournal,
+    sources: loadSources,
+  };
+  void loaders[tab]();
 }
 
 function chooseTab(next: Tab): void {
   if (next === tab) return;
   tab = next;
-  keep("glaux.desk.tab", tab);
+  keep("glaux.desk.screen", tab);
+  $(`view-${tab}`)?.scrollTo(0, 0);
   refreshView();
 }
 
@@ -970,6 +1022,9 @@ function render(view: DashboardView): void {
 }
 
 function refreshNow(): void {
+  // Actualités et données de l'écran affiché : Rust ne redemande que ce qui a vieilli.
+  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], europe: [europe], simulator: [components] };
+  for (const source of own[tab as keyof typeof own] ?? []) void source.load(() => undefined, true).then(refreshView);
   invoke("refresh_now").catch((err) => console.error("Actualisation impossible :", err));
 }
 
@@ -984,10 +1039,17 @@ function moveFocus(step: -1 | 1): void {
 }
 
 function listenToUser(): void {
-  $("desk-tabs")?.addEventListener("click", (event) => {
+  $("desk-menu")?.addEventListener("click", (event) => {
     const button = (event.target as Element | null)?.closest<HTMLElement>("[data-tab]");
-    if (button) chooseTab(TABS.find((name) => name === button.dataset.tab) ?? "map");
+    if (button) openTab(button.dataset.tab ?? "");
   });
+  $("desk-theme")?.addEventListener("click", (event) => {
+    const button = (event.target as Element | null)?.closest<HTMLElement>("[data-theme-choice]");
+    if (!button) return;
+    setTheme(button.dataset.themeChoice as Theme);
+    renderTheme();
+  });
+  window.addEventListener("storage", renderTheme); // choix fait dans une autre fenêtre
   $("desk-countries")?.addEventListener("click", (event) => {
     const chip = (event.target as Element | null)?.closest<HTMLElement>(".chip");
     if (chip) chooseCountry(chip.dataset.country || undefined);
@@ -1026,17 +1088,16 @@ function listenToUser(): void {
     if (!(IS_MAC ? event.metaKey : event.ctrlKey)) return;
     const key = event.key.toLowerCase();
     // Dans un champ du journal, ⌘C copie le texte sélectionné, pas l'image.
-    if (key === "c" && target?.matches("input, textarea")) return;
+    if (key === "c" && (target?.matches("input[type='text'], textarea") || !EXPORTED.includes(tab))) return;
     const actions: Record<string, () => unknown> = {
       r: refreshNow, // et pas de rechargement de la page
       c: () => void runExport("copy"),
       e: () => void runExport("save"),
-      1: () => chooseTab("map"),
-      2: () => chooseTab("sheet"),
-      // Onglet absent de la démo web.
-      3: () => $("tab-journal")?.offsetParent && chooseTab("journal"),
     };
-    const action = actions[key];
+    // Rang de la touche plutôt que son caractère : « & » pour le 1 d'un clavier français.
+    const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
+    const screen = digit === undefined ? undefined : TABS[(Number(digit) + 9) % 10];
+    const action = screen ? () => openTab(screen) : actions[key];
     if (!action) return;
     event.preventDefault();
     action();
@@ -1047,18 +1108,57 @@ function listenToUser(): void {
   window.addEventListener("resize", () => {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
-      if (tab === "map") void renderFocus();
-      else if (tab === "sheet") void renderSheetCharts();
+      const resize: Partial<Record<Tab, () => unknown>> = {
+        today: resizeToday,
+        calendar: resizeCalendar,
+        europe: resizeEurope,
+        simulator: resizeSimulator,
+        map: renderFocus,
+        sheet: renderSheetCharts,
+        taylor: renderTaylorChart,
+      };
+      void resize[tab]?.();
     }, 80);
   });
   // Retour sur la fenêtre un autre jour : comptes à rebours à jour.
   window.addEventListener("focus", renderAgenda);
+  // Actualités à jour sans rien faire : fenêtre laissée ouverte, ou retour dessus.
+  window.addEventListener("focus", refreshPress);
+  window.setInterval(refreshPress, PRESS_CHECK_MS);
+}
+
+/** Entre deux vérifications des actualités ; Rust ne relit les flux qu'après une demi-heure. */
+const PRESS_CHECK_MS = 10 * 60_000;
+
+function refreshPress(): void {
+  if (tab !== "today" && tab !== "press") return;
+  const known = press.value?.at;
+  void press.load(() => {
+    // Liste redessinée seulement si les flux ont été relus : un clic en cours n'est pas perdu.
+    if (press.value?.at === known) return;
+    if (tab === "today") refreshTodayPress();
+    if (tab === "press") loadPress();
+  });
+}
+
+/** Écran demandé par le menu, un raccourci ou un lien ; ignoré s'il est absent (démo web). */
+function openTab(name: string): void {
+  const next = TABS.find((known) => known === name);
+  const button = document.querySelector<HTMLElement>(`#desk-menu [data-tab="${next}"]`);
+  if (next && button?.offsetParent) chooseTab(next);
 }
 
 async function start(): Promise<void> {
+  setupTheme();
   renderTexts();
   setupTooltips();
   setupJournal(rowDisplay);
+  setupTaylor();
+  setupToday(rowDisplay, () => dashboard, openTab);
+  setupPress();
+  setupCalendar(() => dashboard);
+  setupEurope();
+  setupSimulator(() => dashboard);
   listenToUser();
   await listen<DashboardView>("dashboard-updated", (event) => render(event.payload));
   render(await invoke<DashboardView>("get_dashboard"));

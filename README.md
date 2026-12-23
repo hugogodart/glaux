@@ -13,7 +13,7 @@ Data comes straight from the official APIs of the European Central Bank and Euro
 
 ## Screenshots / Aperçu
 
-Euro area heatmap: 19 indicators over 13 months, coloured by where each value stands in the last 10 years (gold: high, blue: low). In English or French, for the euro area and 8 countries.
+Euro area heatmap: 19 indicators over 13 months, coloured by where each value stands in the last 10 years (orange: high, blue: low). In English or French, for the euro area and 8 countries.
 
 ![Euro area heatmap: prices, activity, jobs, rates, money and credit from November 2025 to November 2026](docs/carte-zone-euro.png)
 
@@ -45,8 +45,15 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Monthly macro note: the month's key facts written from the data (every figure dated, no generated opinion), your own analysis, a ready-to-paste LinkedIn post and a 4:5 PDF
 - Excel export of all historical series (daily, monthly, by country, Eurostat, quarterly, yield curve and forecast sheets, sources), in one click
 - Choose which indicators to show and drag them into your own order; the panel shrinks to fit
-- Macro monitor window: a heatmap of 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; country sheets with every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
+- Glaux window (⌘D / Ctrl+D), dark or light, with one screen at a time:
+  - Today: one sentence, 12 euro area indicators placed in their last 10 years, what drives inflation (energy, services, food, goods), figures at their highest or lowest in years, next releases and news
+  - News: releases from the ECB, Eurostat, Insee and the Fed, from their own public feeds, by source and topic
+  - Calendar and surprises: what the ECB expects before each inflation and GDP release, and the gap with the published figure over the last 12 months
+  - Map of Europe: inflation, unemployment, GDP, public debt and balance for the 27 EU countries, date by date over 10 years
+  - Inflation simulator: a yearly pace for each component, inflation month by month until the end of next year, next to the ECB's quarterly path and its scenarios
+  - Heatmap and country sheets: 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; sheets with every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
 - Forecast journal: write down a dated forecast (inflation, GDP, unemployment, ECB rate, 10-year yields) with your reasoning; Glaux checks it against the first published figure and against simply assuming no change
+- Taylor rule: the rate given by the latest euro area figures against the ECB deposit rate, over 10 years, with every assumption adjustable (inflation measure, neutral rate, equilibrium unemployment, weights)
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it
 - Calendar: next ECB decision and next flash inflation and GDP releases (Eurostat), with a reminder on the day
 - Notifications when the ECB changes rates or a new inflation or GDP figure comes out
@@ -88,6 +95,7 @@ Glaux then opens its panel with a short welcome screen. If its icon is not visib
 
 - No account, no analytics, no tracking.
 - Glaux only connects to the ECB (data portal and key rates page), to Eurostat (both every 6 hours, and again after a scheduled release) and to GitHub (every 6 hours, to check whether a new version exists and to read the ECB, inflation and GDP release calendar).
+- Only if you open the matching screen of the Glaux window, it also connects to Insee and the Federal Reserve (news feeds). Clicking a headline opens the original page in your browser.
 - Only if you show the United States section, it also connects to the Federal Reserve Bank of New York (Fed rate) and the US Bureau of Labor Statistics (inflation, unemployment), at most every 2 hours.
 - Data and settings stay on your computer.
 

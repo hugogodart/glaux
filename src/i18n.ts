@@ -287,22 +287,20 @@ const fr = {
   source: "Source : Banque centrale européenne (BCE)",
 
   // ---------- Fenêtre « Conjoncture » (src/desk.ts) ----------
-  deskHint: (keys: string) => `Ouvrir la fenêtre Conjoncture : carte et fiches pays (${keys})`,
+  deskHint: (keys: string) => `Ouvrir la fenêtre Conjoncture : actualités, carte d'Europe, simulateur… (${keys})`,
   deskAria: "Ouvrir la fenêtre Conjoncture",
   deskTagline: "Conjoncture",
-  mapTab: "Carte de conjoncture",
-  sheetTab: "Fiche pays",
   deskCopy: "Copier l'image",
   saveImage: "Enregistrer l'image",
   savePdf: "Enregistrer le PDF",
   saveFolder: (keys: string) => `Dans Images › Glaux (${keys})`,
   themes: { prices: "Prix", activity: "Activité", jobs: "Emploi", rates: "Taux, monnaie et crédit" } as Record<string, string>,
-  mapEmpty: "La carte s'affiche dès que les premières données sont téléchargées.",
-  mapFailed: "La carte n'a pas pu être chargée. Réessaie avec le bouton ↻.",
+  mapEmpty: "Le tableau s'affiche dès que les premières données sont téléchargées.",
+  mapFailed: "Le tableau n'a pas pu être chargé. Réessaie avec le bouton ↻.",
   /** `partial` : historique de 10 ans pas encore là pour toutes les lignes. */
   mapLegend: (partial: boolean) => `Par rapport aux ${partial ? "5 à 10" : "10"} dernières années :`,
   mapLegendHint:
-    "Place de chaque valeur dans l'historique de l'indicateur, du plus bas au plus haut. Ni bon ni mauvais signe en soi : un chômage en bleu est bas, une inflation en or est élevée.",
+    "Place de chaque valeur dans l'historique de l'indicateur, du plus bas au plus haut. Ni bon ni mauvais signe en soi : un chômage en bleu est bas, une inflation en orange est élevée.",
   mapPartial: "Historique de 10 ans en cours de téléchargement : couleurs provisoires.",
   mapMissing: "Historique de 10 ans indisponible pour l'instant sur certaines lignes : comparées à 5 ans.",
   ranks: ["10 % les plus bas", "bas", "habituel", "haut", "10 % les plus hauts"],
@@ -314,7 +312,7 @@ const fr = {
   rankNone: "trop peu d'historique pour une couleur",
   medianText: (value: string) => `médiane ${value}`,
   notPublished: (period: string) => `${period} : pas encore publié`,
-  mapTitle: (name: string) => `Carte de conjoncture · ${name}`,
+  mapTitle: (name: string) => `Tableau de conjoncture, ${name}`,
   mapSubtitle: "Couleur : place de chaque valeur dans l'historique récent de l'indicateur.",
   mapSource: "Sources : Eurostat, BCE ; calculs Glaux",
   comingUp: "À venir",
@@ -358,7 +356,6 @@ const fr = {
   factDepositNext: (value: string, date: string) => `, puis ${value} à partir du ${date}`,
 
   // Journal de prévisions (src/desk-journal.ts)
-  journalTab: "Mes prévisions",
   journalNew: "Nouvelle prévision",
   journalCountry: "Zone",
   journalSeries: "Indicateur",
@@ -391,13 +388,51 @@ const fr = {
   journalColActual: "Publié",
   journalColActualHint: "Premier chiffre publié. Une révision ne change pas le bilan.",
   journalColGap: "Écart",
-  journalColGapHint: "Prévision moins chiffre publié. En or : plus proche que le dernier chiffre connu.",
+  journalColGapHint: "Prévision moins chiffre publié. En gras : plus proche que le dernier chiffre connu.",
   journalColMade: "Écrite le",
   journalCloser: "Plus proche que le dernier chiffre connu",
   journalNotCloser: "Pas plus proche que le dernier chiffre connu",
   journalRemove: "Supprimer (possible aujourd'hui seulement)",
   journalShown: (shown: number, total: number) => `Les ${shown} prévisions les plus récentes, sur ${total}. Le bilan porte sur toutes.`,
   journalSource: "Sources : Eurostat, BCE ; prévisions personnelles, datées. Ceci n'est pas un conseil en investissement.",
+
+  // Règle de Taylor (src/desk-taylor.ts)
+  taylorAssumptions: "Hypothèses",
+  taylorMeasure: "Inflation utilisée",
+  taylorMeasures: { core: "Sous-jacente", hicp: "Totale" },
+  taylorInflation: { core: "Inflation sous-jacente", hicp: "Inflation totale" },
+  taylorNeutral: "Taux neutre réel",
+  taylorNeutralHint:
+    "Taux, inflation déduite, qui ne freine ni ne stimule l'économie. Estimations de la BCE fin 2024 : entre −0,5 et 0,5 %.",
+  taylorNatural: "Chômage d'équilibre",
+  taylorNaturalHint: (value: string, edition: string) =>
+    `En dessous, les salaires accélèrent. Commission européenne (${edition}) : ${value}. Le curseur décale toutes les années.`,
+  taylorInflationWeight: "Poids de l'écart d'inflation",
+  taylorActivityWeight: "Poids de l'activité",
+  taylorActivityHint: "0,5 dans la règle de 1993 ; 1 dans l'approche équilibrée.",
+  taylorReset: "Valeurs par défaut",
+  taylorHeading: "La règle donne",
+  taylorSame: (rate: string) => `, soit à peu près le taux de dépôt de la BCE : ${rate}.`,
+  taylorGap: (gap: string, above: boolean, rate: string) =>
+    `, soit ${gap} de ${above ? "plus" : "moins"} que le taux de dépôt de la BCE : ${rate}.`,
+  taylorRange: (low: string, high: string, from: string, to: string) =>
+    `Avec un taux neutre réel entre ${low} et ${high}, le résultat va de ${from} à ${to}.`,
+  taylorInflationGap: "Écart à la cible de 2 %",
+  taylorActivity: "Activité",
+  taylorUnemployment: (period: string) => `chômage : ${period}`,
+  taylorTotal: "Taux selon la règle",
+  taylorVariants: "Selon la version",
+  taylorRules: ["Taylor 1993", "Approche équilibrée"],
+  taylorChart: "Règle et taux de dépôt, 10 ans",
+  taylorDashed: "trait plein : règle ; pointillés : taux de dépôt",
+  taylorReadout: (date: string, rule: string, deposit: string) => `${date} : règle ${rule}, dépôt ${deposit}`,
+  taylorLimits:
+    "Un repère, pas une prévision. La BCE ne suit pas cette règle : elle regarde surtout l'inflation à venir. Le taux neutre et le chômage d'équilibre s'estiment, ils ne s'observent pas. La courbe garde le même taux neutre pendant 10 ans : c'est une simplification.",
+  taylorImageTitle: "Règle de Taylor, zone euro",
+  taylorImageRule: (measure: string, neutral: string, natural: string, inflation: string, activity: string) =>
+    `Hypothèses : ${measure}, taux neutre réel ${neutral}, chômage d'équilibre ${natural}, poids ${inflation} (inflation) et ${activity} (activité). Écart d'activité : 2 × écart de chômage.`,
+  taylorSource:
+    "Sources : Eurostat, BCE, Commission européenne (AMECO) ; calculs Glaux. Ni une prévision, ni un conseil en investissement.",
 };
 
 type Strings = typeof fr;
@@ -623,11 +658,9 @@ const en: Strings = {
   sinceMonth: (date) => `since ${date}`,
   source: "Source: European Central Bank (ECB)",
 
-  deskHint: (keys) => `Open the Macro monitor window: heatmap and country sheets (${keys})`,
+  deskHint: (keys) => `Open the Macro monitor window: news, map of Europe, simulator… (${keys})`,
   deskAria: "Open the Macro monitor window",
   deskTagline: "Macro monitor",
-  mapTab: "Heatmap",
-  sheetTab: "Country sheet",
   deskCopy: "Copy image",
   saveImage: "Save image",
   savePdf: "Save PDF",
@@ -637,7 +670,7 @@ const en: Strings = {
   mapFailed: "The heatmap could not be loaded. Try again with the ↻ button.",
   mapLegend: (partial) => `Compared with the last ${partial ? "5 to 10" : "10"} years:`,
   mapLegendHint:
-    "Where each value stands in the indicator's own history, from lowest to highest. Neither good nor bad in itself: blue unemployment is low, gold inflation is high.",
+    "Where each value stands in the indicator's own history, from lowest to highest. Neither good nor bad in itself: blue unemployment is low, orange inflation is high.",
   mapPartial: "Downloading 10 years of history: colours are provisional.",
   mapMissing: "10 years of history not available yet for some rows: compared with 5 years.",
   ranks: ["lowest 10%", "low", "usual", "high", "highest 10%"],
@@ -649,7 +682,7 @@ const en: Strings = {
   rankNone: "not enough history for a colour",
   medianText: (value) => `median ${value}`,
   notPublished: (period) => `${period}: not published yet`,
-  mapTitle: (name) => `Macro heatmap · ${name}`,
+  mapTitle: (name) => `Macro heatmap, ${name}`,
   mapSubtitle: "Colour: where each value stands in the indicator's own recent history.",
   mapSource: "Sources: Eurostat, ECB; Glaux calculations",
   comingUp: "Coming up",
@@ -692,7 +725,6 @@ const en: Strings = {
   factDeposit: (value) => `ECB deposit rate: ${value}`,
   factDepositNext: (value, date) => `, then ${value} from ${date}`,
 
-  journalTab: "My forecasts",
   journalNew: "New forecast",
   journalCountry: "Area",
   journalSeries: "Indicator",
@@ -722,13 +754,49 @@ const en: Strings = {
   journalColActual: "Published",
   journalColActualHint: "First published figure. Revisions do not change the track record.",
   journalColGap: "Gap",
-  journalColGapHint: "Forecast minus published figure. Gold: closer than the latest known figure.",
+  journalColGapHint: "Forecast minus published figure. Bold: closer than the latest known figure.",
   journalColMade: "Written on",
   journalCloser: "Closer than the latest known figure",
   journalNotCloser: "Not closer than the latest known figure",
   journalRemove: "Delete (today only)",
   journalShown: (shown, total) => `The ${shown} most recent forecasts out of ${total}. The track record covers all of them.`,
   journalSource: "Sources: Eurostat, ECB; personal forecasts, dated. This is not investment advice.",
+
+  taylorAssumptions: "Assumptions",
+  taylorMeasure: "Inflation measure",
+  taylorMeasures: { core: "Core", hicp: "Headline" },
+  taylorInflation: { core: "Core inflation", hicp: "Headline inflation" },
+  taylorNeutral: "Real neutral rate",
+  taylorNeutralHint:
+    "Rate, net of inflation, that neither slows nor boosts the economy. ECB estimates at end-2024: between −0.5 and 0.5%.",
+  taylorNatural: "Equilibrium unemployment",
+  taylorNaturalHint: (value, edition) =>
+    `Below it, wages speed up. European Commission (${edition}): ${value}. The slider shifts every year.`,
+  taylorInflationWeight: "Weight on the inflation gap",
+  taylorActivityWeight: "Weight on activity",
+  taylorActivityHint: "0.5 in the 1993 rule; 1 in the balanced approach.",
+  taylorReset: "Default values",
+  taylorHeading: "The rule gives",
+  taylorSame: (rate) => `, about the same as the ECB deposit rate: ${rate}.`,
+  taylorGap: (gap, above, rate) => `, ${gap} ${above ? "above" : "below"} the ECB deposit rate: ${rate}.`,
+  taylorRange: (low, high, from, to) =>
+    `With a real neutral rate between ${low} and ${high}, the result ranges from ${from} to ${to}.`,
+  taylorInflationGap: "Gap to the 2% target",
+  taylorActivity: "Activity",
+  taylorUnemployment: (period) => `unemployment: ${period}`,
+  taylorTotal: "Rate according to the rule",
+  taylorVariants: "By version",
+  taylorRules: ["Taylor 1993", "Balanced approach"],
+  taylorChart: "Rule and deposit rate, 10 years",
+  taylorDashed: "solid: rule; dashed: deposit rate",
+  taylorReadout: (date, rule, deposit) => `${date}: rule ${rule}, deposit ${deposit}`,
+  taylorLimits:
+    "A benchmark, not a forecast. The ECB does not follow this rule: it mostly looks at future inflation. The neutral rate and equilibrium unemployment are estimated, not observed. The chart keeps the same neutral rate for 10 years, which is a simplification.",
+  taylorImageTitle: "Taylor rule, euro area",
+  taylorImageRule: (measure, neutral, natural, inflation, activity) =>
+    `Assumptions: ${measure}, real neutral rate ${neutral}, equilibrium unemployment ${natural}, weights ${inflation} (inflation) and ${activity} (activity). Activity gap: 2 × unemployment gap.`,
+  taylorSource:
+    "Sources: Eurostat, ECB, European Commission (AMECO); Glaux calculations. Neither a forecast nor investment advice.",
 };
 
 /** Textes dans la langue actuelle. */

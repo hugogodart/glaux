@@ -175,6 +175,20 @@ export type JournalView = {
   score: { checked: number; error: number; knownError: number; closer: number; ties: number } | null;
 };
 
+/** Règle de Taylor (src-tauri/src/taylor.rs). */
+export type TaylorMonth = {
+  period: string;
+  hicp: number | null;
+  core: number | null;
+  /** Chômage du mois, ou dernier chiffre connu (sa date le dit). */
+  unemployment: Observation | null;
+  /** Chômage d'équilibre de l'année (Commission européenne). */
+  natural: number;
+  deposit: number | null;
+};
+
+export type TaylorView = { months: TaylorMonth[]; current: Observation | null; naturalEdition: string };
+
 /** « Quoi de neuf » : une publication, une révision, un taux décidé ou de nouvelles prévisions. */
 export type News = {
   /** Secondes Unix. */
@@ -185,3 +199,74 @@ export type News = {
   value: number | null;
   previous: number | null;
 };
+
+/** Données de la fenêtre et date de leur réception (secondes Unix). */
+export type Dated<T> = { at: number; data: T };
+
+/** Actualité d'une institution (src-tauri/src/press.rs). */
+export type Article = {
+  source: "ecb" | "eurostat" | "insee" | "fed";
+  topic: "policy" | "prices" | "activity" | "jobs" | "finance" | "other";
+  title: string;
+  summary: string;
+  link: string;
+  at: number;
+};
+
+/** Carte d'Europe : indicateur → pays → [période, valeur] (src-tauri/src/europe.rs). */
+export type EuropeView = Record<string, Record<string, [string, number][]>>;
+
+/** Indices et poids des composantes de l'inflation (src-tauri/src/components.rs). */
+export type ComponentsView = { indices: Record<string, Observation[]>; weights: Record<string, Observation[]> };
+
+/** Projections trimestrielles de la BCE et surprises (src-tauri/src/projections.rs). */
+export type Quarter = {
+  period: string;
+  hicp: number | null;
+  core: number | null;
+  energy: number | null;
+  food: number | null;
+  goods: number | null;
+  services: number | null;
+  gdp: number | null;
+  unemployment: number | null;
+};
+
+export type Edition = { edition: string; quarters: Quarter[]; scenarios: { name: string; quarters: Quarter[] }[] };
+
+export type Release = {
+  indicator: "hicp" | "core_inflation" | "gdp_qoq";
+  period: string;
+  date: string | null;
+  expected: number | null;
+  edition: string | null;
+  previous: number | null;
+  actual: number | null;
+};
+
+export type OutlookView = { upcoming: Release[]; past: Release[]; editions: Edition[] };
+
+/** Écran « Aujourd'hui » (src-tauri/src/today.rs). */
+export type TodayRow = {
+  id: string;
+  latest: Observation;
+  previous: Observation | null;
+  spark: number[];
+  min: number;
+  low: number;
+  high: number;
+  max: number;
+  rank: number;
+  from: string;
+};
+
+export type Unusual = {
+  id: string;
+  latest: Observation;
+  highest: boolean;
+  since: string | null;
+  from: string;
+  months: number;
+};
+
+export type TodayView = { rows: TodayRow[]; unusual: Unusual[]; extreme: number; compared: number };

@@ -36,6 +36,11 @@ export function isQuarter(period: string | undefined): boolean {
   return period !== undefined && quarterOf(period) !== undefined;
 }
 
+/** « 3,7 % » / « 3.7% », hors des indicateurs habituels (formatValue). */
+export function formatPercent(value: number, decimals = 1, signed = false): string {
+  return t().percent(formatNumber(value, decimals, signed));
+}
+
 /**
  * « 2026-11-21 », « 2026-10 » ou « 2026-Q3 » (→ 1er jour du trimestre) → Date locale
  * (sans décalage de fuseau).

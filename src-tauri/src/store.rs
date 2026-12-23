@@ -33,6 +33,9 @@ use crate::i18n::Lang;
 use crate::journal::{self, JournalView};
 use crate::key_rates::{self, AnnouncedRate};
 use crate::note::{self, NoteView, Outlook, MAX_ANALYSIS_CHARS};
+use crate::projections::{self, Edition};
+use crate::taylor;
+use crate::today::{self, TodayView};
 use crate::usa::{self, US_ROWS, US_SERIES};
 
 /// Au-delà de cet âge, les données sont retéléchargées.
@@ -414,7 +417,17 @@ pub fn export_name(id: &str) -> Option<&'static str> {
         .chain(eurostat::ids())
         .chain(US_SERIES.iter().map(|def| def.id))
         .chain(DERIVED.iter().map(|(derived, _)| *derived))
-        .chain(["yields", "spreads", "curve", "map", "sheet", "journal"])
+        .chain([
+            "yields",
+            "spreads",
+            "curve",
+            "map",
+            "sheet",
+            "journal",
+            "taylor",
+            "europe",
+            "simulator",
+        ])
         .find(|known| *known == id)
 }
 
@@ -1293,36 +1306,11 @@ impl Store {
     pub fn map(&self, country: Option<&str>) -> Result<MapView, String> {
         let country = known_country(country)?;
         let rows = conjuncture::map_rows(country);
-        let known = self.long_on_disk();
-        let cache = self
-            .cache
-            .lock()
-            .map_err(|_| "cache indisponible".to_string())?;
-        // Séries utiles, prolongées vers le passé quand leur historique long est là.
-        let mut merged = CacheFile::default();
-        for id in rows
-            .iter()
-            .filter_map(|(_, id)| source_series(id))
-            .flatten()
-        {
-            if merged.series.iter().any(|s| s.id == id) {
-                continue;
-            }
-            let Some(key) = ecb::series_info(id).map(|info| info.key) else {
-                continue;
-            };
-            let recent = cached(&cache, id);
-            let observations = match known.get(id).filter(|long| long.key == key) {
-                Some(long) => extend_history(long.observations.clone(), recent),
-                None => recent.to_vec(),
-            };
-            merged.series.push(CachedSeries {
-                id: id.to_string(),
-                key,
-                observations,
-            });
-        }
-        drop(cache);
+        let merged = self.merged(
+            rows.iter()
+                .filter_map(|(_, id)| source_series(id))
+                .flatten(),
+        )?;
 
         let data: Vec<_> = rows
             .iter()
@@ -1353,30 +1341,177 @@ impl Store {
         })
     }
 
+    /// Séries demandées, prolongées vers le passé quand leur historique long est là (sans réseau).
+    fn merged(&self, ids: impl Iterator<Item = &'static str>) -> Result<CacheFile, String> {
+        let known = self.long_on_disk();
+        let cache = self
+            .cache
+            .lock()
+            .map_err(|_| "cache indisponible".to_string())?;
+        let mut merged = CacheFile::default();
+        for id in ids {
+            if merged.series.iter().any(|s| s.id == id) {
+                continue;
+            }
+            let Some(key) = ecb::series_info(id).map(|info| info.key) else {
+                continue;
+            };
+            let recent = cached(&cache, id);
+            let observations = match known.get(id).filter(|long| long.key == key) {
+                Some(long) => extend_history(long.observations.clone(), recent),
+                None => recent.to_vec(),
+            };
+            merged.series.push(CachedSeries {
+                id: id.to_string(),
+                key,
+                observations,
+            });
+        }
+        Ok(merged)
+    }
+
     /// Télécharge les historiques longs qui manquent à la carte (référence de 10 ans), puis la
     /// renvoie. Bloquant : hors du fil principal. Eurostat d'abord (rapide), la BCE ensuite si
     /// `all` ; au premier échec, on s'arrête : la carte garde 5 ans de référence pour le reste.
     pub fn complete_map(&self, country: Option<&str>, all: bool) -> Result<MapView, String> {
         let known = known_country(country)?;
-        let mut sources: Vec<&'static str> = conjuncture::map_rows(known)
+        let sources: Vec<&'static str> = conjuncture::map_rows(known)
             .iter()
             .filter_map(|(_, id)| source_series(id))
             .flatten()
             .collect();
+        self.complete_sources(sources, all);
+        self.map(country)
+    }
+
+    /// Règle de Taylor : chiffres mensuels de la zone euro sur 10 ans. `complete` : télécharge
+    /// d'abord les historiques qui manquent (Some(false) : Eurostat, Some(true) : BCE aussi).
+    pub fn taylor(&self, complete: Option<bool>) -> Result<taylor::TaylorView, String> {
+        if let Some(all) = complete {
+            self.complete_sources(taylor::SOURCES.to_vec(), all);
+        }
+        let merged = self.merged(taylor::SOURCES.into_iter())?;
+        let deposit = cached(&merged, "deposit_rate");
+        let announced = {
+            let cache = self.cache.lock().map_err(|_| "cache indisponible")?;
+            cache.announced.clone()
+        };
+        // Taux décidé, pas encore appliqué : c'est lui qu'on compare à la règle.
+        let current = match key_rates::pending(announced.as_ref(), deposit) {
+            Some(rate) => Some(Observation {
+                date: rate.effective.clone(),
+                value: rate.value,
+            }),
+            None => deposit.last().cloned(),
+        };
+        Ok(taylor::view(|id| cached(&merged, id), current))
+    }
+
+    /// Séries de la zone euro utiles aux projections (projections.rs) : chiffres à jour.
+    pub fn outlook(
+        &self,
+        editions: Vec<Edition>,
+        today: NaiveDate,
+    ) -> Result<projections::Outlook, String> {
+        let cache = self.cache.lock().map_err(|_| "cache indisponible")?;
+        let series = |id: &str| cached(&cache, id);
+        Ok(projections::outlook(
+            editions,
+            &self.calendar(),
+            today,
+            series,
+        ))
+    }
+
+    /// Dernier mois d'inflation connu (« 2026-11 »).
+    pub fn latest_inflation(&self) -> Option<String> {
+        let cache = self.cache.lock().ok()?;
+        Some(cached(&cache, "hicp").last()?.date.clone())
+    }
+
+    /// Écran « Aujourd'hui » : zone euro et chiffres inhabituels de tous les pays. `complete` :
+    /// comme pour `taylor`.
+    pub fn today(&self, complete: Option<bool>, today: NaiveDate) -> Result<TodayView, String> {
+        let mut ids: Vec<String> = Vec::new();
+        for country in std::iter::once(None).chain(COUNTRIES.into_iter().map(Some)) {
+            ids.extend(conjuncture::map_rows(country).into_iter().map(|(_, id)| id));
+        }
+        ids.extend(today::ROWS.map(String::from));
+        ids.sort();
+        ids.dedup();
+        let sources: Vec<&'static str> = ids
+            .iter()
+            .filter_map(|id| source_series(id))
+            .flatten()
+            .collect();
+        if let Some(all) = complete {
+            self.complete_sources(sources.clone(), all);
+        }
+        let merged = self.merged(sources.into_iter())?;
+        let announced = {
+            let cache = self.cache.lock().map_err(|_| "cache indisponible")?;
+            key_rates::pending(cache.announced.as_ref(), cached(&cache, "deposit_rate")).cloned()
+        };
+        let monthly = |id: &str| {
+            let (observations, frequency, step) = series_data(&merged, id)?;
+            let values = conjuncture::by_month(&observations, frequency, step, today);
+            (!values.is_empty()).then_some((observations, values, frequency, step))
+        };
+        let rows = today::ROWS
+            .iter()
+            .filter_map(|id| {
+                let (observations, values, frequency, step) = monthly(id)?;
+                let mut latest = observations.last()?.clone();
+                let previous = if step {
+                    // Taux directeur : décidé, pas encore appliqué ; « avant », le palier précédent.
+                    if let Some(rate) = announced.as_ref().filter(|_| *id == "deposit_rate") {
+                        latest = Observation {
+                            date: rate.effective.clone(),
+                            value: rate.value,
+                        };
+                    }
+                    let other = |o: &&Observation| (o.value - latest.value).abs() > 1e-9;
+                    observations.iter().rev().find(other).cloned()
+                } else if frequency == Frequency::Daily {
+                    let before = parse_period(&latest.date)?.checked_sub_months(Months::new(1))?;
+                    on_or_before(&observations, &before.to_string()).cloned()
+                } else {
+                    observations.iter().rev().nth(1).cloned()
+                };
+                today::row(id, &values, frequency, latest, previous)
+            })
+            .collect();
+        // PIB sur 1 an : la même information que sur 1 trimestre, comptée une fois.
+        let series: Vec<(String, Vec<Observation>)> = ids
+            .into_iter()
+            .filter(|id| id != "gdp_yoy")
+            .filter_map(|id| Some((id.clone(), monthly(&id)?.1)))
+            .collect();
+        let (unusual, extreme, compared) = today::unusual(&series, today);
+        Ok(TodayView {
+            rows,
+            unusual,
+            extreme,
+            compared,
+        })
+    }
+
+    /// Télécharge les historiques longs qui manquent : Eurostat, puis la BCE si `all`. Un échec
+    /// n'est pas bloquant ; au deuxième, on s'arrête.
+    fn complete_sources(&self, mut sources: Vec<&'static str>, all: bool) {
         let from_eurostat = |id: &str| eurostat::ids().any(|e| e == id);
         sources.sort_by_key(|id| long_download_rank(id)); // tri stable
         sources.dedup();
         let mut failures = 0;
         for id in sources.iter().filter(|id| all || from_eurostat(id)) {
             if let Err(e) = self.long_series(&[id]) {
-                eprintln!("Carte de conjoncture, historique incomplet ({id}) : {e}");
+                eprintln!("Conjoncture, historique incomplet ({id}) : {e}");
                 failures += 1;
                 if failures == MAX_LONG_FAILURES {
                     break;
                 }
             }
         }
-        self.map(country)
     }
 
     /// Fiche d'un pays (ou de la zone euro), depuis le cache.
@@ -1762,7 +1897,7 @@ fn chart_points(
 }
 
 /// Écrit un fichier JSON à côté puis le renomme : jamais de fichier à moitié écrit.
-fn write_json<T: Serialize>(path: &Path, content: &T) -> Result<(), String> {
+pub fn write_json<T: Serialize>(path: &Path, content: &T) -> Result<(), String> {
     if let Some(dir) = path.parent() {
         fs::create_dir_all(dir).map_err(|e| e.to_string())?;
     }

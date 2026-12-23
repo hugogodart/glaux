@@ -669,6 +669,13 @@ pub(crate) fn country_name(code: &str, lang: Lang) -> &'static str {
         .unwrap_or("?")
 }
 
+/// Valeur du mois demandé, même si un chiffre plus récent est déjà sorti (les Pays-Bas publient
+/// leur chômage avant la zone euro).
+fn value_at(observations: &[Observation], month: NaiveDate) -> Option<f64> {
+    let same = |o: &&Observation| parse_period(&o.date) == Some(month);
+    observations.iter().rev().find(same).map(|o| o.value)
+}
+
 /// Pays du même mois que la zone euro (`base` : « hicp », « unemployment ») : du plus bas au plus haut.
 fn country_values(
     get: &dyn Fn(&str) -> Vec<Observation>,
@@ -678,8 +685,7 @@ fn country_values(
     let mut values: Vec<(&'static str, f64)> = COUNTRIES
         .iter()
         .filter_map(|code| {
-            let (date, value) = last_dated(&get(&format!("{base}_{code}")))?;
-            (date == month).then_some((*code, value))
+            value_at(&get(&format!("{base}_{code}")), month).map(|value| (*code, value))
         })
         .collect();
     values.sort_by(|a, b| a.1.total_cmp(&b.1));
@@ -720,7 +726,21 @@ fn country_range(
         pct(low.1, decimals, signed, lang),
         pct(high.1, decimals, signed, lang),
     );
-    let (lo_name, hi_name) = (country_name(low.0, lang), country_name(high.0, lang));
+    // Tous les pays à égalité une fois arrondis : « +0,7 % (Espagne et Grèce) ».
+    let names = |shown: &str| {
+        let tied: Vec<_> = values
+            .iter()
+            .filter(|(_, value)| pct(*value, decimals, signed, lang) == shown)
+            .map(|(code, _)| country_name(code, lang))
+            .collect();
+        match tied.split_last() {
+            Some((last, rest)) if !rest.is_empty() => {
+                format!("{} {} {last}", rest.join(", "), lang.pick("et", "and"))
+            }
+            _ => tied.concat(),
+        }
+    };
+    let (lo_name, hi_name) = (names(&lo), names(&hi));
     let what = lang.pick(what.0, what.1);
     // Tous les pays n'ont pas forcément publié le même mois que la zone euro.
     Some(match (lang, n == COUNTRIES.len()) {
@@ -752,8 +772,7 @@ fn spreads_facts(
         .iter()
         .filter(|code| **code != "de")
         .filter_map(|code| {
-            let (date, value) = last_dated(&get(&format!("spread_{code}")))?;
-            (date == month).then_some((*code, value))
+            value_at(&get(&format!("spread_{code}")), month).map(|value| (*code, value))
         })
         .collect();
     values.sort_by(|a, b| b.1.total_cmp(&a.1));
@@ -1432,6 +1451,9 @@ mod tests {
         data.insert("gdp_qoq_fr".to_string(), obs(&[("2026-Q3", -0.13)]));
         data.insert("gdp_qoq_es".to_string(), obs(&[("2026-Q3", 0.63)]));
         data.insert("gdp_qoq_be".to_string(), obs(&[("2026-Q2", 0.14)])); // pas encore publié
+                                                                          // Déjà un trimestre d'avance, et à égalité avec l'Espagne : compté, et nommé avec elle.
+        let ahead = obs(&[("2026-Q3", 0.6), ("2026-Q4", 0.9)]);
+        data.insert("gdp_qoq_nl".to_string(), ahead);
         let get = |id: &str| data.get(id).cloned().unwrap_or_default();
         let range = country_range(
             &get,
@@ -1443,7 +1465,7 @@ mod tests {
         );
         assert_eq!(
             range.as_deref(),
-            Some("Parmi les 2 pays suivis dont le chiffre du 3e\u{a0}trimestre 2026 est publié, la croissance sur 1 trimestre va de \u{2212}0,1\u{a0}% (France) à +0,6\u{a0}% (Espagne).")
+            Some("Parmi les 3 pays suivis dont le chiffre du 3e\u{a0}trimestre 2026 est publié, la croissance sur 1 trimestre va de \u{2212}0,1\u{a0}% (France) à +0,6\u{a0}% (Pays-Bas et Espagne).")
         );
     }
 }

@@ -13,6 +13,7 @@ use chrono::{Datelike, NaiveDate};
 use serde_json::{json, Map, Value};
 
 use crate::conjuncture::MapView;
+use crate::desk_data::DeskData;
 use crate::ecb::COUNTRIES;
 use crate::i18n::Lang;
 use crate::store::Store;
@@ -22,9 +23,10 @@ const PERIODS: [u32; 4] = [12, 60, 120, 1200];
 
 /// Lit les données de Glaux dans `data_dir` et écrit celles de la démo dans `output`.
 pub fn export(data_dir: PathBuf, output: &Path) -> Result<(), String> {
+    let desk = DeskData::new(data_dir.clone());
     let store = Store::load(data_dir, Lang::Fr);
     let today = chrono::Local::now().date_naive();
-    let demo = build(&store, today, true)?;
+    let demo = build(&store, &desk, today, true)?;
     let text = serde_json::to_string(&demo).map_err(|e| e.to_string())?;
     if let Some(dir) = output.parent() {
         std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -45,7 +47,12 @@ fn lacks_history(map: &MapView, today: NaiveDate) -> bool {
 }
 
 /// Contenu de la démo. `complete` : télécharge les historiques de 10 ans qui manquent.
-fn build(store: &Store, today: NaiveDate, complete: bool) -> Result<Value, String> {
+fn build(
+    store: &Store,
+    desk: &DeskData,
+    today: NaiveDate,
+    complete: bool,
+) -> Result<Value, String> {
     let countries = || std::iter::once(None).chain(COUNTRIES.into_iter().map(Some));
     let mut maps = Map::new();
     let mut sheets = Map::new();
@@ -81,6 +88,9 @@ fn build(store: &Store, today: NaiveDate, complete: bool) -> Result<Value, Strin
             sheets.insert(format!("{name}/{}", compare.unwrap_or("")), json!(sheet));
         }
     }
+
+    let today_view = store.today(complete.then_some(true), today)?;
+    ids.extend(today_view.rows.iter().map(|row| row.id.clone()));
 
     let mut view = json!(store.view(today));
     // Mini-courbes et textes du panneau : inutiles ici. Une erreur de réseau ne regarde pas les
@@ -124,6 +134,12 @@ fn build(store: &Store, today: NaiveDate, complete: bool) -> Result<Value, Strin
         "view": view,
         "maps": maps,
         "sheets": sheets,
+        "taylor": store.taylor(complete.then_some(true))?,
+        "today": today_view,
+        "press": desk.press(complete)?,
+        "europe": desk.europe(complete)?,
+        "components": desk.components(complete, store.latest_inflation().as_deref())?,
+        "outlook": store.outlook(desk.projections(complete, today), today)?,
         "histories": histories,
         "news": store.news(),
     }))
@@ -136,9 +152,10 @@ mod tests {
     #[test]
     fn sans_donnees_un_message_clair() {
         let dir = std::env::temp_dir().join(format!("glaux-demo-{}", std::process::id()));
+        let desk = DeskData::new(dir.clone());
         let store = Store::load(dir, Lang::Fr);
         let today = NaiveDate::from_ymd_opt(2026, 12, 22).unwrap();
-        assert!(build(&store, today, false)
+        assert!(build(&store, &desk, today, false)
             .unwrap_err()
             .contains("ouvrir Glaux"));
     }

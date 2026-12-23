@@ -513,14 +513,14 @@ fn number_format(decimals: usize) -> Format {
     Format::new().set_num_format(pattern)
 }
 
-/// En-tête aux couleurs de Glaux : texte crème sur fond nuit, filet or.
+/// En-tête aux couleurs de Glaux : texte clair sur fond graphite, filet gris.
 fn header_format() -> Format {
     Format::new()
         .set_bold()
-        .set_font_color(Color::RGB(0xF5F1E8))
-        .set_background_color(Color::RGB(0x0E1A2B))
+        .set_font_color(Color::RGB(0xECEEF0))
+        .set_background_color(Color::RGB(0x1E2124))
         .set_border_bottom(FormatBorder::Medium)
-        .set_border_bottom_color(Color::RGB(0xC9A24A))
+        .set_border_bottom_color(Color::RGB(0x7B828A))
         .set_text_wrap()
         .set_align(FormatAlign::VerticalCenter)
 }

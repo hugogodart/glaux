@@ -9,7 +9,7 @@
     <link rel="stylesheet" crossorigin href="./demo.css">
   </head>
   <body>
-    <!-- Fenêtre « Conjoncture » (src/desk.ts) : carte de conjoncture et fiche pays. -->
+    <!-- Fenêtre de Glaux (src/desk.ts) : un écran à la fois, choisi à gauche. -->
     <div class="demo">
       <span class="demo__text" id="demo-text"></span>
       <a class="demo__download" id="demo-download" href="../"></a>
@@ -17,28 +17,148 @@
       <button type="button" id="demo-lang" aria-label="Changer de langue / Change language"></button>
     </div>
     <main class="desk">
-      <header class="desk__header">
-        <div class="brand">
-          <span class="brand__name">Glaux</span>
-          <span class="brand__tagline" id="desk-tagline"></span>
+      <!-- Écrans : boutons créés par src/desk.ts. -->
+      <nav class="desk__nav" id="desk-nav">
+        <div class="desk__brand">Glaux</div>
+        <div class="desk__menu" id="desk-menu"></div>
+        <div class="desk__foot">
+          <div class="segmented" role="group" id="desk-theme">
+            <button type="button" data-theme-choice="dark"></button>
+            <button type="button" data-theme-choice="light"></button>
+          </div>
+          <div class="desk__update">
+            <span class="desk__status" id="desk-status"></span>
+            <button type="button" class="icon-button" id="desk-refresh">↻</button>
+          </div>
         </div>
-        <div class="segmented desk__tabs" role="tablist" id="desk-tabs">
-          <button type="button" role="tab" data-tab="map" id="tab-map"></button>
-          <button type="button" role="tab" data-tab="sheet" id="tab-sheet"></button>
-          <button type="button" role="tab" data-tab="journal" id="tab-journal"></button>
+      </nav>
+      <div class="desk__screen">
+      <header class="desk__header">
+        <div class="desk__heading">
+          <h1 id="desk-title"></h1>
+          <p class="soft" id="desk-sub" hidden></p>
         </div>
         <div class="desk__actions">
-          <span class="desk__status" id="desk-status"></span>
-          <button type="button" class="icon-button" id="desk-refresh">↻</button>
           <button type="button" class="link-button" id="desk-copy"></button>
           <button type="button" class="link-button link-button--gold" id="desk-save"></button>
         </div>
       </header>
 
-      <!-- Zone euro ou un pays : le même choix pour la carte et la fiche. -->
+      <!-- Zone euro ou un pays : le même choix pour le tableau de conjoncture et la fiche. -->
       <nav class="desk__countries" id="desk-countries"></nav>
 
-      <div class="desk__body" id="view-map" role="tabpanel" aria-labelledby="tab-map">
+      <!-- Aujourd'hui (src/desk-today.ts). -->
+      <div class="page" id="view-today" role="region" hidden>
+        <p class="desk__empty" id="today-empty"></p>
+        <div id="today-content" hidden>
+          <div class="today__top">
+            <div>
+              <table class="today__table" id="today-table"></table>
+              <p class="soft hint" id="today-key"></p>
+            </div>
+            <section class="figure">
+              <div class="head"><h2 id="today-chart-title"></h2><span class="readout" id="today-readout"></span></div>
+              <div class="figure__plot" id="today-chart"></div>
+              <div class="legend" id="today-legend"></div>
+            </section>
+          </div>
+          <div class="today__bottom">
+            <section>
+              <h2 id="today-unusual-title"></h2>
+              <ul class="list" id="today-unusual"></ul>
+              <p class="soft hint" id="today-chance"></p>
+            </section>
+            <section>
+              <h2 id="today-agenda-title"></h2>
+              <ul class="list" id="today-agenda"></ul>
+              <button type="button" class="more" id="today-to-calendar"></button>
+            </section>
+            <section>
+              <h2 id="today-press-title"></h2>
+              <ul class="list" id="today-press"></ul>
+              <button type="button" class="more" id="today-to-press"></button>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- Actualités (src/desk-press.ts). -->
+      <div class="page page--press" id="view-press" role="region" hidden>
+        <div class="filters">
+          <div class="segmented" role="group" id="press-sources"></div>
+          <div class="segmented" role="group" id="press-topics"></div>
+        </div>
+        <div class="press__list" id="press-list"></div>
+      </div>
+
+      <!-- Calendrier et surprises (src/desk-calendar.ts). -->
+      <div class="page" id="view-calendar" role="region" hidden>
+        <h2 id="calendar-upcoming-title"></h2>
+        <table class="sheet__table calendar__table" id="calendar-table"></table>
+        <div class="head calendar__past">
+          <h2 id="calendar-past-title"></h2>
+          <div class="legend" id="calendar-key"></div>
+        </div>
+        <div class="calendar__charts" id="calendar-charts"></div>
+      </div>
+
+      <!-- Carte d'Europe (src/desk-europe.ts). -->
+      <div class="page" id="view-europe" role="region" hidden>
+        <p class="desk__empty" id="europe-empty"></p>
+        <div class="europe" id="europe-content" hidden>
+          <div class="europe__left">
+            <div class="segmented" role="group" id="europe-indicators"></div>
+            <svg class="europe__map" id="europe-map" role="img"></svg>
+            <div class="europe__time">
+              <button type="button" class="choice" id="europe-play"></button>
+              <input type="range" id="europe-date" min="0" />
+              <output id="europe-when"></output>
+            </div>
+          </div>
+          <div class="europe__right">
+            <ol class="europe__list" id="europe-list"></ol>
+            <div class="europe__legend" id="europe-legend"></div>
+            <section class="figure">
+              <div class="head"><h2 id="europe-chart-title"></h2><span class="readout" id="europe-readout"></span></div>
+              <div class="figure__plot" id="europe-chart"></div>
+            </section>
+          </div>
+        </div>
+      </div>
+
+      <!-- Simulateur d'inflation (src/desk-simulator.ts). -->
+      <div class="page" id="view-simulator" role="region" hidden>
+        <p class="desk__empty" id="simulator-empty"></p>
+        <div class="simulator" id="simulator-content" hidden>
+          <div class="simulator__controls">
+            <div id="simulator-paces"></div>
+            <div class="simulator__presets" id="simulator-presets"></div>
+            <label class="simulator__ecb">
+              <span class="soft" id="simulator-ecb-label"></span>
+              <select class="format-select" id="simulator-ecb"></select>
+            </label>
+          </div>
+          <section class="figure">
+            <div class="head"><h2 id="simulator-chart-title"></h2><span class="readout" id="simulator-readout"></span></div>
+            <div class="figure__plot simulator__chart" id="simulator-chart"></div>
+            <div class="legend" id="simulator-legend"></div>
+            <div class="simulator__tiles" id="simulator-tiles"></div>
+            <p class="soft hint" id="simulator-limits"></p>
+          </section>
+        </div>
+      </div>
+
+      <!-- Sources et contrôles (src/desk-sources.ts). -->
+      <div class="page" id="view-sources" role="region" hidden>
+        <table class="sheet__table sources__table" id="sources-table"></table>
+        <h2 id="sources-checks-title"></h2>
+        <ul class="list sources__list" id="sources-checks"></ul>
+        <h2 id="sources-limits-title"></h2>
+        <ul class="list sources__list" id="sources-limits"></ul>
+        <p class="soft hint" id="sources-advice"></p>
+      </div>
+
+      <div class="desk__body" id="view-map" role="region" hidden>
         <div class="desk__main">
           <div class="map__scroll">
             <table class="map" id="map"></table>
@@ -76,10 +196,9 @@
         </aside>
       </div>
 
-      <div class="desk__body desk__body--sheet" id="view-sheet" role="tabpanel" aria-labelledby="tab-sheet" hidden>
+      <div class="desk__body desk__body--sheet" id="view-sheet" role="region" hidden>
         <section class="sheet__left">
           <div class="sheet__head">
-            <h1 class="sheet__title" id="sheet-title"></h1>
             <!-- Pays : comparé à la zone euro, ou à un autre pays. -->
             <label class="sheet__compare" id="sheet-compare" hidden>
               <span id="sheet-compare-label"></span>
@@ -93,7 +212,7 @@
       </div>
 
       <!-- Journal de prévisions (src/desk-journal.ts). -->
-      <div class="desk__body desk__body--journal" id="view-journal" role="tabpanel" aria-labelledby="tab-journal" hidden>
+      <div class="desk__body desk__body--journal" id="view-journal" role="region" hidden>
         <form class="journal__form" id="journal-form" autocomplete="off">
           <h2 class="aside__title" id="journal-title"></h2>
           <label class="journal__field">
@@ -127,6 +246,61 @@
           <table class="sheet__table journal__table" id="journal-table"></table>
           <p class="desk__empty" id="journal-empty" hidden></p>
         </section>
+      </div>
+
+      <!-- Règle de Taylor (src/desk-taylor.ts). -->
+      <div class="desk__body desk__body--journal" id="view-taylor" role="region" hidden>
+        <section class="journal__form taylor__controls">
+          <h2 class="aside__title" id="taylor-title"></h2>
+          <div class="taylor__field" role="group" aria-labelledby="taylor-measure-label">
+            <span class="taylor__label" id="taylor-measure-label"></span>
+            <div class="segmented taylor__measure" id="taylor-measure">
+              <button type="button" data-measure="core"></button>
+              <button type="button" data-measure="hicp"></button>
+            </div>
+          </div>
+          <label class="taylor__field">
+            <span class="taylor__label"><span id="taylor-neutral-label"></span><output id="taylor-neutral-value"></output></span>
+            <input type="range" id="taylor-neutral" min="-1" max="2" step="0.1" />
+          </label>
+          <p class="journal__hint" id="taylor-neutral-hint"></p>
+          <label class="taylor__field">
+            <span class="taylor__label"><span id="taylor-natural-label"></span><output id="taylor-natural-value"></output></span>
+            <input type="range" id="taylor-natural" min="5" max="8" step="0.1" />
+          </label>
+          <p class="journal__hint" id="taylor-natural-hint"></p>
+          <label class="taylor__field">
+            <span class="taylor__label"><span id="taylor-inflation-label"></span><output id="taylor-inflation-value"></output></span>
+            <input type="range" id="taylor-inflation" min="0" max="1.5" step="0.1" />
+          </label>
+          <label class="taylor__field">
+            <span class="taylor__label"><span id="taylor-activity-label"></span><output id="taylor-activity-value"></output></span>
+            <input type="range" id="taylor-activity" min="0" max="1.5" step="0.1" />
+          </label>
+          <p class="journal__hint" id="taylor-activity-hint"></p>
+          <button type="button" class="link-button link-button--gold taylor__reset" id="taylor-reset"></button>
+        </section>
+        <section class="journal__list">
+          <div class="taylor__result" id="taylor-result" hidden>
+            <p class="taylor__headline">
+              <span id="taylor-heading"></span>
+              <strong id="taylor-value"></strong><span id="taylor-comparison"></span>
+            </p>
+            <p class="journal__hint" id="taylor-range"></p>
+            <div class="taylor__tables">
+              <table class="sheet__table taylor__terms" id="taylor-terms"></table>
+              <table class="sheet__table taylor__variants" id="taylor-variants"></table>
+            </div>
+            <div class="sheet__chart-head taylor__chart-head">
+              <span class="sheet__chart-title" id="taylor-chart-title"></span>
+              <span class="detail__readout" id="taylor-readout"></span>
+            </div>
+            <div class="taylor__chart" id="taylor-chart"></div>
+            <p class="journal__hint" id="taylor-limits"></p>
+          </div>
+          <p class="desk__empty" id="taylor-empty" hidden></p>
+        </section>
+      </div>
       </div>
     </main>
     <div class="tooltip" id="tooltip" role="tooltip" hidden></div>

@@ -9,11 +9,14 @@
 
 mod agenda;
 mod alerts;
+mod components;
 mod conjuncture;
 mod data;
 #[cfg(debug_assertions)]
 mod demo;
+mod desk_data;
 mod ecb;
+mod europe;
 mod eurostat;
 mod excel;
 mod forecasts;
@@ -24,9 +27,14 @@ mod key_rates;
 mod macos_notify;
 mod note;
 mod pdf;
+mod press;
+mod projections;
 mod store;
+mod taylor;
+mod today;
 mod updates;
 mod usa;
+mod xml;
 
 use std::path::{Path, PathBuf};
 use std::sync::Mutex;
@@ -47,6 +55,7 @@ use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut,
 use tauri_plugin_notification::NotificationExt;
 
 use data::Observation;
+use desk_data::DeskData;
 use i18n::Lang;
 use store::{DashboardView, Store};
 use updates::UpdateState;
@@ -449,6 +458,108 @@ async fn get_map(
     })
     .await
     .map_err(|e| format!("carte interrompue : {e}"))?
+}
+
+/// Règle de Taylor : chiffres mensuels de la zone euro (`complete` : comme `get_map`).
+#[tauri::command]
+async fn get_taylor(app: AppHandle, complete: String) -> Result<taylor::TaylorView, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        app.state::<Store>().taylor(match complete.as_str() {
+            "eurostat" => Some(false),
+            "all" => Some(true),
+            _ => None,
+        })
+    })
+    .await
+    .map_err(|e| format!("règle de Taylor interrompue : {e}"))?
+}
+
+/// Tâche longue de la fenêtre (réseau, calculs), hors du fil principal.
+async fn in_background<T: Send + 'static>(
+    app: AppHandle,
+    task: impl FnOnce(&AppHandle) -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(move || task(&app))
+        .await
+        .map_err(|e| format!("tâche interrompue : {e}"))?
+}
+
+/// Écran « Aujourd'hui ». `complete` : comme pour `get_map`.
+#[tauri::command]
+async fn get_today(app: AppHandle, complete: String) -> Result<today::TodayView, String> {
+    in_background(app, move |app| {
+        let complete = match complete.as_str() {
+            "eurostat" => Some(false),
+            "all" => Some(true),
+            _ => None,
+        };
+        let today = chrono::Local::now().date_naive();
+        app.state::<Store>().today(complete, today)
+    })
+    .await
+}
+
+/// Actualités des institutions. `refresh` : flux relus s'ils ont plus d'une demi-heure ; sinon,
+/// les dernières reçues, tout de suite (null : aucune). De même pour les deux commandes suivantes.
+#[tauri::command]
+async fn get_press(
+    app: AppHandle,
+    refresh: bool,
+) -> Result<Option<desk_data::Dated<Vec<press::Article>>>, String> {
+    in_background(app, move |app| app.state::<DeskData>().press(refresh)).await
+}
+
+/// Carte d'Europe : 5 indicateurs, 27 pays.
+#[tauri::command]
+async fn get_europe(
+    app: AppHandle,
+    refresh: bool,
+) -> Result<Option<desk_data::Dated<europe::Europe>>, String> {
+    in_background(app, move |app| app.state::<DeskData>().europe(refresh)).await
+}
+
+/// Indices et poids des composantes de l'inflation (décomposition, simulateur).
+#[tauri::command]
+async fn get_components(
+    app: AppHandle,
+    refresh: bool,
+) -> Result<Option<desk_data::Dated<components::Components>>, String> {
+    in_background(app, move |app| {
+        let latest = app.state::<Store>().latest_inflation();
+        app.state::<DeskData>()
+            .components(refresh, latest.as_deref())
+    })
+    .await
+}
+
+/// Projections trimestrielles de la BCE, ce qu'elle attend des prochaines publications, surprises
+/// des 12 derniers mois.
+#[tauri::command]
+async fn get_outlook(app: AppHandle, refresh: bool) -> Result<projections::Outlook, String> {
+    in_background(app, move |app| {
+        let today = chrono::Local::now().date_naive();
+        let editions = app.state::<DeskData>().projections(refresh, today);
+        app.state::<Store>().outlook(editions, today)
+    })
+    .await
+}
+
+/// Ouvre un article dans le navigateur. Seulement le lien d'une actualité reçue d'une des
+/// institutions suivies : l'interface ne peut pas faire ouvrir une autre adresse.
+#[tauri::command]
+fn open_article(data: State<'_, DeskData>, link: String) -> Result<(), String> {
+    if !link.starts_with("https://") || !data.is_article(&link) {
+        return Err("lien inconnu".into());
+    }
+    #[cfg(target_os = "macos")]
+    let opened = std::process::Command::new("open").arg(&link).spawn();
+    #[cfg(target_os = "windows")]
+    let opened = std::process::Command::new("explorer").arg(&link).spawn();
+    #[cfg(not(any(target_os = "macos", target_os = "windows")))]
+    let opened = std::process::Command::new("xdg-open").arg(&link).spawn();
+    opened
+        .map(|_| ())
+        .map_err(|e| format!("navigateur introuvable : {e}"))
 }
 
 /// Fiche d'un pays, ou de la zone euro : derniers chiffres comparés sur la même période, à la
@@ -1169,6 +1280,13 @@ fn main() {
             get_sheet,
             get_news,
             get_journal,
+            get_taylor,
+            get_today,
+            get_press,
+            get_europe,
+            get_components,
+            get_outlook,
+            open_article,
             add_forecast,
             remove_forecast,
             get_note,
@@ -1202,6 +1320,7 @@ fn main() {
 
             // Cache local des données, dans le dossier de données de l'app.
             let data_dir = app.path().app_data_dir()?;
+            app.manage(DeskData::new(data_dir.clone()));
             app.manage(Store::load(data_dir, Lang::system()));
 
             // Mac : demande l'autorisation au lancement si les alertes sont activées, sauf au

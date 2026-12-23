@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Page de présentation de Glaux, publiée par GitHub Pages : https://hugogodart.github.io/glaux/
-  Fichier unique (styles et script inclus), sans police externe ni mesure d'audience.
+  Styles et script inclus, police servie par le site lui-même, sans mesure d'audience.
   Les liens de téléchargement pointent vers la dernière version publiée (API GitHub, lue par le
   navigateur du visiteur) ; sans réponse, ils mènent à la page Releases.
   Textes en français et en anglais : blocs data-lang="fr" / data-lang="en".
@@ -26,15 +26,24 @@
     <meta name="twitter:card" content="summary_large_image" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <style>
+      @font-face {
+        /* Archivo, d'Omnibus-Type, licence libre OFL ; servie par ce site. */
+        font-family: Archivo;
+        src: url("archivo.woff2") format("woff2");
+        font-weight: 100 900;
+        font-stretch: 62% 125%;
+        font-display: swap;
+      }
+
       :root {
-        --nuit: #0e1a2b;
-        --nuit-clair: #16263d;
-        --ligne: #22344f;
-        --creme: #f5f1e8;
-        --creme-doux: #b9b4a8;
-        --or: #c9a24a;
-        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --nuit: #1e2124;
+        --nuit-clair: #272b2f;
+        --ligne: #383d42;
+        --creme: #eceef0;
+        --creme-doux: #a4abb2;
+        --or: #eceef0;
+        --serif: Archivo, "Segoe UI", sans-serif;
+        --sans: Archivo, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       }
 
       * {
@@ -468,7 +477,37 @@
 
           <div class="features">
             <div class="feature">
-              <h3 data-lang="fr">Carte de conjoncture</h3>
+              <h3 data-lang="fr">Aujourd'hui</h3>
+              <h3 data-lang="en">Today</h3>
+              <p data-lang="fr">Une phrase, 12 indicateurs situés dans leurs 10 dernières années, d'où vient l'inflation, et ce qui sort de l'ordinaire.</p>
+              <p data-lang="en">One sentence, 12 indicators placed in their last 10 years, what drives inflation, and what is out of the ordinary.</p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Calendrier et surprises</h3>
+              <h3 data-lang="en">Calendar and surprises</h3>
+              <p data-lang="fr">Avant chaque publication, ce que la BCE attend. Après, l'écart avec le chiffre sorti, sur les 12 derniers mois.</p>
+              <p data-lang="en">Before each release, what the ECB expects. Afterwards, the gap with the published figure, over the last 12 months.</p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Simulateur d'inflation</h3>
+              <h3 data-lang="en">Inflation simulator</h3>
+              <p data-lang="fr">Choisissez un rythme pour l'énergie, les services, l'alimentation et les biens : l'inflation se calcule mois par mois, à côté de la trajectoire de la BCE et de ses scénarios.</p>
+              <p data-lang="en">Pick a pace for energy, services, food and goods: inflation is worked out month by month, next to the ECB's path and scenarios.</p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Carte d'Europe</h3>
+              <h3 data-lang="en">Map of Europe</h3>
+              <p data-lang="fr">Inflation, chômage, PIB, dette et solde public des 27 pays de l'Union, date par date sur 10 ans.</p>
+              <p data-lang="en">Inflation, unemployment, GDP, public debt and balance for the 27 EU countries, date by date over 10 years.</p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Actualités</h3>
+              <h3 data-lang="en">News</h3>
+              <p data-lang="fr">Les publications de la BCE, d'Eurostat, de l'Insee et de la Fed, à la source, triées par thème.</p>
+              <p data-lang="en">Releases from the ECB, Eurostat, Insee and the Fed, straight from the source, sorted by topic.</p>
+            </div>
+            <div class="feature">
+              <h3 data-lang="fr">Tableau de conjoncture</h3>
               <h3 data-lang="en">Macro heatmap</h3>
               <p data-lang="fr">Un an de conjoncture en un tableau, pour la zone euro et 8 pays. La couleur situe chaque chiffre dans ses 10 dernières années.</p>
               <p data-lang="en">A year of macro data in one table, for the euro area and 8 countries. Colour shows where each figure stands in its last 10 years.</p>
@@ -482,8 +521,8 @@
             <div class="feature">
               <h3 data-lang="fr">Prévisions et décisions</h3>
               <h3 data-lang="en">Forecasts and decisions</h3>
-              <p data-lang="fr">Projections de la BCE et enquête auprès des experts, avec leurs révisions. Un nouveau taux s'affiche dès son annonce. Notez aussi les vôtres : Glaux les compare au chiffre publié.</p>
-              <p data-lang="en">ECB projections and the survey of professional forecasters, with revisions. A new rate shows up as soon as it is announced. Write down your own too: Glaux checks them against the published figure.</p>
+              <p data-lang="fr">Projections de la BCE et enquête auprès des experts, avec leurs révisions. Un nouveau taux s'affiche dès son annonce. Notez aussi les vôtres : Glaux les compare au chiffre publié. Et la règle de Taylor situe le taux de la BCE, avec vos hypothèses.</p>
+              <p data-lang="en">ECB projections and the survey of professional forecasters, with revisions. A new rate shows up as soon as it is announced. Write down your own too: Glaux checks them against the published figure. And the Taylor rule puts the ECB rate in context, with your assumptions.</p>
             </div>
             <div class="feature">
               <h3 data-lang="fr">25 indicateurs au choix</h3>
@@ -551,12 +590,13 @@
               <h3 data-lang="en">Your data stays with you</h3>
               <p data-lang="fr">
                 Pas de compte, pas de pistage. Glaux ne se connecte qu'à la BCE, à Eurostat et à GitHub (mises à jour signées) ;
-                à la Fed et au Bureau of Labor Statistics seulement si vous affichez les États-Unis. Elle fonctionne
-                aussi hors ligne.
+                à l'Insee et à la Fed si vous ouvrez les actualités ; au Bureau of Labor Statistics seulement si vous affichez
+                les États-Unis. Elle fonctionne aussi hors ligne.
               </p>
               <p data-lang="en">
-                No account, no tracking. Glaux only connects to the ECB, Eurostat and GitHub (signed updates); to the Fed and
-                the Bureau of Labor Statistics only if you show the United States. It also works offline.
+                No account, no tracking. Glaux only connects to the ECB, Eurostat and GitHub (signed updates); to Insee and
+                the Fed if you open the news; to the Bureau of Labor Statistics only if you show the United States. It
+                also works offline.
               </p>
             </div>
           </div>
@@ -578,10 +618,10 @@
                 width="1800"
                 height="1334"
                 loading="lazy"
-                alt="Carte de conjoncture de la zone euro : 19 indicateurs sur 13 mois, colorés selon leur place dans les 10 dernières années"
+                alt="Tableau de conjoncture de la zone euro : 19 indicateurs sur 13 mois, colorés selon leur place dans les 10 dernières années"
               />
-              <figcaption data-lang="fr">Carte de conjoncture de la zone euro : 19 indicateurs sur 13 mois. En or, les niveaux élevés par rapport aux 10 dernières années ; en bleu, les niveaux bas.</figcaption>
-              <figcaption data-lang="en">Euro area heatmap: 19 indicators over 13 months. Gold: high compared with the last 10 years; blue: low.</figcaption>
+              <figcaption data-lang="fr">Tableau de conjoncture de la zone euro : 19 indicateurs sur 13 mois. En orange, les niveaux élevés par rapport aux 10 dernières années ; en bleu, les niveaux bas.</figcaption>
+              <figcaption data-lang="en">Euro area heatmap: 19 indicators over 13 months. Orange: high compared with the last 10 years; blue: low.</figcaption>
             </figure>
             <figure>
               <img

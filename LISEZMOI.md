@@ -186,14 +186,39 @@ Rubrique « États-Unis », masquée par défaut (« Indicateurs affichés » po
 - Export Excel : taux de la Fed dans « Quotidien », les trois autres dans « Mensuel » ; source décrite dans « Sources ».
 - Vérifier les vrais téléchargements : `cd src-tauri && cargo test -- --ignored` (BCE, Eurostat, prévisions, États-Unis).
 
-## Fenêtre « Conjoncture » (v1.0)
+## Fenêtre de Glaux (v1.0, refaite en v2.0)
 
 Vraie fenêtre (Dock et ⌘⇥ sur Mac tant qu'elle est ouverte), créée à la demande et détruite à la fermeture. Ouverture :
 icône en damier du panneau, ⌘D / Ctrl+D, ou menu de l'icône. Page `desk.html`, code `src/desk.ts`, styles
-`src/desk.css`, exports `src/desk-export.ts` ; calculs dans `src-tauri/src/conjuncture.rs`. Un seul choix de pays pour
-les deux onglets (⌘1, ⌘2), retenu d'une fois sur l'autre ; taille de la fenêtre dans prefs.json (`deskSize`).
+`src/desk.css`, exports `src/desk-export.ts`. Un écran à la fois, choisi à gauche ou par ⌘1 à ⌘9 puis ⌘0 (`TABS` dans
+desk.ts) ; taille de la fenêtre dans prefs.json (`deskSize`).
 
-**Carte de conjoncture** (`get_map`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.
+**Style (v2.0)** : interface en noir, blanc et gris, couleur réservée aux données ; version sombre ou claire
+(`src/theme.ts`, même choix pour le panneau). Couleurs dans `src/styles.css`, et en dur pour les images dans
+`src/chart.ts` (`COLORS`) : garder les deux identiques. Police Archivo, livrée avec l'app (`src/fonts`, licence OFL).
+
+**Aujourd'hui** (`get_today`, `today.rs`, `src/desk-today.ts`) : place de 12 indicateurs dans leurs 10 dernières années,
+et chiffres inhabituels de tous les pays (5 % les plus hauts ou les plus bas, jamais vus depuis 2 ans au moins).
+
+**Actualités** (`get_press`, `press.rs`, `src/desk-press.ts`) : 5 flux publics (BCE : communiqués et statistiques ;
+Eurostat ; Insee ; Fed), relus au plus toutes les demi-heures, 60 jours gardés. Thème selon les mots du titre. Un clic
+passe par `open_article`, qui n'ouvre que le lien d'une actualité reçue.
+
+**Calendrier et surprises** (`get_outlook`, `projections.rs`, `src/desk-calendar.ts`) : projections trimestrielles de la
+BCE. Éditions de décembre 2025 à décembre 2026 dans `src-tauri/projections.json` ; les suivantes sont lues sur le site de
+la BCE (page des projections, puis son fichier Excel). Attendu d'un mois : 3 × la moyenne du trimestre, moins les mois
+connus, divisé par les mois qui manquent.
+
+**Carte d'Europe** (`get_europe`, `europe.rs`, `src/desk-europe.ts`) : 27 pays, 5 requêtes à Eurostat, deux fois par jour au
+plus. Contours : `src/europe-shapes.json`, tirés de Natural Earth (domaine public).
+
+**Simulateur d'inflation** (`get_components`, `components.rs`, `src/inflation.ts`, `src/desk-simulator.ts`) : la formule et ses
+contrôles sont décrits en tête de `src/inflation.ts`.
+
+Ces quatre jeux de données ont chacun leur fichier (`press.json`, `europe.json`, `components.json`, `projections.json`), à
+part du cache principal (`desk_data.rs`) : rien n'est demandé tant que l'écran n'est pas ouvert.
+
+**Tableau de conjoncture** (`get_map`, `conjuncture.rs`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.
 - Couleur = **rang centile** de la valeur sur les 10 dernières années de l'indicateur (part des valeurs plus basses,
   les égales pour moitié). 5 classes : moins de 10 %, moins de 25 %, la moitié du milieu, plus de 75 %, plus de 90 %.
 - Pourquoi un rang et pas un écart à la moyenne : les trimestres du Covid (−11 %, +12 %) gonflent tellement l'écart
@@ -213,10 +238,15 @@ page A4 (`save_sheet`), dans Images › Glaux.
 l'écart de taux (« spread_fr_it », calculé à la demande : `country_pair` dans store.rs). Sans choix, l'écart se mesure
 avec l'Allemagne, référence des marchés.
 
-**Mes prévisions** (⌘3 ; `get_journal`, `add_forecast`, `remove_forecast` ; `journal.rs`, `src/desk-journal.ts`) :
+**Mes prévisions** (⌘9 ; `get_journal`, `add_forecast`, `remove_forecast` ; `journal.rs`, `src/desk-journal.ts`) :
 prévisions datées de l'utilisateur, dans `journal.json` (dossier de données ; à sauvegarder, elles ne se retéléchargent pas).
 Seulement une période pas encore publiée, avec des données de moins de 24 h ; supprimable le jour même. Résultat : premier
 chiffre reçu, noté à chaque actualisation. Point de comparaison : dernier chiffre connu ce jour-là. Absent de la démo web.
+
+**Règle de Taylor** (⌘8 ; `get_taylor`, `taylor.rs`, `src/desk-taylor.ts`) : Rust aligne les chiffres mois par mois, le
+calcul se fait dans l'interface (hypothèses réglables, retenues dans `localStorage`). Chômage d'équilibre : tableau
+`NATURAL` de `taylor.rs`, **à mettre à jour en mai et en novembre** (Commission européenne, AMECO, `ZNAWRU`, zone EA21).
+Copie lisible : https://api.db.nomics.world/v22/series/AMECO/ZNAWRU/EA21.1.0.0.0.ZNAWRU?observations=1
 
 **Quoi de neuf** (`get_news`, `news.json`, 60 jours) : à chaque actualisation, comparaison des données reçues à celles du
 cache : nouvelle période, révision visible à une décimale, taux de dépôt décidé, nouvelles projections. Les séries
@@ -457,6 +487,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src-tauri/src/usa.rs` | Données américaines (v0.8) : Fed de New York, Bureau of Labor Statistics |
 | `src-tauri/src/excel.rs` | Export Excel des historiques (feuilles quotidienne, mensuelle, par pays, courbe des taux, sources) |
 | `src-tauri/src/journal.rs` · `src/desk-journal.ts` | Journal de prévisions : règles, résultat, bilan · onglet « Mes prévisions » |
+| `src-tauri/src/taylor.rs` · `src/desk-taylor.ts` | Règle de Taylor : chiffres mensuels · calcul, réglages, courbe |
 | `src-tauri/src/conjuncture.rs` | Fenêtre « Conjoncture » : carte (rangs sur 10 ans), fiche pays, nouveautés et révisions |
 | `src-tauri/src/demo.rs` · `src/demo/` · `vite.demo.config.ts` · `demo.command` | Démo web : export des données, remplacement de Tauri, construction |
 | `src-tauri/src/pdf.rs` | Carrousel LinkedIn et note macro : PDF minimal, une image JPEG par page |

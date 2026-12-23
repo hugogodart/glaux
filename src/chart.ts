@@ -4,7 +4,7 @@
 // - courbe de l'image exportée (canvas).
 // La géométrie (échelles, graduations, tracé) est commune aux trois.
 // Vue détail et image acceptent plusieurs courbes (ex. écarts France, Italie, Espagne) :
-// une seule courbe garde l'aire dorée ; plusieurs courbes sont tracées chacune dans sa couleur.
+// une seule courbe garde l'aire sous le trait ; plusieurs courbes sont tracées chacune dans sa couleur.
 
 import { formatNumber, formatValue, isQuarter, parsePeriod } from "./format";
 import { locale, t } from "./i18n";
@@ -15,12 +15,25 @@ const SVG_NS = "http://www.w3.org/2000/svg";
 
 /** Palette (identique à styles.css). */
 export const COLORS = {
-  nuit: "#0e1a2b",
-  ligne: "#22344f",
-  creme: "#f5f1e8",
-  cremeDoux: "#b9b4a8",
-  or: "#c9a24a",
+  sol: "#1e2124",
+  creux: "#272b2f",
+  trait: "#383d42",
+  texte: "#eceef0",
+  doux: "#a4abb2",
+  gris: "#7b828a",
+  accent: "#eceef0",
+  energie: "#e06a3b",
+  services: "#4a90d9",
+  aliments: "#b8901f",
+  biens: "#17a08a",
+  extreme: "#e0568f",
 };
+
+/** À l'écran, la même couleur dans la version choisie, claire ou sombre (styles.css). */
+export function screenColor(color: string): string {
+  const name = (Object.keys(COLORS) as (keyof typeof COLORS)[]).find((key) => COLORS[key] === color);
+  return name ? `var(--${name})` : color;
+}
 
 // ---------- Géométrie commune ----------
 
@@ -302,14 +315,14 @@ export function renderDetailChart(
 
   const single = series.length === 1;
   if (single) {
-    // Une seule courbe : aire dorée en dégradé dessous.
+    // Une seule courbe : aire en dégradé dessous.
     const values = rows[0];
     const first = values.findIndex((v) => v !== null);
     const end = lastIndex(values);
     const gradient = svg("linearGradient", { id: "chart-fill", x1: 0, x2: 0, y1: 0, y2: 1 });
     gradient.append(
-      svg("stop", { offset: "0%", "stop-color": COLORS.or, "stop-opacity": 0.28 }),
-      svg("stop", { offset: "100%", "stop-color": COLORS.or, "stop-opacity": 0 }),
+      svg("stop", { offset: "0%", "stop-color": screenColor(COLORS.accent), "stop-opacity": 0.14 }),
+      svg("stop", { offset: "100%", "stop-color": screenColor(COLORS.accent), "stop-opacity": 0 }),
     );
     const defs = svg("defs", {});
     defs.append(gradient);
@@ -328,7 +341,7 @@ export function renderDetailChart(
     const attrs: Record<string, string> = { d: linePath(values, x, y, !!display.step), class: "chart__line" };
     if (!single) {
       attrs.class = "chart__line chart__line--multi";
-      attrs.style = `stroke: ${series[k].color}${series[k].dashed ? "; stroke-dasharray: 4 4" : ""}`;
+      attrs.style = `stroke: ${screenColor(series[k].color)}${series[k].dashed ? "; stroke-dasharray: 4 4" : ""}`;
     }
     root.append(svg("path", attrs));
   });
@@ -337,13 +350,13 @@ export function renderDetailChart(
     const end = lastIndex(values);
     const value = values[end];
     if (value === null || value === undefined) return;
-    root.append(svg("circle", { cx: x(end), cy: y(value), r: 3, class: "chart__dot", style: `fill: ${series[k].color}` }));
+    root.append(svg("circle", { cx: x(end), cy: y(value), r: 3, class: "chart__dot", style: `fill: ${screenColor(series[k].color)}` }));
   });
 
   // Survol : ligne verticale + un point par courbe sur la date la plus proche.
   const cursor = svg("line", { y1: box.top, y2: bottom, class: "chart__cursor", visibility: "hidden" });
   const dots = rows.map((_, k) =>
-    svg("circle", { r: 3.5, class: "chart__dot", visibility: "hidden", style: `fill: ${series[k].color}` }),
+    svg("circle", { r: 3.5, class: "chart__dot", visibility: "hidden", style: `fill: ${screenColor(series[k].color)}` }),
   );
   const hit = svg("rect", { x: 0, y: 0, width, height, fill: "transparent" });
   root.append(cursor, ...dots, hit);
@@ -428,9 +441,9 @@ export function drawChartOnCanvas(
   ctx.font = font;
 
   // Graduations : ligne horizontale + valeur alignée à droite dans la marge.
-  ctx.strokeStyle = COLORS.ligne;
+  ctx.strokeStyle = COLORS.trait;
   ctx.lineWidth = style.grid ?? 2;
-  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.fillStyle = COLORS.doux;
   ctx.textAlign = "right";
   ctx.textBaseline = "middle";
   scale.ticks.forEach((tick, k) => {
@@ -459,8 +472,8 @@ export function drawChartOnCanvas(
       `${linePath(values, x, y, !!display.step)}L${x(end)},${bottom}L${x(first)},${bottom}Z`,
     );
     const gradient = ctx.createLinearGradient(0, plot.top, 0, bottom);
-    gradient.addColorStop(0, "rgba(201, 162, 74, 0.30)");
-    gradient.addColorStop(1, "rgba(201, 162, 74, 0)");
+    gradient.addColorStop(0, "rgba(236, 238, 240, 0.14)");
+    gradient.addColorStop(1, "rgba(236, 238, 240, 0)");
     ctx.fillStyle = gradient;
     ctx.fill(area);
   }

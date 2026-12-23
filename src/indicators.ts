@@ -1,6 +1,7 @@
 // Présentation de chaque indicateur : unité, précision, et textes (français / anglais).
 // Clés = identifiants définis dans src-tauri/src/ecb.rs (l'ordre d'affichage vient de Rust).
 
+import { COLORS } from "./chart";
 import { lang, type Lang } from "./i18n";
 
 export type Display = {
@@ -758,8 +759,8 @@ const GROUP_CANDIDATES: Record<string, GroupCandidate[]> = {
   ],
 };
 
-/** Couleur des courbes selon leur place (3 au plus), lisibles sur le fond nuit : or, crème, bleu gris. */
-const MEMBER_COLORS = ["#c9a24a", "#f5f1e8", "#7fa2c9"];
+/** Couleur des courbes selon leur place (3 au plus), bien distinctes sur les deux fonds : orange, blanc (ou noir), bleu. */
+const MEMBER_COLORS = [COLORS.energie, COLORS.texte, COLORS.services];
 
 /** Membres choisis par l'utilisateur, par groupe (envoyés par Rust ; voir `setGroupSelection`). */
 const selection: Record<string, string[]> = {

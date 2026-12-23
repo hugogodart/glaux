@@ -4,7 +4,7 @@
 // - paysage 1200 × 675 (16:9) : LinkedIn, X ;
 // - story 1080 × 1920 (9:16) : TikTok, Reels, stories (contenu hors des zones couvertes
 //   par l'interface de l'application : ~250 px en haut, le bas réservé au texte secondaire).
-// Deux mises en page : un indicateur (grande valeur dorée) ou un groupe (une valeur par pays).
+// Deux mises en page : un indicateur (grande valeur) ou un groupe (une valeur par pays).
 // Chaque format est une table de positions (LAYOUTS) ; le dessin est commun.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -40,8 +40,7 @@ import type { AgendaData, IndicatorView, Observation } from "./types";
 export type ExportFormat = "portrait" | "landscape" | "story";
 export const EXPORT_FORMATS: ExportFormat[] = ["portrait", "landscape", "story"];
 
-export const SERIF = `"Iowan Old Style", Georgia, "Times New Roman", serif`;
-export const SANS = `-apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+export const SANS = `Archivo, -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
 
 /** Texte placé à (x, y), ligne de base, taille de police en pixels. */
 type Spot = { x: number; y: number; size: number };
@@ -183,7 +182,7 @@ function newCanvas(layout: Layout): { canvas: HTMLCanvasElement; ctx: CanvasRend
   canvas.height = layout.height;
   const ctx = canvas.getContext("2d");
   if (!ctx) throw new Error("dessin impossible");
-  ctx.fillStyle = COLORS.nuit;
+  ctx.fillStyle = COLORS.sol;
   ctx.fillRect(0, 0, layout.width, layout.height);
   ctx.textBaseline = "alphabetic";
   return { canvas, ctx };
@@ -193,11 +192,11 @@ function newCanvas(layout: Layout): { canvas: HTMLCanvasElement; ctx: CanvasRend
 function drawHeader(ctx: CanvasRenderingContext2D, layout: Layout, tagline = t().tagline): void {
   const { margin, width, header } = layout;
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.or;
-  ctx.font = `600 ${header.brand}px ${SERIF}`;
+  ctx.fillStyle = COLORS.accent;
+  ctx.font = `600 ${header.brand}px ${SANS}`;
   ctx.fillText("Glaux", margin, header.y);
   const brandWidth = ctx.measureText("Glaux").width;
-  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.fillStyle = COLORS.doux;
   ctx.font = `${header.tag}px ${SANS}`;
   ctx.fillText(tagline, margin + brandWidth + header.tag * 0.65, header.y - 2);
   ctx.textAlign = "right";
@@ -206,7 +205,7 @@ function drawHeader(ctx: CanvasRenderingContext2D, layout: Layout, tagline = t()
     width - margin,
     header.y - 2,
   );
-  ctx.fillStyle = COLORS.or;
+  ctx.fillStyle = COLORS.accent;
   ctx.fillRect(margin, header.rule, width - 2 * margin, 2);
 }
 
@@ -214,22 +213,22 @@ function drawHeader(ctx: CanvasRenderingContext2D, layout: Layout, tagline = t()
 function drawTitle(ctx: CanvasRenderingContext2D, layout: Layout, title: string, subtitle: string): void {
   const { title: spot, hint } = layout;
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.creme;
+  ctx.fillStyle = COLORS.texte;
   let size = spot.size;
-  ctx.font = `600 ${size}px ${SERIF}`;
+  ctx.font = `600 ${size}px ${SANS}`;
   while (size > spot.minSize && ctx.measureText(title).width > spot.maxWidth) {
     size -= 2;
-    ctx.font = `600 ${size}px ${SERIF}`;
+    ctx.font = `600 ${size}px ${SANS}`;
   }
   // Titre encore trop long (« Inflation des services · Pays-Bas » en paysage) : réduit juste
   // assez pour tenir sur sa ligne, sans déborder sur la courbe.
   const width = ctx.measureText(title).width;
   if (width > spot.maxWidth) {
     size = Math.floor((size * spot.maxWidth) / width);
-    ctx.font = `600 ${size}px ${SERIF}`;
+    ctx.font = `600 ${size}px ${SANS}`;
   }
   ctx.fillText(title, spot.x, spot.y);
-  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.fillStyle = COLORS.doux;
   ctx.font = `${hint.size}px ${SANS}`;
   drawBlock(ctx, subtitle, hint);
 }
@@ -248,7 +247,7 @@ function drawChartBlock(
 ): void {
   const { period, chart } = layout;
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.fillStyle = COLORS.doux;
   ctx.font = `600 ${period.size}px ${SANS}`;
   const firstDate = series
     .flatMap((s) => s.points.slice(0, 1).map((p) => p.date))
@@ -263,7 +262,7 @@ function drawChartBlock(
         : "";
   const label = months > 120 ? t().fullHistory : t().overYears(Math.max(1, Math.round(months / 12)));
   const notePart = note ? `  ·  ${note}` : "";
-  ctx.fillText(`${label.toUpperCase()}${since ? `  ·  ${t().sinceMonth(since)}` : ""}${notePart}`, period.x, period.y);
+  ctx.fillText(`${label}${since ? `  ·  ${t().sinceMonth(since)}` : ""}${notePart}`, period.x, period.y);
   drawChartOnCanvas(
     ctx,
     series,
@@ -279,7 +278,7 @@ function drawChartBlock(
 function drawFooter(ctx: CanvasRenderingContext2D, layout: Layout, explanation: string, source = t().source): void {
   const { explanation: block } = layout;
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.creme;
+  ctx.fillStyle = COLORS.texte;
   ctx.font = `${block.size}px ${SANS}`;
   drawBlock(ctx, explanation, block);
   drawSourceLine(ctx, layout, source);
@@ -289,14 +288,14 @@ function drawFooter(ctx: CanvasRenderingContext2D, layout: Layout, explanation: 
 function drawSourceLine(ctx: CanvasRenderingContext2D, layout: Layout, source = t().source): void {
   const { margin, width, footer } = layout;
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.ligne;
+  ctx.fillStyle = COLORS.trait;
   ctx.fillRect(margin, footer.rule, width - 2 * margin, 2);
-  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.fillStyle = COLORS.doux;
   ctx.font = `${footer.size}px ${SANS}`;
   ctx.fillText(source, margin, footer.y);
   ctx.textAlign = "right";
-  ctx.fillStyle = COLORS.or;
-  ctx.font = `600 ${footer.brand}px ${SERIF}`;
+  ctx.fillStyle = COLORS.accent;
+  ctx.font = `600 ${footer.brand}px ${SANS}`;
   ctx.fillText("Glaux", width - margin, footer.y);
 }
 
@@ -314,15 +313,15 @@ export async function encode(canvas: HTMLCanvasElement, encoding: Encoding): Pro
 }
 
 /**
- * Grande valeur en or, puis les détails (variation, date…) sur une ligne, ou une par détail
+ * Grande valeur, puis les détails (variation, date…) sur une ligne, ou une par détail
  * si la ligne dépasse. Renvoie le nombre de lignes de détails.
  */
 function drawValueBlock(ctx: CanvasRenderingContext2D, layout: Layout, value: string, details: string[]): number {
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.or;
+  ctx.fillStyle = COLORS.accent;
   ctx.font = `700 ${layout.value.size}px ${SANS}`;
   ctx.fillText(value, layout.value.x, layout.value.y);
-  ctx.fillStyle = COLORS.creme;
+  ctx.fillStyle = COLORS.texte;
   ctx.font = `${layout.change.size}px ${SANS}`;
   const kept = details.filter(Boolean);
   const split = layout.change.lines > 1 && ctx.measureText(kept.join("  ·  ")).width > layout.change.maxWidth;
@@ -331,7 +330,7 @@ function drawValueBlock(ctx: CanvasRenderingContext2D, layout: Layout, value: st
   return lines.length;
 }
 
-/** Image d'un indicateur : grande valeur, variation, courbe dorée. Renvoie le PNG. */
+/** Image d'un indicateur : grande valeur, variation, courbe. Renvoie le PNG. */
 export async function renderExportImage(
   indicator: IndicatorView,
   display: Display,
@@ -359,18 +358,18 @@ export async function renderExportImage(
   const details = announced ? [announced] : [formatChange(indicator, display), formatDataDate(indicator, display)];
   const lineCount = drawValueBlock(ctx, layout, latest ? formatValue(latest.value, display) : "—", details);
 
-  // Taux de dépôt et inflation : prochain rendez-vous de l'agenda, en or, sous la variation.
+  // Taux de dépôt et inflation : prochain rendez-vous de l'agenda, en évidence, sous la variation.
   const agendaLine = exportAgendaLine(indicator.id, agenda);
   if (agendaLine) {
-    ctx.fillStyle = COLORS.or;
+    ctx.fillStyle = COLORS.accent;
     ctx.font = `600 ${layout.agenda.size}px ${SANS}`;
     const shift = (lineCount - 1) * layout.change.lineHeight;
     ctx.fillText(agendaLine, layout.agenda.x, layout.agenda.y + shift);
   }
 
   // Pays : zone euro en pointillés, dessinée d'abord pour rester sous la courbe du pays.
-  const series: ChartSeries[] = [{ points, color: COLORS.or }];
-  if (country) series.unshift({ points: country.reference, color: COLORS.cremeDoux, dashed: true });
+  const series: ChartSeries[] = [{ points, color: COLORS.accent }];
+  if (country) series.unshift({ points: country.reference, color: COLORS.doux, dashed: true });
   drawChartBlock(ctx, layout, series, display, months, country ? (country.dashedLabel ?? t().euroDashed) : undefined);
   drawFooter(ctx, layout, display.explanation, us ? usSource(indicator.id) : eurostatSource(indicator.id));
   return encode(canvas, encoding);
@@ -405,7 +404,7 @@ function drawGroupColumns(ctx: CanvasRenderingContext2D, layout: Layout, members
     ctx.arc(left + dot, group.top - group.name * 0.34, dot, 0, Math.PI * 2);
     ctx.fill();
     ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.creme;
+    ctx.fillStyle = COLORS.texte;
     ctx.font = `600 ${group.name}px ${SANS}`;
     ctx.fillText(display.label, left + dot * 2 + group.name * 0.4, group.top);
 
@@ -422,7 +421,7 @@ function drawGroupColumns(ctx: CanvasRenderingContext2D, layout: Layout, members
       ctx.fillText(shortUnit(display), left + valueWidth + unitSize * 0.25, valueY);
     }
 
-    ctx.fillStyle = COLORS.cremeDoux;
+    ctx.fillStyle = COLORS.doux;
     ctx.font = `${group.change}px ${SANS}`;
     ctx.fillText(formatChange(indicator, display), left, valueY + group.change * 1.7);
   });
@@ -453,7 +452,7 @@ function drawGroupRows(ctx: CanvasRenderingContext2D, layout: Layout, members: E
     ctx.arc(margin + dot, y - group.name * 0.34, dot, 0, Math.PI * 2);
     ctx.fill();
     ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.creme;
+    ctx.fillStyle = COLORS.texte;
     ctx.font = `600 ${group.name}px ${SANS}`;
     ctx.fillText(display.label, nameX, y);
 
@@ -468,7 +467,7 @@ function drawGroupRows(ctx: CanvasRenderingContext2D, layout: Layout, members: E
       ctx.font = `600 ${group.unit}px ${SANS}`;
       ctx.fillText(shortUnit(display), valueX + valueWidth + 6, y + 2);
     }
-    ctx.fillStyle = COLORS.cremeDoux;
+    ctx.fillStyle = COLORS.doux;
     ctx.font = `${group.change}px ${SANS}`;
     ctx.fillText(shortChange(indicator, display, true), changeX, y);
   });
@@ -498,7 +497,7 @@ export async function renderGroupExportImage(
   const dated = members.find((m) => m.indicator.latest);
   if (dated?.indicator.latest) {
     ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.creme;
+    ctx.fillStyle = COLORS.texte;
     ctx.font = `${layout.month.size}px ${SANS}`;
     const month = formatFullPeriod(dated.indicator.latest.date, true);
     ctx.fillText(`${t().monthlyAverages}  ·  ${month}`, layout.month.x, layout.month.y);
@@ -512,7 +511,7 @@ export async function renderGroupExportImage(
 
 /**
  * Légende de la courbe des taux, à la place de la période : un point or pour la courbe du jour,
- * un trait en pointillés crème pour celle de comparaison, chacun suivi de sa date.
+ * un trait en pointillés gris pour celle de comparaison, chacun suivi de sa date.
  */
 function drawCurveLegend(
   ctx: CanvasRenderingContext2D,
@@ -545,7 +544,7 @@ function drawCurveLegend(
       ctx.fill();
     }
     x += marker + size * 0.45;
-    ctx.fillStyle = COLORS.creme;
+    ctx.fillStyle = COLORS.texte;
     ctx.fillText(text, x, period.y);
     x += ctx.measureText(text).width + size * 1.4;
   }
@@ -553,7 +552,7 @@ function drawCurveLegend(
 
 /**
  * Image de la courbe des taux : écart 10 ans − 2 ans en grand, courbe du jour (or) et celle
- * d'il y a `months` mois (pointillés crème), une échéance par graduation. Renvoie le PNG.
+ * d'il y a `months` mois (pointillés gris), une échéance par graduation. Renvoie le PNG.
  */
 export async function renderCurveExportImage(
   curve: CurveView,
@@ -577,9 +576,9 @@ export async function renderCurveExportImage(
   ]);
 
   const legend = [
-    curve.latest ? { color: COLORS.or, dashed: false, text: formatFullPeriod(curve.latest.date, false) } : null,
+    curve.latest ? { color: COLORS.accent, dashed: false, text: formatFullPeriod(curve.latest.date, false) } : null,
     curve.past
-      ? { color: COLORS.creme, dashed: true, text: `${formatFullPeriod(curve.past.date, false)} (${t().curveAgo(months)})` }
+      ? { color: COLORS.doux, dashed: true, text: `${formatFullPeriod(curve.past.date, false)} (${t().curveAgo(months)})` }
       : null,
   ].flatMap((item) => (item ? [item] : []));
   drawCurveLegend(ctx, layout, legend);
@@ -607,7 +606,7 @@ export async function renderCurveExportImage(
 /** Un chiffre clé de la couverture : nom, valeur, date de la donnée. */
 export type CoverFigure = { label: string; value: string; date: string };
 
-/** Textes d'une couverture : petit titre en or, grand titre (2 lignes), sous-titre. */
+/** Textes d'une couverture : petit titre, grand titre (2 lignes), sous-titre. */
 export type CoverTexts = { kicker: string; title: string[]; subtitle: string };
 
 /**
@@ -625,19 +624,19 @@ export async function renderCarouselCover(figures: CoverFigure[], texts?: CoverT
   const kicker = texts?.kicker ?? strings.coverKicker(month);
   const title = texts?.title ?? strings.coverTitle;
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.or;
+  ctx.fillStyle = COLORS.accent;
   ctx.font = `600 30px ${SANS}`;
-  ctx.fillText(fitText(ctx, kicker.toUpperCase(), width - 2 * margin), margin, 290);
-  ctx.fillStyle = COLORS.creme;
+  ctx.fillText(fitText(ctx, kicker, width - 2 * margin), margin, 290);
+  ctx.fillStyle = COLORS.texte;
   // Grand titre réduit si une ligne dépasse la largeur (« the month in review »).
   let size = 100;
-  ctx.font = `600 ${size}px ${SERIF}`;
+  ctx.font = `600 ${size}px ${SANS}`;
   while (size > 70 && title.some((line) => ctx.measureText(line).width > width - 2 * margin)) {
     size -= 4;
-    ctx.font = `600 ${size}px ${SERIF}`;
+    ctx.font = `600 ${size}px ${SANS}`;
   }
   title.forEach((line, i) => ctx.fillText(line, margin - 4, 410 + i * 112));
-  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.fillStyle = COLORS.doux;
   ctx.font = `32px ${SANS}`;
   drawBlock(ctx, texts?.subtitle ?? strings.coverSubtitle, {
     x: margin,
@@ -655,27 +654,26 @@ export async function renderCarouselCover(figures: CoverFigure[], texts?: CoverT
   figures.slice(0, 4).forEach((figure, k) => {
     const x = margin + (k % 2) * (cardWidth + gap);
     const y = 700 + Math.floor(k / 2) * (cardHeight + gap);
-    ctx.fillStyle = "#14233a";
-    ctx.strokeStyle = COLORS.ligne;
+    ctx.fillStyle = COLORS.creux;
+    ctx.strokeStyle = COLORS.trait;
     ctx.lineWidth = 2;
-    roundedRect(ctx, x, y, cardWidth, cardHeight, 18);
-    ctx.fill();
-    ctx.stroke();
+    ctx.fillRect(x, y, cardWidth, cardHeight);
+    ctx.strokeRect(x, y, cardWidth, cardHeight);
     const inner = x + 32;
     ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.cremeDoux;
+    ctx.fillStyle = COLORS.doux;
     ctx.font = `28px ${SANS}`;
     ctx.fillText(fitText(ctx, figure.label, cardWidth - 64), inner, y + 56);
-    ctx.fillStyle = COLORS.or;
+    ctx.fillStyle = COLORS.accent;
     ctx.font = `700 84px ${SANS}`;
     ctx.fillText(figure.value, inner - 3, y + 148);
-    ctx.fillStyle = COLORS.creme;
+    ctx.fillStyle = COLORS.texte;
     ctx.font = `26px ${SANS}`;
     ctx.fillText(fitText(ctx, figure.date, cardWidth - 64), inner, y + 192);
   });
 
   ctx.textAlign = "right";
-  ctx.fillStyle = COLORS.or;
+  ctx.fillStyle = COLORS.accent;
   ctx.font = `600 30px ${SANS}`;
   ctx.fillText(strings.swipe, width - margin, 1222);
   drawSourceLine(ctx, layout, strings.mapSource);
@@ -691,8 +689,8 @@ export async function renderCarouselEnd(paragraphs: string[]): Promise<Uint8Arra
   drawHeader(ctx, layout);
 
   ctx.textAlign = "left";
-  ctx.fillStyle = COLORS.creme;
-  ctx.font = `600 72px ${SERIF}`;
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 72px ${SANS}`;
   ctx.fillText(strings.endTitle, margin, 290);
 
   // Paragraphes l'un sous l'autre, dans la plus grande taille qui laisse la place de la marque
@@ -706,7 +704,7 @@ export async function renderCarouselEnd(paragraphs: string[]): Promise<Uint8Arra
     if (height <= bottom - top + size) break;
   }
   let y = top;
-  ctx.fillStyle = COLORS.creme;
+  ctx.fillStyle = COLORS.texte;
   for (const lines of blocks) {
     lines.forEach((line, i) => ctx.fillText(line, margin, y + i * size * 1.4));
     y += lines.length * size * 1.4 + size;
@@ -714,28 +712,17 @@ export async function renderCarouselEnd(paragraphs: string[]): Promise<Uint8Arra
 
   // La marque, centrée, au-dessus du pied de page.
   ctx.textAlign = "center";
-  ctx.fillStyle = COLORS.or;
-  ctx.font = `600 110px ${SERIF}`;
+  ctx.fillStyle = COLORS.accent;
+  ctx.font = `600 110px ${SANS}`;
   ctx.fillText("Glaux", width / 2, 1070);
-  ctx.fillStyle = COLORS.creme;
+  ctx.fillStyle = COLORS.texte;
   ctx.font = `34px ${SANS}`;
   ctx.fillText(strings.endTagline, width / 2, 1130);
-  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.fillStyle = COLORS.doux;
   ctx.font = `28px ${SANS}`;
   ctx.fillText(strings.endLink, width / 2, 1180);
   drawSourceLine(ctx, layout, strings.mapSource);
   return encode(canvas, "jpeg");
-}
-
-/** Rectangle aux coins arrondis (tracé seulement ; `roundRect` manque aux anciens macOS). */
-function roundedRect(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, r: number): void {
-  ctx.beginPath();
-  ctx.moveTo(x + r, y);
-  ctx.arcTo(x + w, y, x + w, y + h, r);
-  ctx.arcTo(x + w, y + h, x, y + h, r);
-  ctx.arcTo(x, y + h, x, y, r);
-  ctx.arcTo(x, y, x + w, y, r);
-  ctx.closePath();
 }
 
 /** Texte raccourci avec « … » s'il dépasse `maxWidth` (police déjà choisie). */
@@ -777,7 +764,7 @@ export function saveNotePdf(pages: Uint8Array[]): Promise<string> {
 // resserrent ; au-delà, la suite passe sur une page « (suite) » (plus petit serait illisible sur
 // un téléphone). Une rubrique est alors coupée en deux parts égales, entre deux phrases.
 
-/** Chiffre vedette en haut d'une rubrique : grande valeur en or et sa légende. */
+/** Chiffre vedette en haut d'une rubrique : grande valeur et sa légende. */
 export type NoteHero = { value: string; caption: string };
 
 /** Haut de la zone de texte (sans / avec chiffre vedette) et bas (au-dessus du pied de page). */
@@ -802,7 +789,7 @@ function paragraphLines(ctx: CanvasRenderingContext2D, paragraphs: string[], max
 }
 
 /**
- * Pages d'une rubrique (ou de l'analyse) : `kicker` en or, `title`, `hero` sur la première
+ * Pages d'une rubrique (ou de l'analyse) : `kicker`, `title`, `hero` sur la première
  * page, `paragraphs` (précédés d'un tiret or si `bullets`).
  */
 export async function renderNoteTextPages(
@@ -870,26 +857,26 @@ export async function renderNoteTextPages(
     const { canvas, ctx } = newCanvas(layout);
     drawHeader(ctx, layout);
     ctx.textAlign = "left";
-    ctx.fillStyle = COLORS.or;
+    ctx.fillStyle = COLORS.accent;
     ctx.font = `600 28px ${SANS}`;
-    ctx.fillText(fitText(ctx, kicker.toUpperCase(), width - 2 * margin), margin, 238);
-    ctx.fillStyle = COLORS.creme;
+    ctx.fillText(fitText(ctx, kicker, width - 2 * margin), margin, 238);
+    ctx.fillStyle = COLORS.texte;
     const heading = index === 0 ? title : strings.noteContinued(title);
     // Titre long : plus petit plutôt que coupé.
     for (const px of [64, 58, 52, 46]) {
-      ctx.font = `600 ${px}px ${SERIF}`;
+      ctx.font = `600 ${px}px ${SANS}`;
       if (ctx.measureText(heading).width <= width - 2 * margin) break;
     }
     ctx.fillText(fitText(ctx, heading, width - 2 * margin), margin, 318);
 
     if (index === 0 && options.hero) {
-      ctx.fillStyle = COLORS.or;
+      ctx.fillStyle = COLORS.accent;
       ctx.font = `700 120px ${SANS}`;
       ctx.fillText(options.hero.value, margin - 4, 480);
-      ctx.fillStyle = COLORS.cremeDoux;
+      ctx.fillStyle = COLORS.doux;
       ctx.font = `28px ${SANS}`;
       ctx.fillText(fitText(ctx, options.hero.caption, width - 2 * margin), margin, 536);
-      ctx.fillStyle = COLORS.ligne;
+      ctx.fillStyle = COLORS.trait;
       ctx.fillRect(margin, 576, width - 2 * margin, 2);
     }
 
@@ -898,10 +885,10 @@ export async function renderNoteTextPages(
     page.lines.forEach((line, i) => {
       if (page.gapsBefore[i]) lineY += gap;
       if (options.bullets && line.first) {
-        ctx.fillStyle = COLORS.or;
+        ctx.fillStyle = COLORS.accent;
         ctx.fillRect(margin, lineY - size * 0.36, 18, 3);
       }
-      ctx.fillStyle = COLORS.creme;
+      ctx.fillStyle = COLORS.texte;
       ctx.fillText(line.text, margin + indent, lineY);
       lineY += lineHeight;
     });

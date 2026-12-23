@@ -1,7 +1,7 @@
 <!doctype html>
 <!--
   Méthodologie de Glaux, publiée par GitHub Pages : https://hugogodart.github.io/glaux/methodologie.html
-  Mêmes couleurs et même choix de langue que index.html. Fichier unique, sans mesure d'audience.
+  Mêmes couleurs et même choix de langue que index.html. Police servie par le site, sans mesure d'audience.
   À mettre à jour avec les séries (src-tauri/src/ecb.rs, eurostat.rs, usa.rs) et les calculs
   (data.rs, conjuncture.rs).
 -->
@@ -16,15 +16,24 @@
     <meta property="og:url" content="https://hugogodart.github.io/glaux/methodologie.html" />
     <link rel="icon" type="image/png" href="favicon.png" />
     <style>
+      @font-face {
+        /* Archivo, d'Omnibus-Type, licence libre OFL ; servie par ce site. */
+        font-family: Archivo;
+        src: url("archivo.woff2") format("woff2");
+        font-weight: 100 900;
+        font-stretch: 62% 125%;
+        font-display: swap;
+      }
+
       :root {
-        --nuit: #0e1a2b;
-        --nuit-clair: #16263d;
-        --ligne: #22344f;
-        --creme: #f5f1e8;
-        --creme-doux: #b9b4a8;
-        --or: #c9a24a;
-        --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
-        --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+        --nuit: #1e2124;
+        --nuit-clair: #272b2f;
+        --ligne: #383d42;
+        --creme: #eceef0;
+        --creme-doux: #a4abb2;
+        --or: #eceef0;
+        --serif: Archivo, "Segoe UI", sans-serif;
+        --sans: Archivo, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       }
 
       * {
@@ -238,7 +247,9 @@
         <nav>
           <a href="#series"><span data-lang="fr">Séries</span><span data-lang="en">Series</span></a>
           <a href="#calculs"><span data-lang="fr">Calculs</span><span data-lang="en">Calculations</span></a>
-          <a href="#carte"><span data-lang="fr">Carte</span><span data-lang="en">Heatmap</span></a>
+          <a href="#carte"><span data-lang="fr">Tableau</span><span data-lang="en">Heatmap</span></a>
+          <a href="#inflation"><span data-lang="fr">Inflation</span><span data-lang="en">Inflation</span></a>
+          <a href="#surprises"><span data-lang="fr">Surprises</span><span data-lang="en">Surprises</span></a>
           <a href="#limites"><span data-lang="fr">Limites</span><span data-lang="en">Limits</span></a>
         </nav>
         <button class="lang" id="lang" type="button" aria-label="Changer de langue / Change language">EN</button>
@@ -344,7 +355,7 @@
 
       <section class="band" id="carte">
         <div class="wrap">
-          <h2 data-lang="fr">La carte de conjoncture</h2>
+          <h2 data-lang="fr">Le tableau de conjoncture</h2>
           <h2 data-lang="en">The macro heatmap</h2>
           <div class="defs">
             <div>
@@ -359,8 +370,8 @@
             </div>
             <div>
               <h3><span data-lang="fr">Ni bon ni mauvais signe</span><span data-lang="en">Neither good nor bad</span></h3>
-              <p data-lang="fr">Le bleu veut dire bas, l'or veut dire haut, rien de plus. Un chômage en bleu est une bonne nouvelle, une production industrielle en bleu n'en est pas une.</p>
-              <p data-lang="en">Blue means low, gold means high, nothing more. Blue unemployment is good news; blue industrial production is not.</p>
+              <p data-lang="fr">Le bleu veut dire bas, l'orange veut dire haut, rien de plus. Un chômage en bleu est une bonne nouvelle, une production industrielle en bleu n'en est pas une.</p>
+              <p data-lang="en">Blue means low, orange means high, nothing more. Blue unemployment is good news; blue industrial production is not.</p>
             </div>
             <div>
               <h3><span data-lang="fr">Taux quotidiens</span><span data-lang="en">Daily rates</span></h3>
@@ -390,6 +401,112 @@
               <h3><span data-lang="fr">Composition de la zone euro</span><span data-lang="en">Euro area composition</span></h3>
               <p data-lang="fr">Inflation : les pays membres à chaque époque. Chômage, PIB, activité et enquêtes : les 21 pays actuels sur tout l'historique.</p>
               <p data-lang="en">Inflation: the member countries at each point in time. Unemployment, GDP, activity and surveys: today's 21 countries over the whole history.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="inflation">
+        <div class="wrap">
+          <h2 data-lang="fr">D'où vient l'inflation, et le simulateur</h2>
+          <h2 data-lang="en">What drives inflation, and the simulator</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">La décomposition</span><span data-lang="en">The breakdown</span></h3>
+              <p data-lang="fr">Contribution de l'énergie, des services, de l'alimentation (alcool et tabac compris) et des biens, à partir des indices mensuels (<code>prc_hicp_minr</code>) et des poids annuels (<code>prc_hicp_iw</code>) d'Eurostat. L'indice est chaîné en décembre : la contribution additionne une partie de l'année en cours et une partie de l'année d'avant.</p>
+              <p data-lang="en">Contribution of energy, services, food (including alcohol and tobacco) and goods, from Eurostat's monthly indices (<code>prc_hicp_minr</code>) and yearly weights (<code>prc_hicp_iw</code>). The index is chained in December: the contribution adds a part for the current year and a part for the year before.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Contrôle</span><span data-lang="en">Check</span></h3>
+              <p data-lang="fr">0,02 point d'écart au plus avec les contributions publiées par Eurostat, sur 480 valeurs de 2016 à 2025 ; 0,05 point au plus avec l'inflation publiée, de 2016 à novembre 2026.</p>
+              <p data-lang="en">At most 0.02 point away from the contributions published by Eurostat, over 480 values from 2016 to 2025; at most 0.05 point away from published inflation, from 2016 to November 2026.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Le simulateur</span><span data-lang="en">The simulator</span></h3>
+              <p data-lang="fr">Chaque composante avance au rythme annuel choisi, plus ses variations saisonnières habituelles (moyenne de 2015 à 2019 et depuis 2024). L'indice total est rechaîné avec les derniers poids connus.</p>
+              <p data-lang="en">Each component moves at the chosen yearly pace, plus its usual seasonal swings (average of 2015 to 2019 and since 2024). The total index is chained again with the latest known weights.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Ce qu'il ne dit pas</span><span data-lang="en">What it does not say</span></h3>
+              <p data-lang="fr">Les composantes y sont indépendantes, alors qu'un choc d'énergie finit par passer dans les autres prix. C'est un outil pour raisonner, pas une prévision.</p>
+              <p data-lang="en">Components are independent in it, whereas an energy shock ends up in other prices. It is a tool to think with, not a forecast.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="surprises">
+        <div class="wrap">
+          <h2 data-lang="fr">L'attendu de la BCE et les surprises</h2>
+          <h2 data-lang="en">What the ECB expects, and surprises</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">La source</span><span data-lang="en">The source</span></h3>
+              <p data-lang="fr">Projections trimestrielles des services de l'Eurosystème et de la BCE, publiées 4 fois par an avec un fichier de données. Pour chaque chiffre, Glaux prend la dernière édition parue avant sa publication.</p>
+              <p data-lang="en">Quarterly projections by Eurosystem and ECB staff, published 4 times a year with a data file. For each figure, Glaux uses the last edition released before it came out.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Du trimestre au mois</span><span data-lang="en">From quarter to month</span></h3>
+              <p data-lang="fr">La BCE prévoit une moyenne par trimestre. L'attendu d'un mois est ce qu'il faut pour la tenir, une fois retirés les mois déjà publiés : c'est un calcul de Glaux, pas une prévision mensuelle de la BCE.</p>
+              <p data-lang="en">The ECB projects a quarterly average. A month's expected figure is what it takes to reach it once published months are taken out: this is Glaux's calculation, not a monthly forecast by the ECB.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Lire un écart</span><span data-lang="en">Reading a gap</span></h3>
+              <p data-lang="fr">En dessous de 0,15 point, l'écart peut venir des arrondis. La comparaison utilise les chiffres révisés d'aujourd'hui, pas toujours la première estimation.</p>
+              <p data-lang="en">Below 0.15 point, the gap can come from rounding. The comparison uses today's revised figures, not always the first estimate.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="europe">
+        <div class="wrap">
+          <h2 data-lang="fr">Carte d'Europe et actualités</h2>
+          <h2 data-lang="en">Map of Europe and news</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">Les 27 pays</span><span data-lang="en">The 27 countries</span></h3>
+              <p data-lang="fr">Eurostat : inflation (<code>prc_hicp_minr</code>), chômage (<code>une_rt_m</code>), PIB sur 1 an (<code>namq_10_gdp</code>), dette (<code>gov_10q_ggdebt</code>) et solde public corrigé des saisons (<code>gov_10q_ggnfa</code>), en % du PIB. Les seuils de couleur ne changent pas d'une date à l'autre. Fond de carte : Natural Earth.</p>
+              <p data-lang="en">Eurostat: inflation (<code>prc_hicp_minr</code>), unemployment (<code>une_rt_m</code>), 1-year GDP growth (<code>namq_10_gdp</code>), debt (<code>gov_10q_ggdebt</code>) and seasonally adjusted public balance (<code>gov_10q_ggnfa</code>), as a % of GDP. Colour thresholds stay the same from one date to the next. Base map: Natural Earth.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Ce qui sort de l'ordinaire</span><span data-lang="en">Out of the ordinary</span></h3>
+              <p data-lang="fr">Un chiffre dans les 5 % les plus hauts ou les plus bas de ses 10 dernières années, et jamais vu depuis 2 ans au moins. Sur une centaine de séries, le hasard seul en place une dizaine aux extrêmes : Glaux affiche les deux nombres.</p>
+              <p data-lang="en">A figure in the highest or lowest 5% of its last 10 years, not seen for at least 2 years. Out of a hundred or so series, chance alone puts about ten at the extremes: Glaux shows both numbers.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Les actualités</span><span data-lang="en">The news</span></h3>
+              <p data-lang="fr">Titres, dates et liens des flux publics de la BCE, d'Eurostat, de l'Insee et de la Fed. Le thème est attribué selon les mots du titre, sans interprétation.</p>
+              <p data-lang="en">Titles, dates and links from the public feeds of the ECB, Eurostat, Insee and the Fed. Topics are assigned from words in the title, without interpretation.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="band" id="taylor">
+        <div class="wrap">
+          <h2 data-lang="fr">La règle de Taylor</h2>
+          <h2 data-lang="en">The Taylor rule</h2>
+          <div class="defs">
+            <div>
+              <h3><span data-lang="fr">La formule</span><span data-lang="en">The formula</span></h3>
+              <p data-lang="fr">Taux = taux neutre réel + inflation + 0,5 × (inflation − 2 %) + 0,5 × écart d'activité. C'est la règle de John Taylor (1993). « L'approche équilibrée » donne un poids de 1 à l'activité.</p>
+              <p data-lang="en">Rate = real neutral rate + inflation + 0.5 × (inflation − 2%) + 0.5 × activity gap. This is John Taylor's rule (1993). The "balanced approach" gives activity a weight of 1.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">L'écart d'activité</span><span data-lang="en">The activity gap</span></h3>
+              <p data-lang="fr">Deux fois l'écart entre le chômage d'équilibre et le chômage (approximation courante, dite loi d'Okun). Le chômage d'équilibre est l'estimation annuelle de la Commission européenne (NAWRU, zone euro à 21 pays, <a href="https://economy-finance.ec.europa.eu/economic-research-and-databases/economic-databases/ameco-database_en">base AMECO</a>, novembre 2026).</p>
+              <p data-lang="en">Twice the gap between equilibrium unemployment and unemployment (a common approximation known as Okun's law). Equilibrium unemployment is the European Commission's yearly estimate (NAWRU, euro area of 21 countries, <a href="https://economy-finance.ec.europa.eu/economic-research-and-databases/economic-databases/ameco-database_en">AMECO database</a>, November 2026).</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Le taux neutre réel</span><span data-lang="en">The real neutral rate</span></h3>
+              <p data-lang="fr">0 % par défaut, au milieu des estimations de la BCE sur données de fin 2024 (de −0,5 à 0,5 %). Il est gardé constant sur 10 ans, alors qu'il a varié : la courbe est moins sûre pour les années anciennes.</p>
+              <p data-lang="en">0% by default, the middle of ECB estimates based on data to end-2024 (−0.5 to 0.5%). It is kept constant over 10 years although it has moved: the chart is less reliable for earlier years.</p>
+            </div>
+            <div>
+              <h3><span data-lang="fr">Ce qu'elle ne dit pas</span><span data-lang="en">What it does not say</span></h3>
+              <p data-lang="fr">La BCE ne suit pas cette règle et regarde surtout l'inflation à venir. Avec les chiffres révisés d'aujourd'hui, la règle ne montre pas non plus ce qu'on savait à l'époque. C'est un repère, pas une prévision.</p>
+              <p data-lang="en">The ECB does not follow this rule and mostly looks at future inflation. Using today's revised figures, the rule does not show what was known at the time either. It is a benchmark, not a forecast.</p>
             </div>
           </div>
         </div>

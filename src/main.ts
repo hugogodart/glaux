@@ -9,7 +9,7 @@ import { listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 import { bannerEvents, formatCountdown, formatEventDate } from "./agenda";
-import { COLORS, renderDetailChart, renderSparkline, type ChartSeries } from "./chart";
+import { COLORS, screenColor, renderDetailChart, renderSparkline, type ChartSeries } from "./chart";
 import {
   EXPORT_FORMATS,
   copyPng,
@@ -67,6 +67,7 @@ import {
   type GroupDisplay,
 } from "./indicators";
 import { applyNoteTexts, flushNote, loadNote, saveNote, setupNote } from "./note";
+import { setupTheme } from "./theme";
 import { setupTooltips } from "./tooltip";
 import { renderWelcome, setupWelcome, welcomeVisible } from "./welcome";
 import type { DashboardView, ForecastSet, IndicatorView, Observation, RowView, Section } from "./types";
@@ -224,7 +225,7 @@ function renderGroupRow(groupId: string, indicators: IndicatorView[]): HTMLLIEle
   const cells = el("div", "group-cells");
   for (const { member, indicator, display } of members) {
     const cell = el("div", "group-cell");
-    cell.style.setProperty("--serie", member.color);
+    cell.style.setProperty("--serie", screenColor(member.color));
     const value = indicator.latest ? formatValue(indicator.latest.value, display) : "—";
     cell.setAttribute("data-tooltip", `${t().memberHint(display.label, value, formatChange(indicator, display))}. ${display.hint}`);
     const top = el("span", "group-cell__top");
@@ -371,7 +372,7 @@ function renderAgenda(): void {
     item.type = "button";
     item.dataset.indicator = event.indicatorId;
     item.setAttribute("data-tooltip", event.hint);
-    if (event.daysLeft <= 1) item.classList.add("is-soon"); // aujourd'hui ou demain : en or
+    if (event.daysLeft <= 1) item.classList.add("is-soon"); // aujourd'hui ou demain : en évidence
     item.append(
       el("span", "agenda__label", event.label),
       el("span", "agenda__when", `${formatEventDate(event.date)} · ${formatCountdown(event.daysLeft)}`),
@@ -679,7 +680,7 @@ function renderForecasts(row: string | null): void {
   table.replaceChildren(head, ...lines);
 }
 
-/** Variation en or, avec une infobulle, quand un nouveau taux de dépôt est déjà décidé. */
+/** Variation en évidence, avec une infobulle, quand un nouveau taux de dépôt est déjà décidé. */
 function markAnnounced(hint: string): void {
   const change = $("detail-change");
   change?.classList.toggle("indicator__sub--gold", !!hint);
@@ -778,8 +779,8 @@ async function renderDetail(): Promise<void> {
   const width = chart.clientWidth || 364;
   const height = Math.max(150, chart.clientHeight || 150);
   // Pays : zone euro en pointillés discrets, dessinée d'abord pour rester sous le pays.
-  const series: ChartSeries[] = [{ points, color: COLORS.or }];
-  if (euro) series.unshift({ points: euroPoints, color: COLORS.cremeDoux, dashed: true });
+  const series: ChartSeries[] = [{ points, color: COLORS.accent }];
+  if (euro) series.unshift({ points: euroPoints, color: COLORS.doux, dashed: true });
   chart.replaceChildren(renderDetailChart(series, display, months, width, height, onHover));
 }
 
@@ -832,7 +833,7 @@ function renderCountryLegend(
     display.monthly && !!indicator.latest && !!euro.latest && indicator.latest.date !== euro.latest.date;
   const item = (name: string, view: IndicatorView, color: string, dashed: boolean) => {
     const node = el("span", dashed ? "legend-item legend-item--dashed" : "legend-item");
-    node.style.setProperty("--serie", color);
+    node.style.setProperty("--serie", screenColor(color));
     const value = view.latest ? formatValue(view.latest.value, display) : "—";
     node.setAttribute("data-tooltip", `${t().memberHint(name, value, formatChange(view, display))}`);
     node.append(el("span", "", name), el("span", "legend-item__value", value));
@@ -845,8 +846,8 @@ function renderCountryLegend(
   };
   const capitalized = reference.charAt(0).toUpperCase() + reference.slice(1);
   legend.replaceChildren(
-    item(name, indicator, COLORS.or, false),
-    item(capitalized, euro, COLORS.cremeDoux, true),
+    item(name, indicator, COLORS.accent, false),
+    item(capitalized, euro, COLORS.doux, true),
   );
   legend.removeAttribute("hidden");
 }
@@ -908,7 +909,7 @@ async function renderGroupDetail(id: string, group: GroupDisplay): Promise<void>
     legend.replaceChildren(
       ...members.map(({ member, indicator, display: memberDisplay }) => {
         const item = el("span", "legend-item");
-        item.style.setProperty("--serie", member.color);
+        item.style.setProperty("--serie", screenColor(member.color));
         const value = indicator.latest ? formatValue(indicator.latest.value, memberDisplay) : "—";
         item.setAttribute("data-tooltip", `${t().memberHint(memberDisplay.label, value, formatChange(indicator, memberDisplay))}. ${memberDisplay.hint}`);
         // Sans l'unité (déjà dans le sous-titre « en pb », « en % ») : 3 pays tiennent sur une ligne.
@@ -962,7 +963,7 @@ async function renderGroupDetail(id: string, group: GroupDisplay): Promise<void>
 
 /**
  * Vue détail de la courbe des taux : écart 10 ans − 2 ans à droite, courbe du jour (or) et
- * courbe d'il y a 1 ou 5 ans (pointillés crème), une échéance par graduation.
+ * courbe d'il y a 1 ou 5 ans (pointillés gris), une échéance par graduation.
  */
 async function renderCurveDetail(): Promise<void> {
   const indicators = dashboard?.indicators ?? [];
@@ -1002,13 +1003,13 @@ async function renderCurveDetail(): Promise<void> {
   const { series, labels } = curveChart(curve);
   if (legend) {
     const items = [
-      curve.latest ? { color: COLORS.or, text: formatFullPeriod(curve.latest.date, false) } : null,
-      curve.past ? { color: COLORS.creme, text: `${formatFullPeriod(curve.past.date, false)} (${t().curveAgo(months)})` } : null,
+      curve.latest ? { color: COLORS.accent, text: formatFullPeriod(curve.latest.date, false) } : null,
+      curve.past ? { color: COLORS.doux, text: `${formatFullPeriod(curve.past.date, false)} (${t().curveAgo(months)})` } : null,
     ].flatMap((item) => (item ? [item] : []));
     legend.replaceChildren(
       ...items.map(({ color, text }) => {
         const item = el("span", "legend-item");
-        item.style.setProperty("--serie", color);
+        item.style.setProperty("--serie", screenColor(color));
         item.append(el("span", "", text));
         return item;
       }),
@@ -1337,7 +1338,7 @@ function renderCountryChips(groupId: string): HTMLElement {
     chip.dataset.member = candidate.id;
     chip.setAttribute("aria-pressed", String(on));
     const color = colors.get(candidate.id);
-    if (on && color) chip.style.setProperty("--serie", color);
+    if (on && color) chip.style.setProperty("--serie", screenColor(color));
     const full = !on && chosen.length >= MAX_MEMBERS;
     const last = on && chosen.length <= 1;
     if (full || last) chip.setAttribute("aria-disabled", "true");
@@ -1620,7 +1621,7 @@ function toggleAlerts(): void {
 
 // ---------- Mise à jour de Glaux ----------
 
-/** Nouvelle version disponible : un bouton en or remplace le statut, en bas à gauche. */
+/** Nouvelle version disponible : un bouton en évidence remplace le statut, en bas à gauche. */
 function renderUpdate(view: DashboardView): void {
   const button = $("update") as HTMLButtonElement | null;
   const status = $("status");
@@ -1876,6 +1877,7 @@ function renderToday(): void {
 // ---------- Démarrage ----------
 
 async function start(): Promise<void> {
+  setupTheme();
   setupNote({ endParagraphs, keys }); // avant les textes : raccourcis des infobulles
   setupWelcome(() => {
     welcomeOpen = false;
