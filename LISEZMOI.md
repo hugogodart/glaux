@@ -213,6 +213,11 @@ page A4 (`save_sheet`), dans Images › Glaux.
 l'écart de taux (« spread_fr_it », calculé à la demande : `country_pair` dans store.rs). Sans choix, l'écart se mesure
 avec l'Allemagne, référence des marchés.
 
+**Mes prévisions** (⌘3 ; `get_journal`, `add_forecast`, `remove_forecast` ; `journal.rs`, `src/desk-journal.ts`) :
+prévisions datées de l'utilisateur, dans `journal.json` (dossier de données ; à sauvegarder, elles ne se retéléchargent pas).
+Seulement une période pas encore publiée, avec des données de moins de 24 h ; supprimable le jour même. Résultat : premier
+chiffre reçu, noté à chaque actualisation. Point de comparaison : dernier chiffre connu ce jour-là. Absent de la démo web.
+
 **Quoi de neuf** (`get_news`, `news.json`, 60 jours) : à chaque actualisation, comparaison des données reçues à celles du
 cache : nouvelle période, révision visible à une décimale, taux de dépôt décidé, nouvelles projections. Les séries
 quotidiennes de marché n'y figurent pas.
@@ -451,6 +456,7 @@ Audit du 28/11/2026 (code, configuration, dépendances, chaîne de publication).
 | `src-tauri/src/key_rates.rs` | Taux de dépôt annoncé, avant son entrée en vigueur (v0.9) |
 | `src-tauri/src/usa.rs` | Données américaines (v0.8) : Fed de New York, Bureau of Labor Statistics |
 | `src-tauri/src/excel.rs` | Export Excel des historiques (feuilles quotidienne, mensuelle, par pays, courbe des taux, sources) |
+| `src-tauri/src/journal.rs` · `src/desk-journal.ts` | Journal de prévisions : règles, résultat, bilan · onglet « Mes prévisions » |
 | `src-tauri/src/conjuncture.rs` | Fenêtre « Conjoncture » : carte (rangs sur 10 ans), fiche pays, nouveautés et révisions |
 | `src-tauri/src/demo.rs` · `src/demo/` · `vite.demo.config.ts` · `demo.command` | Démo web : export des données, remplacement de Tauri, construction |
 | `src-tauri/src/pdf.rs` | Carrousel LinkedIn et note macro : PDF minimal, une image JPEG par page |

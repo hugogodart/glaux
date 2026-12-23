@@ -18,6 +18,7 @@ mod eurostat;
 mod excel;
 mod forecasts;
 mod i18n;
+mod journal;
 mod key_rates;
 #[cfg(target_os = "macos")]
 mod macos_notify;
@@ -465,6 +466,31 @@ fn get_sheet(
 #[tauri::command]
 fn get_news(store: State<'_, Store>) -> Vec<conjuncture::News> {
     store.news()
+}
+
+/// Journal de prévisions : prévisions enregistrées, bilan, et ce qui peut être prévu.
+#[tauri::command]
+fn get_journal(store: State<'_, Store>) -> Result<journal::JournalView, String> {
+    store.journal(chrono::Local::now().date_naive())
+}
+
+/// Enregistre une prévision datée du jour (`period` : « 2026-12 », « 2026-Q4 » ou une décision).
+#[tauri::command]
+fn add_forecast(
+    store: State<'_, Store>,
+    series: String,
+    period: String,
+    value: f64,
+    reason: String,
+) -> Result<journal::JournalView, String> {
+    let today = chrono::Local::now().date_naive();
+    store.add_forecast((&series, &period), value, &reason, today)
+}
+
+/// Supprime une prévision du jour (les autres font partie du bilan).
+#[tauri::command]
+fn remove_forecast(store: State<'_, Store>, id: u32) -> Result<journal::JournalView, String> {
+    store.remove_forecast(id, chrono::Local::now().date_naive())
 }
 
 /// Clic sur l'icône : ouvre le panneau s'il est fermé, le ferme sinon.
@@ -1142,6 +1168,9 @@ fn main() {
             get_map,
             get_sheet,
             get_news,
+            get_journal,
+            add_forecast,
+            remove_forecast,
             get_note,
             set_note_analysis,
             copy_note,

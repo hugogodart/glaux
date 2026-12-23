@@ -489,3 +489,161 @@ button.aside__item {
 .sheet__plot .chart {
   display: block;
 }
+
+/* ---------- Journal de prévisions ---------- */
+
+.desk__body--journal {
+  grid-template-columns: 290px minmax(0, 1fr);
+}
+
+.journal__form {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+  border-right: 1px solid var(--ligne);
+}
+
+.journal__field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12px;
+  color: var(--creme-doux);
+}
+
+.journal__field select,
+.journal__field input,
+.journal__field textarea {
+  width: 100%;
+  font: inherit;
+  font-size: 13px;
+  color: var(--creme);
+  background-color: var(--nuit-clair);
+  border: 1px solid var(--ligne);
+  border-radius: 6px;
+  padding: 7px 9px;
+}
+
+.journal__field select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 24px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath d='M1 1l3 3 3-3' fill='none' stroke='%23b9b4a8' stroke-width='1.2'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 10px center;
+}
+
+.journal__field select option {
+  color: initial;
+}
+
+.journal__field textarea {
+  resize: vertical;
+  line-height: 1.45;
+}
+
+.journal__field :focus {
+  border-color: var(--or);
+  outline: none;
+}
+
+.journal__field ::placeholder {
+  color: var(--creme-doux);
+  opacity: 0.7;
+}
+
+.journal__hint {
+  font-size: 11.5px;
+  line-height: 1.45;
+  color: var(--creme-doux);
+}
+
+.journal__message:empty {
+  display: none;
+}
+
+.journal__message {
+  color: var(--creme);
+}
+
+.journal__message.is-warning {
+  color: var(--or);
+}
+
+.journal__save {
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--nuit);
+  background: var(--or);
+  border: none;
+  border-radius: 6px;
+  padding: 9px 12px;
+  cursor: pointer;
+}
+
+.journal__save:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+.journal__save:focus-visible {
+  outline: 2px solid var(--creme);
+  outline-offset: 2px;
+}
+
+.journal__list {
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 22px;
+}
+
+.journal__score {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-bottom: 14px;
+  font-size: 12.5px;
+  line-height: 1.45;
+  color: var(--creme-doux);
+}
+
+.journal__score strong {
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--creme);
+}
+
+.journal__table tbody th,
+.journal__table tbody td {
+  padding-top: 9px;
+  padding-bottom: 9px;
+  vertical-align: baseline;
+}
+
+.journal__table tbody th {
+  white-space: normal;
+}
+
+.journal__table td.is-closer {
+  font-weight: 600;
+  color: var(--or);
+}
+
+.journal__reason {
+  display: block;
+  max-width: 46ch;
+  margin-top: 2px;
+  font-size: 11.5px;
+  line-height: 1.4;
+  color: var(--creme-doux);
+  overflow-wrap: anywhere;
+}
+
+.journal__remove .link-button {
+  font-size: 15px;
+  line-height: 1;
+}

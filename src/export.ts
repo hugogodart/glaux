@@ -678,7 +678,7 @@ export async function renderCarouselCover(figures: CoverFigure[], texts?: CoverT
   ctx.fillStyle = COLORS.or;
   ctx.font = `600 30px ${SANS}`;
   ctx.fillText(strings.swipe, width - margin, 1222);
-  drawSourceLine(ctx, layout);
+  drawSourceLine(ctx, layout, strings.mapSource);
   return encode(canvas, "jpeg");
 }
 
@@ -695,14 +695,21 @@ export async function renderCarouselEnd(paragraphs: string[]): Promise<Uint8Arra
   ctx.font = `600 72px ${SERIF}`;
   ctx.fillText(strings.endTitle, margin, 290);
 
-  // Paragraphes l'un sous l'autre, chacun sur autant de lignes que nécessaire.
-  let y = 380;
-  ctx.font = `30px ${SANS}`;
-  for (const paragraph of paragraphs) {
-    const lines = wrap(ctx, paragraph, width - 2 * margin, 4);
-    ctx.fillStyle = COLORS.creme;
-    lines.forEach((line, i) => ctx.fillText(line, margin, y + i * 42));
-    y += lines.length * 42 + 30;
+  // Paragraphes l'un sous l'autre, dans la plus grande taille qui laisse la place de la marque
+  // (avec la rubrique « États-Unis », il y a un paragraphe de plus).
+  const [top, bottom] = [380, 925];
+  let [size, blocks]: [number, string[][]] = [0, []];
+  for (size of [30, 28, 26, 24]) {
+    ctx.font = `${size}px ${SANS}`;
+    blocks = paragraphs.map((paragraph) => wrap(ctx, paragraph, width - 2 * margin, 6));
+    const height = blocks.reduce((sum, lines) => sum + lines.length * size * 1.4 + size, -size);
+    if (height <= bottom - top + size) break;
+  }
+  let y = top;
+  ctx.fillStyle = COLORS.creme;
+  for (const lines of blocks) {
+    lines.forEach((line, i) => ctx.fillText(line, margin, y + i * size * 1.4));
+    y += lines.length * size * 1.4 + size;
   }
 
   // La marque, centrée, au-dessus du pied de page.
@@ -716,7 +723,7 @@ export async function renderCarouselEnd(paragraphs: string[]): Promise<Uint8Arra
   ctx.fillStyle = COLORS.cremeDoux;
   ctx.font = `28px ${SANS}`;
   ctx.fillText(strings.endLink, width / 2, 1180);
-  drawSourceLine(ctx, layout);
+  drawSourceLine(ctx, layout, strings.mapSource);
   return encode(canvas, "jpeg");
 }
 
@@ -766,8 +773,9 @@ export function saveNotePdf(pages: Uint8Array[]): Promise<string> {
 
 // ---------- Note macro mensuelle (PDF) ----------
 // Pages 4:5 de texte : petit titre, grand titre, chiffre vedette (facultatif), paragraphes.
-// La taille du texte baisse de 32 à 28 px pour tout tenir sur une page ; au-delà, la suite
-// passe sur une page « (suite) » (plus petit serait illisible sur un téléphone).
+// La taille du texte baisse de 32 à 28 px pour tout tenir sur une page, puis les lignes se
+// resserrent ; au-delà, la suite passe sur une page « (suite) » (plus petit serait illisible sur
+// un téléphone). Une rubrique est alors coupée en deux parts égales, entre deux phrases.
 
 /** Chiffre vedette en haut d'une rubrique : grande valeur en or et sa légende. */
 export type NoteHero = { value: string; caption: string };
@@ -776,7 +784,13 @@ export type NoteHero = { value: string; caption: string };
 const TEXT_TOP = 400;
 const TEXT_TOP_HERO = 620;
 const TEXT_BOTTOM = LAYOUTS.portrait.footer.rule - 40;
-const TEXT_SIZES = [32, 30, 28];
+/** Tailles essayées : [police, interligne, espace entre paragraphes]. */
+const TEXT_SIZES = [
+  [32, 45, 22],
+  [30, 43, 21],
+  [28, 40, 20],
+  [28, 37, 14],
+];
 
 type TextLine = { text: string; first: boolean };
 
@@ -804,20 +818,31 @@ export async function renderNoteTextPages(
   const measure = newCanvas(layout).ctx;
   const firstTop = options.hero ? TEXT_TOP_HERO : TEXT_TOP;
 
-  // Plus grande taille où tout tient sur la première page ; sinon 28 px et des pages de suite.
-  let size = TEXT_SIZES[TEXT_SIZES.length - 1];
-  let blocks: TextLine[][] = [];
-  for (const candidate of TEXT_SIZES) {
-    measure.font = `${candidate}px ${SANS}`;
-    blocks = paragraphLines(measure, paragraphs, maxWidth);
-    const lineHeight = Math.round(candidate * 1.42);
-    const gap = Math.round(candidate * 0.7);
-    const height = blocks.reduce((sum, lines) => sum + lines.length * lineHeight, 0) + gap * (blocks.length - 1);
-    size = candidate;
-    if (height <= TEXT_BOTTOM - firstTop) break;
+  const heightOf = (lines: TextLine[][], [, lineHeight, gap]: number[]) =>
+    lines.reduce((sum, paragraph) => sum + paragraph.length * lineHeight, 0) + gap * (lines.length - 1);
+  const linesAt = (font: number) => {
+    measure.font = `${font}px ${SANS}`;
+    return paragraphLines(measure, paragraphs, maxWidth);
+  };
+  const [firstRoom, nextRoom] = [TEXT_BOTTOM - firstTop, TEXT_BOTTOM - TEXT_TOP];
+  // Plus grande taille où tout tient sur la première page…
+  let chosen = TEXT_SIZES.find((style) => heightOf(linesAt(style[0]), style) <= firstRoom);
+  // … sinon en deux pages équilibrées (`cut` : première phrase de la suite), sinon au fil des lignes.
+  let cut = 0;
+  if (!chosen && options.bullets) {
+    for (const style of TEXT_SIZES) {
+      const lines = linesAt(style[0]);
+      const halves = lines.map((_, k) => [heightOf(lines.slice(0, k), style), heightOf(lines.slice(k), style)]);
+      const possible = halves.flatMap(([a, b], k) => (k > 0 && a <= firstRoom && b <= nextRoom ? [k] : []));
+      if (possible.length === 0) continue;
+      const uneven = (k: number) => Math.abs(halves[k][0] - halves[k][1]);
+      cut = possible.reduce((best, k) => (uneven(k) < uneven(best) ? k : best));
+      chosen = style;
+      break;
+    }
   }
-  const lineHeight = Math.round(size * 1.42);
-  const gap = Math.round(size * 0.7);
+  const [size, lineHeight, gap] = chosen ?? TEXT_SIZES[2];
+  const blocks = linesAt(size);
 
   // Répartition des lignes sur les pages.
   const pages: { lines: TextLine[]; gapsBefore: boolean[] }[] = [{ lines: [], gapsBefore: [] }];
@@ -826,7 +851,8 @@ export async function renderNoteTextPages(
     lines.forEach((line, i) => {
       const extra = k > 0 && i === 0 ? gap : 0;
       // Ligne de base au-delà du bas de la zone de texte : page suivante.
-      if (y + extra + size > TEXT_BOTTOM && pages[pages.length - 1].lines.length > 0) {
+      const full = cut > 0 ? k === cut && i === 0 : !chosen && y + extra + size > TEXT_BOTTOM;
+      if (full && pages[pages.length - 1].lines.length > 0) {
         pages.push({ lines: [], gapsBefore: [] });
         y = TEXT_TOP;
       }
@@ -848,8 +874,13 @@ export async function renderNoteTextPages(
     ctx.font = `600 28px ${SANS}`;
     ctx.fillText(fitText(ctx, kicker.toUpperCase(), width - 2 * margin), margin, 238);
     ctx.fillStyle = COLORS.creme;
-    ctx.font = `600 64px ${SERIF}`;
-    ctx.fillText(fitText(ctx, index === 0 ? title : strings.noteContinued(title), width - 2 * margin), margin, 318);
+    const heading = index === 0 ? title : strings.noteContinued(title);
+    // Titre long : plus petit plutôt que coupé.
+    for (const px of [64, 58, 52, 46]) {
+      ctx.font = `600 ${px}px ${SERIF}`;
+      if (ctx.measureText(heading).width <= width - 2 * margin) break;
+    }
+    ctx.fillText(fitText(ctx, heading, width - 2 * margin), margin, 318);
 
     if (index === 0 && options.hero) {
       ctx.fillStyle = COLORS.or;
@@ -874,7 +905,7 @@ export async function renderNoteTextPages(
       ctx.fillText(line.text, margin + indent, lineY);
       lineY += lineHeight;
     });
-    drawSourceLine(ctx, layout);
+    drawSourceLine(ctx, layout, strings.mapSource);
     images.push(await encode(canvas, "jpeg"));
   }
   return images;

@@ -151,6 +151,30 @@ export type SheetRow = {
 
 export type SheetView = { country: string | null; compare: string | null; rows: SheetRow[] };
 
+/** Journal de prévisions (src-tauri/src/journal.rs). */
+export type JournalEntry = {
+  id: number;
+  /** Jour de la prévision. */
+  made: string;
+  series: string;
+  period: string;
+  value: number;
+  reason: string;
+  /** Dernier chiffre connu ce jour-là. */
+  known: Observation;
+  /** Premier chiffre publié (date : jour où Glaux l'a reçu). */
+  actual: Observation | null;
+};
+
+export type JournalChoice = { series: string; country: string | null; periods: string[]; latest: Observation };
+
+export type JournalView = {
+  entries: JournalEntry[];
+  removable: number[];
+  choices: JournalChoice[];
+  score: { checked: number; error: number; knownError: number; closer: number; ties: number } | null;
+};
+
 /** « Quoi de neuf » : une publication, une révision, un taux décidé ou de nouvelles prévisions. */
 export type News = {
   /** Secondes Unix. */

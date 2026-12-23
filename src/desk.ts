@@ -1,8 +1,9 @@
 // Fenêtre « Conjoncture » (desk.html), ouverte depuis le panneau (⌘D) ou le menu de l'icône.
-// Deux onglets, pour la zone euro ou un pays :
+// Deux onglets de lecture, pour la zone euro ou un pays :
 // - carte de conjoncture (13 mois, couleur selon le rang sur 10 ans), courbe de la ligne
 //   choisie, prochains rendez-vous et « Quoi de neuf » ;
 // - fiche pays : l'essentiel en phrases, tableau comparé, quatre courbes ; PDF A4.
+// Troisième onglet, « Mes prévisions » : src/desk-journal.ts.
 // Rust calcule (conjuncture.rs) ; ici, seulement de l'affichage.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -11,6 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 import { formatCountdown, formatEventDate, upcomingEvents } from "./agenda";
 import { COLORS, renderDetailChart, type ChartSeries } from "./chart";
 import { renderMapImage, renderSheetPage, saveSheetPdf, type MapImage, type SheetPage } from "./desk-export";
+import { journalPng, loadJournal, setupJournal } from "./desk-journal";
 import { copyPng, savePng } from "./export";
 import {
   IS_MAC,
@@ -42,12 +44,13 @@ import {
 import { setupTooltips } from "./tooltip";
 import type { DashboardView, MapCell, MapRow, MapView, News, Observation, SheetRow, SheetView } from "./types";
 
-type Tab = "map" | "sheet";
+type Tab = "map" | "sheet" | "journal";
+const TABS: Tab[] = ["map", "sheet", "journal"];
 
 // ---------- État ----------
 
 let dashboard: DashboardView | null = null;
-let tab: Tab = load("glaux.desk.tab") === "sheet" ? "sheet" : "map";
+let tab: Tab = TABS.find((name) => name === load("glaux.desk.tab")) ?? "map";
 /** Pays affiché (undefined : zone euro), retenu d'une fois sur l'autre. */
 let country = COUNTRY_CODES.find((code) => code === load("glaux.desk.country"));
 /** Fiche pays : pays de comparaison (undefined : zone euro). */
@@ -819,6 +822,11 @@ async function runExport(action: "copy" | "save"): Promise<void> {
       const png = await renderMapImage(image);
       if (action === "copy") await copyPng(png);
       else await savePng(png, "map", "landscape");
+    } else if (tab === "journal") {
+      const png = await journalPng();
+      if (!png) throw new Error(strings.journalEmpty);
+      if (action === "copy") await copyPng(png);
+      else await savePng(png, "journal", "landscape");
     } else {
       const page = await sheetPage();
       if (!page) throw new Error(strings.mapEmpty);
@@ -848,7 +856,7 @@ function renderButtons(): void {
     copy.setAttribute("data-tooltip", keys("C"));
   }
   if (save && !save.dataset.busy) {
-    save.textContent = tab === "map" ? strings.saveImage : strings.savePdf;
+    save.textContent = tab === "sheet" ? strings.savePdf : strings.saveImage;
     save.setAttribute("data-tooltip", strings.saveFolder(keys("E")));
   }
 }
@@ -893,6 +901,7 @@ function renderTexts(): void {
   setText("desk-tagline", strings.deskTagline);
   setText("tab-map", strings.mapTab);
   setText("tab-sheet", strings.sheetTab);
+  setText("tab-journal", strings.journalTab);
   setText("agenda-title", strings.comingUp);
   setText("news-title", strings.whatsNew);
   const periods: Record<string, string> = {
@@ -913,6 +922,9 @@ function renderTexts(): void {
 function showTab(): void {
   $("view-map")?.toggleAttribute("hidden", tab !== "map");
   $("view-sheet")?.toggleAttribute("hidden", tab !== "sheet");
+  $("view-journal")?.toggleAttribute("hidden", tab !== "journal");
+  // Le journal réunit tous les pays : le choix se fait dans son formulaire.
+  $("desk-countries")?.toggleAttribute("hidden", tab === "journal");
   document.querySelectorAll<HTMLButtonElement>("#desk-tabs button").forEach((button) => {
     const active = button.dataset.tab === tab;
     button.classList.toggle("is-active", active);
@@ -925,7 +937,8 @@ function showTab(): void {
 function refreshView(): void {
   showTab();
   if (tab === "map") void loadMap();
-  else void loadSheet();
+  else if (tab === "sheet") void loadSheet();
+  else void loadJournal();
 }
 
 function chooseTab(next: Tab): void {
@@ -973,7 +986,7 @@ function moveFocus(step: -1 | 1): void {
 function listenToUser(): void {
   $("desk-tabs")?.addEventListener("click", (event) => {
     const button = (event.target as Element | null)?.closest<HTMLElement>("[data-tab]");
-    if (button) chooseTab(button.dataset.tab === "sheet" ? "sheet" : "map");
+    if (button) chooseTab(TABS.find((name) => name === button.dataset.tab) ?? "map");
   });
   $("desk-countries")?.addEventListener("click", (event) => {
     const chip = (event.target as Element | null)?.closest<HTMLElement>(".chip");
@@ -1012,12 +1025,16 @@ function listenToUser(): void {
     }
     if (!(IS_MAC ? event.metaKey : event.ctrlKey)) return;
     const key = event.key.toLowerCase();
-    const actions: Record<string, () => void> = {
+    // Dans un champ du journal, ⌘C copie le texte sélectionné, pas l'image.
+    if (key === "c" && target?.matches("input, textarea")) return;
+    const actions: Record<string, () => unknown> = {
       r: refreshNow, // et pas de rechargement de la page
       c: () => void runExport("copy"),
       e: () => void runExport("save"),
       1: () => chooseTab("map"),
       2: () => chooseTab("sheet"),
+      // Onglet absent de la démo web.
+      3: () => $("tab-journal")?.offsetParent && chooseTab("journal"),
     };
     const action = actions[key];
     if (!action) return;
@@ -1031,7 +1048,7 @@ function listenToUser(): void {
     window.clearTimeout(timer);
     timer = window.setTimeout(() => {
       if (tab === "map") void renderFocus();
-      else void renderSheetCharts();
+      else if (tab === "sheet") void renderSheetCharts();
     }, 80);
   });
   // Retour sur la fenêtre un autre jour : comptes à rebours à jour.
@@ -1041,6 +1058,7 @@ function listenToUser(): void {
 async function start(): Promise<void> {
   renderTexts();
   setupTooltips();
+  setupJournal(rowDisplay);
   listenToUser();
   await listen<DashboardView>("dashboard-updated", (event) => render(event.payload));
   render(await invoke<DashboardView>("get_dashboard"));

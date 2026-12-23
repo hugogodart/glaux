@@ -95,8 +95,9 @@ fn value_at(observations: &[Observation], date: NaiveDate) -> Option<&Observatio
 ///
 /// Variation sur 1 mois (1 trimestre pour une série trimestrielle) :
 /// - série mensuelle ou trimestrielle : dernière période publiée comparée à la précédente ;
-/// - série quotidienne : aujourd'hui comparé à il y a un mois (marche aussi pour
-///   un taux directeur qui n'a pas bougé depuis longtemps).
+/// - série quotidienne : dernière valeur comparée à celle d'un mois plus tôt, comme dans la note
+///   macro (sinon, deux variations différentes pour le même chiffre) ;
+/// - taux directeur : aujourd'hui comparé à il y a un mois (il a pu ne pas bouger depuis longtemps).
 pub fn summarize(
     observations: &[Observation],
     frequency: Frequency,
@@ -113,7 +114,8 @@ pub fn summarize(
 
     let anchor = match frequency {
         Frequency::Monthly | Frequency::Quarterly => parse_period(&latest.date).unwrap_or(today),
-        Frequency::Daily => today,
+        Frequency::Daily if step => today,
+        Frequency::Daily => parse_period(&latest.date).unwrap_or(today),
     };
     let reference = anchor
         .checked_sub_months(Months::new(frequency.months()))

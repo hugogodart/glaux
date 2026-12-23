@@ -19,7 +19,7 @@ Euro area heatmap: 19 indicators over 13 months, coloured by where each value st
 
 Exported images (landscape 1200 × 675), with official data:
 
-![EUR/USD over 5 years: ECB reference rate, 1.0957 on 27 November 2026](docs/eurusd.png)
+![EUR/USD over 5 years: ECB reference rate, 1.0690 on 22 December 2026](docs/eurusd.png)
 
 <img src="docs/fiche-zone-euro.jpg" width="560" alt="Euro area macro sheet: key points in four sentences, a table and four charts">
 
@@ -46,6 +46,7 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Excel export of all historical series (daily, monthly, by country, Eurostat, quarterly, yield curve and forecast sheets, sources), in one click
 - Choose which indicators to show and drag them into your own order; the panel shrinks to fit
 - Macro monitor window: a heatmap of 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; country sheets with every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
+- Forecast journal: write down a dated forecast (inflation, GDP, unemployment, ECB rate, 10-year yields) with your reasoning; Glaux checks it against the first published figure and against simply assuming no change
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it
 - Calendar: next ECB decision and next flash inflation and GDP releases (Eurostat), with a reminder on the day
 - Notifications when the ECB changes rates or a new inflation or GDP figure comes out

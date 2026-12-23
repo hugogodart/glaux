@@ -44,9 +44,10 @@ body {
   cursor: pointer;
 }
 
-/* Rien à actualiser : les chiffres sont ceux du jour de l'export. */
+/* Rien à actualiser (chiffres du jour de l'export), ni prévisions personnelles à montrer. */
 #desk-refresh,
-#desk-status {
+#desk-status,
+#tab-journal {
   display: none;
 }
 

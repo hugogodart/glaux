@@ -25,6 +25,7 @@
         <div class="segmented desk__tabs" role="tablist" id="desk-tabs">
           <button type="button" role="tab" data-tab="map" id="tab-map"></button>
           <button type="button" role="tab" data-tab="sheet" id="tab-sheet"></button>
+          <button type="button" role="tab" data-tab="journal" id="tab-journal"></button>
         </div>
         <div class="desk__actions">
           <span class="desk__status" id="desk-status"></span>
@@ -89,6 +90,43 @@
           <table class="sheet__table" id="sheet-table"></table>
         </section>
         <section class="sheet__charts" id="sheet-charts"></section>
+      </div>
+
+      <!-- Journal de prévisions (src/desk-journal.ts). -->
+      <div class="desk__body desk__body--journal" id="view-journal" role="tabpanel" aria-labelledby="tab-journal" hidden>
+        <form class="journal__form" id="journal-form" autocomplete="off">
+          <h2 class="aside__title" id="journal-title"></h2>
+          <label class="journal__field">
+            <span id="journal-country-label"></span>
+            <select id="journal-country"></select>
+          </label>
+          <label class="journal__field">
+            <span id="journal-series-label"></span>
+            <select id="journal-series"></select>
+          </label>
+          <label class="journal__field">
+            <span id="journal-period-label"></span>
+            <select id="journal-period"></select>
+          </label>
+          <label class="journal__field">
+            <span id="journal-value-label"></span>
+            <input type="text" inputmode="decimal" id="journal-value" maxlength="10" aria-describedby="journal-known" />
+          </label>
+          <p class="journal__hint" id="journal-known"></p>
+          <p class="journal__hint" id="journal-average" hidden></p>
+          <label class="journal__field">
+            <span id="journal-reason-label"></span>
+            <textarea id="journal-reason" rows="4" maxlength="400"></textarea>
+          </label>
+          <button type="submit" class="journal__save" id="journal-save"></button>
+          <p class="journal__hint journal__message" id="journal-message" role="status"></p>
+          <p class="journal__hint" id="journal-rules"></p>
+        </form>
+        <section class="journal__list">
+          <p class="journal__score" id="journal-score"></p>
+          <table class="sheet__table journal__table" id="journal-table"></table>
+          <p class="desk__empty" id="journal-empty" hidden></p>
+        </section>
       </div>
     </main>
     <div class="tooltip" id="tooltip" role="tooltip" hidden></div>

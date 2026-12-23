@@ -30,6 +30,7 @@ use crate::ecb::{self, COUNTRIES, SERIES};
 use crate::eurostat::{self, EUROSTAT};
 use crate::forecasts::{self, ForecastSet};
 use crate::i18n::Lang;
+use crate::journal::{self, JournalView};
 use crate::key_rates::{self, AnnouncedRate};
 use crate::note::{self, NoteView, Outlook, MAX_ANALYSIS_CHARS};
 use crate::usa::{self, US_ROWS, US_SERIES};
@@ -53,6 +54,9 @@ const LONG_MAX_AGE_SECS: i64 = 7 * 24 * 60 * 60;
 
 /// Début demandé pour un historique long (chaque série commence où elle commence).
 const LONG_START: &str = "1980-01-01";
+
+/// Données plus anciennes (secondes) : pas de nouvelle prévision avant une actualisation.
+const MAX_FORECAST_DATA_AGE: i64 = 24 * 3600;
 
 /// Carte de conjoncture : échecs admis avant d'arrêter de compléter les historiques longs. Un seul
 /// arrêtait tout : la courbe des taux, longue à venir, privait aussi M3 et le crédit de leurs 10 ans.
@@ -410,7 +414,7 @@ pub fn export_name(id: &str) -> Option<&'static str> {
         .chain(eurostat::ids())
         .chain(US_SERIES.iter().map(|def| def.id))
         .chain(DERIVED.iter().map(|(derived, _)| *derived))
-        .chain(["yields", "spreads", "curve", "map", "sheet"])
+        .chain(["yields", "spreads", "curve", "map", "sheet", "journal"])
         .find(|known| *known == id)
 }
 
@@ -580,6 +584,9 @@ pub struct Store {
     /// Nouveautés des dernières semaines (« Quoi de neuf »), dans news.json.
     news: Mutex<Vec<News>>,
     news_path: PathBuf,
+    /// Prévisions de l'utilisateur, dans journal.json.
+    journal: Mutex<Vec<journal::Entry>>,
+    journal_path: PathBuf,
     /// Langue du système, utilisée tant que l'utilisateur n'en a pas choisi une.
     system_lang: Lang,
 }
@@ -627,7 +634,11 @@ impl Store {
             .and_then(|text| serde_json::from_str::<Vec<News>>(&text).ok())
             .unwrap_or_default();
 
+        let journal_path = dir.join("journal.json");
+
         Self {
+            journal: Mutex::new(read_journal(&journal_path)),
+            journal_path,
             long: Mutex::new(None),
             long_download: Mutex::new(()),
             news: Mutex::new(news),
@@ -930,6 +941,10 @@ impl Store {
         }
 
         self.add_news(news, now);
+        // Résultat des prévisions noté dès la publication, même fenêtre fermée.
+        if let Err(e) = self.journal(Local::now().date_naive()) {
+            eprintln!("Journal de prévisions non mis à jour : {e}");
+        }
 
         if let Ok(mut last_error) = self.last_error.lock() {
             *last_error = (!errors.is_empty()).then(|| errors.join(" ; "));
@@ -1400,6 +1415,90 @@ impl Store {
         }
     }
 
+    /// Journal de prévisions à jour : le résultat des périodes publiées depuis est enregistré.
+    pub fn journal(&self, today: NaiveDate) -> Result<JournalView, String> {
+        self.with_journal(today, |_, _| Ok(false))
+    }
+
+    /// Ajoute une prévision (`target` : série et période). Refusé si les données ont plus d'un
+    /// jour : le chiffre à prévoir est peut-être déjà publié. L'erreur est alors « stale ».
+    pub fn add_forecast(
+        &self,
+        target: (&str, &str),
+        value: f64,
+        reason: &str,
+        today: NaiveDate,
+    ) -> Result<JournalView, String> {
+        let now = Utc::now().timestamp();
+        if self
+            .last_success()
+            .is_none_or(|t| now - t > MAX_FORECAST_DATA_AGE)
+        {
+            return Err("stale".into());
+        }
+        self.with_journal(today, |entries, choices| {
+            let entry = journal::new_entry(entries, choices, target, value, reason, today)?;
+            entries.push(entry);
+            Ok(true)
+        })
+    }
+
+    /// Supprime une prévision du jour ; les autres restent, pour un bilan honnête.
+    pub fn remove_forecast(&self, id: u32, today: NaiveDate) -> Result<JournalView, String> {
+        self.with_journal(today, |entries, _| {
+            let index = entries
+                .iter()
+                .position(|e| e.id == id && journal::removable(e, today))
+                .ok_or("prévision déjà figée")?;
+            entries.remove(index);
+            Ok(true)
+        })
+    }
+
+    /// Note les résultats arrivés, applique `change` (vrai : quelque chose a changé), enregistre
+    /// et renvoie la vue. Si l'enregistrement échoue, le journal en mémoire ne change pas.
+    fn with_journal(
+        &self,
+        today: NaiveDate,
+        change: impl FnOnce(&mut Vec<journal::Entry>, &[journal::Choice]) -> Result<bool, String>,
+    ) -> Result<JournalView, String> {
+        let decisions = self.calendar().ecb;
+        let mut saved = self.journal.lock().map_err(|_| "journal indisponible")?;
+        let mut entries = saved.clone();
+        let (settled, choices) = {
+            let cache = self
+                .cache
+                .lock()
+                .map_err(|_| "cache indisponible".to_string())?;
+            let get = |id: &str| {
+                series_data(&cache, id)
+                    .map(|(observations, frequency, _)| (observations.into_owned(), frequency))
+            };
+            let pending =
+                key_rates::pending(cache.announced.as_ref(), cached(&cache, "deposit_rate"));
+            (
+                // Le taux annoncé vaut résultat, même une fois entré en vigueur.
+                journal::settle(&mut entries, &get, cache.announced.as_ref(), today),
+                journal::choices(&get, &decisions, pending, today),
+            )
+        };
+        if change(&mut entries, &choices)? || settled {
+            write_json(&self.journal_path, &entries)?;
+            saved.clone_from(&entries);
+        }
+        entries.reverse();
+        Ok(JournalView {
+            removable: entries
+                .iter()
+                .filter(|e| journal::removable(e, today))
+                .map(|e| e.id)
+                .collect(),
+            score: journal::score(&entries),
+            entries,
+            choices,
+        })
+    }
+
     /// Historiques longs connus, lus dans history.json la première fois (copie).
     fn long_on_disk(&self) -> LongHistories {
         let Ok(mut guard) = self.long.lock() else {
@@ -1671,6 +1770,19 @@ fn write_json<T: Serialize>(path: &Path, content: &T) -> Result<(), String> {
     let tmp = path.with_extension("json.tmp");
     fs::write(&tmp, json).map_err(|e| e.to_string())?;
     fs::rename(&tmp, path).map_err(|e| e.to_string())
+}
+
+/// Journal enregistré. Un fichier illisible est mis de côté, jamais écrasé : ces prévisions ne se
+/// retéléchargent pas.
+fn read_journal(path: &Path) -> Vec<journal::Entry> {
+    let Ok(text) = fs::read_to_string(path) else {
+        return Vec::new();
+    };
+    serde_json::from_str(&text).unwrap_or_else(|e| {
+        eprintln!("Journal de prévisions illisible, mis de côté : {e}");
+        let _ = fs::rename(path, path.with_extension("illisible.json"));
+        Vec::new()
+    })
 }
 
 /// Ordre de téléchargement des historiques longs de la carte : Eurostat (moins d'une seconde), puis
@@ -2703,6 +2815,53 @@ mod tests {
         let pair = store.history("spread_de_fr", 60, today, None).unwrap();
         assert!((pair.last().unwrap().value + 1.52).abs() < 1e-9);
         let _ = fs::remove_dir_all(dir);
+    }
+
+    #[test]
+    fn journal_enregistre_verifie_et_fige() {
+        let dir = std::env::temp_dir().join(format!("glaux-journal-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let store = Store::load(dir.clone(), Lang::Fr);
+        let today = NaiveDate::from_ymd_opt(2026, 12, 23).unwrap();
+        let target = ("hicp", "2026-12");
+        // Jamais actualisé : on ne sait pas ce qui est déjà publié.
+        assert_eq!(
+            store.add_forecast(target, 3.4, "", today).unwrap_err(),
+            "stale"
+        );
+        {
+            let mut cache = store.cache.lock().unwrap();
+            cache.last_success = Some(Utc::now().timestamp());
+            cache.series.push(series("hicp", &[("2026-11", 3.7)]));
+        }
+        store.add_forecast(target, 3.4, "Énergie", today).unwrap();
+        let view = store.add_forecast(target, 3.3, "", today).unwrap();
+        assert_eq!(view.removable, [2, 1]);
+        assert_eq!(store.remove_forecast(2, today).unwrap().entries.len(), 1);
+        // Le lendemain, la prévision fait partie du bilan ; elle survit à un redémarrage.
+        let tomorrow = NaiveDate::from_ymd_opt(2026, 12, 24).unwrap();
+        assert!(store.remove_forecast(1, tomorrow).is_err());
+        let store = Store::load(dir.clone(), Lang::Fr);
+        {
+            let mut cache = store.cache.lock().unwrap();
+            cache
+                .series
+                .push(series("hicp", &[("2026-11", 3.7), ("2026-12", 3.5)]));
+        }
+        let view = store
+            .journal(NaiveDate::from_ymd_opt(2027, 1, 6).unwrap())
+            .unwrap();
+        assert_eq!(view.entries[0].actual.as_ref().unwrap().value, 3.5);
+        assert_eq!(view.score.unwrap().closer, 1);
+        // Fichier abîmé : mis de côté, pas écrasé.
+        fs::write(dir.join("journal.json"), "[{").unwrap();
+        assert!(Store::load(dir.clone(), Lang::Fr)
+            .journal(today)
+            .unwrap()
+            .entries
+            .is_empty());
+        assert!(dir.join("journal.illisible.json").exists());
+        let _ = fs::remove_dir_all(&dir);
     }
 
     #[test]

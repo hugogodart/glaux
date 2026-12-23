@@ -356,6 +356,48 @@ const fr = {
   factBund: ", la référence de la zone euro",
   factDeposit: (value: string) => `Taux de dépôt de la BCE : ${value}`,
   factDepositNext: (value: string, date: string) => `, puis ${value} à partir du ${date}`,
+
+  // Journal de prévisions (src/desk-journal.ts)
+  journalTab: "Mes prévisions",
+  journalNew: "Nouvelle prévision",
+  journalCountry: "Zone",
+  journalSeries: "Indicateur",
+  journalDecision: "Décision de la BCE du",
+  journalValue: "Ma prévision, en %",
+  journalKnown: (value: string) => `Dernier chiffre connu : ${value}`,
+  journalAverage: "Moyenne du mois.",
+  journalReason: "Pourquoi (facultatif)",
+  journalReasonPlaceholder: "Ex. : l'énergie recule, les services restent stables…",
+  journalRules:
+    "Une prévision est datée et ne se modifie plus. Elle se supprime seulement le jour même. Le chiffre retenu est le premier publié, pas ses révisions.",
+  journalSave: "Enregistrer la prévision",
+  journalSaved: "Prévision enregistrée.",
+  journalBadValue: "Écris un nombre, par exemple 3,4.",
+  journalStale: "Données de plus d'un jour : actualise avec ↻ avant d'écrire une prévision.",
+  journalFailed: (error: string) => `Échec : ${error}`,
+  journalEmpty:
+    "Écris ta première prévision, par exemple l'inflation du mois prochain. Glaux la comparera au chiffre publié.",
+  journalWaiting: (n: number) => (n > 1 ? `${n} prévisions en attente` : `${n} prévision en attente`),
+  journalNoScore: "Le bilan commence avec le premier chiffre publié.",
+  journalScore: (closer: number, checked: number, ties: number) =>
+    `${closer} sur ${checked} plus ${closer > 1 ? "proches" : "proche"} du résultat que le dernier chiffre connu` +
+    (ties > 0 ? ` (${ties} à égalité)` : ""),
+  journalErrors: (own: string, known: string) =>
+    `Erreur moyenne : ${own}, contre ${known} en supposant que rien ne change.`,
+  journalFew: "Moins de 10 prévisions vérifiées : trop peu pour conclure.",
+  journalColValue: "Prévision",
+  journalColKnown: "Connu alors",
+  journalColKnownHint: "Dernier chiffre connu le jour de la prévision : c'est le point de comparaison.",
+  journalColActual: "Publié",
+  journalColActualHint: "Premier chiffre publié. Une révision ne change pas le bilan.",
+  journalColGap: "Écart",
+  journalColGapHint: "Prévision moins chiffre publié. En or : plus proche que le dernier chiffre connu.",
+  journalColMade: "Écrite le",
+  journalCloser: "Plus proche que le dernier chiffre connu",
+  journalNotCloser: "Pas plus proche que le dernier chiffre connu",
+  journalRemove: "Supprimer (possible aujourd'hui seulement)",
+  journalShown: (shown: number, total: number) => `Les ${shown} prévisions les plus récentes, sur ${total}. Le bilan porte sur toutes.`,
+  journalSource: "Sources : Eurostat, BCE ; prévisions personnelles, datées. Ceci n'est pas un conseil en investissement.",
 };
 
 type Strings = typeof fr;
@@ -649,6 +691,44 @@ const en: Strings = {
   factBund: ", the euro area benchmark",
   factDeposit: (value) => `ECB deposit rate: ${value}`,
   factDepositNext: (value, date) => `, then ${value} from ${date}`,
+
+  journalTab: "My forecasts",
+  journalNew: "New forecast",
+  journalCountry: "Area",
+  journalSeries: "Indicator",
+  journalDecision: "ECB decision on",
+  journalValue: "My forecast, in %",
+  journalKnown: (value) => `Latest known figure: ${value}`,
+  journalAverage: "Monthly average.",
+  journalReason: "Why (optional)",
+  journalReasonPlaceholder: "E.g. energy is falling, services are steady…",
+  journalRules:
+    "A forecast is dated and cannot be edited. It can only be deleted the same day. The outcome is the first figure published, not later revisions.",
+  journalSave: "Save forecast",
+  journalSaved: "Forecast saved.",
+  journalBadValue: "Enter a number, for example 3.4.",
+  journalStale: "Data is over a day old: refresh with ↻ before writing a forecast.",
+  journalFailed: (error) => `Failed: ${error}`,
+  journalEmpty: "Write your first forecast, for example next month's inflation. Glaux will compare it with the published figure.",
+  journalWaiting: (n) => (n === 1 ? "1 forecast pending" : `${n} forecasts pending`),
+  journalNoScore: "The track record starts with the first published figure.",
+  journalScore: (closer, checked, ties) =>
+    `${closer} of ${checked} closer to the outcome than the latest known figure` + (ties > 0 ? ` (${ties} tied)` : ""),
+  journalErrors: (own, known) => `Average error: ${own}, against ${known} when assuming no change.`,
+  journalFew: "Fewer than 10 forecasts checked: too few to conclude.",
+  journalColValue: "Forecast",
+  journalColKnown: "Known then",
+  journalColKnownHint: "Latest figure known on the day of the forecast: the benchmark.",
+  journalColActual: "Published",
+  journalColActualHint: "First published figure. Revisions do not change the track record.",
+  journalColGap: "Gap",
+  journalColGapHint: "Forecast minus published figure. Gold: closer than the latest known figure.",
+  journalColMade: "Written on",
+  journalCloser: "Closer than the latest known figure",
+  journalNotCloser: "Not closer than the latest known figure",
+  journalRemove: "Delete (today only)",
+  journalShown: (shown, total) => `The ${shown} most recent forecasts out of ${total}. The track record covers all of them.`,
+  journalSource: "Sources: Eurostat, ECB; personal forecasts, dated. This is not investment advice.",
 };
 
 /** Textes dans la langue actuelle. */

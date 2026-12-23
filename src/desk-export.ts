@@ -1,5 +1,6 @@
 // Exports de la fenêtre « Conjoncture », dessinés en canvas :
 // - carte de conjoncture : image paysage (PNG) ;
+// - journal de prévisions : image paysage (PNG) ;
 // - fiche pays : page A4 (JPEG, mise en PDF par Rust ; PNG pour « Copier »).
 
 import { COLORS, drawChartOnCanvas, type ChartSeries } from "./chart";
@@ -153,6 +154,71 @@ export async function renderMapImage(map: MapImage): Promise<Uint8Array> {
     x += 22 + ctx.measureText(name).width + 18;
   });
   drawSources(ctx, map.source, left, right, height - 16, 12);
+  return encode(canvas, "png");
+}
+
+// ---------- Journal de prévisions ----------
+
+export type JournalImage = {
+  title: string;
+  score: string;
+  detail: string;
+  /** Colonnes après le nom. */
+  columns: string[];
+  rows: { name: string; cells: string[]; closer: boolean | null }[];
+  /** « 14 prévisions les plus récentes sur 30 » (vide : toutes). */
+  note: string;
+  source: string;
+};
+
+/** Position de l'écart parmi les colonnes : en or si la prévision fait mieux que « rien ne change ». */
+const GAP_COLUMN = 4;
+
+export async function renderJournalImage(image: JournalImage): Promise<Uint8Array> {
+  const [width, left, right, rowHeight, tableTop] = [1200, 48, 1152, 34, 224];
+  const height = Math.max(675, tableTop + image.rows.length * rowHeight + 90);
+  const { canvas, ctx } = canvasOf(width, height, 2);
+  drawBrand(ctx, left, right, 46, 28);
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.creme;
+  ctx.font = `600 27px ${SERIF}`;
+  ctx.fillText(image.title, left, 104);
+  ctx.fillStyle = COLORS.or;
+  ctx.font = `600 18px ${SANS}`;
+  ctx.fillText(image.score, left, 138);
+  ctx.fillStyle = COLORS.cremeDoux;
+  ctx.font = `14px ${SANS}`;
+  wrap(ctx, image.detail, right - left, 2).forEach((line, k) => ctx.fillText(line, left, 161 + k * 19));
+
+  const step = 128;
+  const edges = image.columns.map((_, k) => right - (image.columns.length - 1 - k) * step);
+  ctx.textAlign = "right";
+  ctx.font = `12.5px ${SANS}`;
+  image.columns.forEach((name, k) => ctx.fillText(name, edges[k], tableTop - 10));
+  const names = edges[0] - step + 24 - left;
+  image.rows.forEach((row, index) => {
+    const y = tableTop + index * rowHeight;
+    ctx.fillStyle = COLORS.ligne;
+    ctx.fillRect(left, y, right - left, 1);
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLORS.creme;
+    ctx.font = `14.5px ${SANS}`;
+    ctx.fillText(fitText(ctx, row.name, names), left, y + 22);
+    ctx.textAlign = "right";
+    row.cells.forEach((cell, k) => {
+      const closer = k === GAP_COLUMN && row.closer === true;
+      ctx.fillStyle = closer ? COLORS.or : k === 1 ? COLORS.creme : COLORS.cremeDoux;
+      ctx.font = `${closer || k === 1 ? "600 " : ""}14.5px ${SANS}`;
+      ctx.fillText(cell, edges[k], y + 22);
+    });
+  });
+  if (image.note) {
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLORS.cremeDoux;
+    ctx.font = `12.5px ${SANS}`;
+    ctx.fillText(image.note, left, tableTop + image.rows.length * rowHeight + 20);
+  }
+  drawSources(ctx, image.source, left, right, height - 16, 12);
   return encode(canvas, "png");
 }
 
