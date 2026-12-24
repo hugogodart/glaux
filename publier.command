@@ -62,6 +62,14 @@ esac
   exit 1
 }
 
+# Même réglage que la version finale : une erreur invisible pendant les essais (npm run tauri dev)
+# s'arrête ici, avant l'envoi.
+echo "Vérification de la version finale (1 à 3 min la première fois)…"
+{ npm run build >/dev/null && cargo check --quiet --release --manifest-path src-tauri/Cargo.toml; } || {
+  echo "La version finale ne se compile pas : envoie ce message. Rien n'est publié."
+  exit 1
+}
+
 git add -A
 git diff --cached --quiet || git commit -q -m "$MESSAGE"
 # Nouveau numéro dans package.json + commit + étiquette vX.Y.Z (lue par GitHub Actions).

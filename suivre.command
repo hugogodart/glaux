@@ -43,7 +43,9 @@ while true; do
     *)
       echo
       DETAIL="$(gh run view "$COMPILATION" 2>/dev/null)"
-      if [[ "$DETAIL" != *"not acquired by Runner"* ]]; then
+      # Une étape en échec est une vraie erreur, même si la partie Mac attendait aussi une machine.
+      RATEES="$(gh run view "$COMPILATION" --json jobs --jq '[.jobs[].steps[]? | select(.conclusion == "failure")] | length' 2>/dev/null)"
+      if [ "${RATEES:-0}" != "0" ] || [[ "$DETAIL" != *"not acquired by Runner"* ]]; then
         echo "Échec de la compilation, à corriger : envoie le détail de cette page."
         echo "https://github.com/$DEPOT/actions/runs/$COMPILATION"
         exit 1

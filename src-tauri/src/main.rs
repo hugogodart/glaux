@@ -13,8 +13,8 @@ mod central_banks;
 mod components;
 mod conjuncture;
 mod data;
-#[cfg(debug_assertions)]
 mod debt;
+#[cfg(debug_assertions)]
 mod demo;
 mod desk_data;
 mod ecb;
