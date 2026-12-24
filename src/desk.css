@@ -66,12 +66,12 @@
 }
 
 /* Les écrans d'ensemble, puis ceux qui se règlent. */
-.desk__menu button:nth-child(6) {
+.desk__menu button:nth-child(7) {
   margin-top: 11px;
   position: relative;
 }
 
-.desk__menu button:nth-child(6)::before {
+.desk__menu button:nth-child(7)::before {
   content: "";
   position: absolute;
   left: 20px;
@@ -1684,4 +1684,318 @@ button.aside__item {
   display: grid;
   grid-template-columns: 140px minmax(0, 1fr);
   gap: 16px;
+}
+
+/* ---------- Remonter le temps ---------- */
+
+/* Deux vues d'un seul écran, au-dessus de la barre de temps. */
+#view-time {
+  display: flex;
+  flex-direction: column;
+  padding-bottom: 0;
+}
+
+#view-time[hidden] {
+  display: none;
+}
+
+/* Phrase longue, et qui change à chaque mois rejoué : sur une ligne tant qu'elle tient. */
+.desk__screen:has(> #view-time:not([hidden])) .desk__heading h1 {
+  max-width: none;
+  font-size: 21px;
+  text-wrap: wrap;
+}
+
+.desk__screen:has(> #view-time:not([hidden])) .desk__heading p {
+  max-width: 130ch;
+}
+
+.time {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.time[hidden],
+.time__pair[hidden],
+.time__bar[hidden] {
+  display: none;
+}
+
+.time .segmented {
+  align-self: flex-start;
+}
+
+.time__pair {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 1.06fr) minmax(0, 1fr);
+  gap: 24px 36px;
+}
+
+/* Le tableau garde sa largeur ; la courbe prend le reste. */
+#time-episodes {
+  grid-template-columns: minmax(max-content, 1.06fr) minmax(0, 1fr);
+}
+
+#time-episodes .hint {
+  width: 0;
+  min-width: 100%;
+}
+
+.time__map {
+  display: block;
+  height: clamp(280px, calc(100vh - 460px), 560px);
+  min-height: 0;
+}
+
+.time__country {
+  cursor: default;
+}
+
+.time .europe__legend {
+  margin: 4px 0 0;
+}
+
+.time__right {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.time__figures {
+  display: flex;
+  justify-content: space-between;
+  gap: 14px;
+  margin-bottom: 14px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--trait);
+}
+
+.time__figures b {
+  display: block;
+  margin: 1px 0;
+  font-size: 25px;
+  font-weight: 600;
+  font-stretch: 104%;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.time__figures .soft {
+  display: block;
+  min-height: 17px;
+  font-size: 12.5px;
+  white-space: nowrap;
+}
+
+.time__right .segmented {
+  align-self: flex-start;
+  margin-top: 9px;
+}
+
+.time__bars {
+  flex: 1;
+  min-height: 150px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+/* Hors du flux : le dessin suit la place libre, sans jamais l'agrandir. */
+.time__bars,
+.time__followed {
+  position: relative;
+}
+
+.time__bars svg,
+.time__followed svg {
+  position: absolute;
+  inset: 0;
+}
+
+.time__expected {
+  fill: var(--energie);
+}
+
+.time__actual {
+  fill: var(--gris);
+}
+
+.time__axis {
+  stroke: var(--doux);
+}
+
+.time__value {
+  font-size: 12px;
+  text-anchor: middle;
+  fill: var(--doux);
+  font-variant-numeric: tabular-nums;
+}
+
+.time__value.is-expected {
+  font-weight: 600;
+  fill: var(--texte);
+}
+
+.time__key--expected {
+  --key: var(--energie);
+}
+
+.time__key--actual {
+  --key: var(--gris);
+}
+
+.time__pair.is-empty > * {
+  visibility: hidden;
+}
+
+.time__table {
+  width: 100%;
+  border-collapse: collapse;
+  font-stretch: 97%;
+  font-variant-numeric: tabular-nums;
+}
+
+.time__table th,
+.time__table td {
+  height: 31px;
+  padding: 0 0 0 10px;
+  font-weight: 400;
+  text-align: right;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--trait);
+}
+
+.time__table th:first-child {
+  padding-left: 0;
+  text-align: left;
+}
+
+.time__table .is-main {
+  font-weight: 600;
+}
+
+.time__table td.is-far {
+  color: var(--gris);
+}
+
+.time__table button {
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  text-decoration: underline;
+  text-decoration-color: var(--gris);
+  text-underline-offset: 3px;
+  background: none;
+  border: none;
+  cursor: pointer;
+}
+
+.time__table button:hover {
+  text-decoration-color: var(--texte);
+}
+
+.time__likeness td {
+  font-size: 13px;
+}
+
+.time .figure .segmented {
+  margin-top: 9px;
+}
+
+.time__followed {
+  min-height: 240px;
+}
+
+.time__zero {
+  stroke: var(--gris);
+  stroke-dasharray: 2 3;
+}
+
+/* Barre de temps : toujours visible, en bas de l'écran. */
+.time__bar {
+  position: sticky;
+  bottom: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 116px minmax(0, 1fr) 118px auto;
+  align-items: end;
+  gap: 16px;
+  margin: 14px -26px 0;
+  padding: 8px 26px 12px;
+  background: var(--sol);
+  border-top: 1px solid var(--gris);
+}
+
+.time__bar .choice {
+  text-align: center;
+  font-weight: 600;
+}
+
+.time__bar .choice:disabled {
+  opacity: 0.35;
+  cursor: default;
+  color: var(--texte);
+  background: none;
+  border-color: var(--gris);
+}
+
+.time__bar output {
+  padding-bottom: 6px;
+  font-size: 15px;
+  font-weight: 600;
+  text-align: right;
+}
+
+.time__track {
+  min-width: 0;
+}
+
+.time__strip {
+  display: block;
+  width: 100%;
+  height: 50px;
+}
+
+.time__track input[type="range"] {
+  display: block;
+  height: 20px;
+}
+
+.time__curve {
+  fill: none;
+  stroke: var(--gris);
+  stroke-width: 1.5;
+}
+
+.time__pin {
+  cursor: pointer;
+}
+
+.time__pin line {
+  stroke: var(--trait);
+}
+
+.time__pin text {
+  font-size: 11.5px;
+  text-anchor: middle;
+  fill: var(--doux);
+}
+
+.time__pin:hover text {
+  fill: var(--texte);
+}
+
+.time__cursor {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+@media (max-width: 1130px) {
+  .time__pair,
+  #time-episodes {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }

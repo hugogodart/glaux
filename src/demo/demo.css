@@ -85,11 +85,11 @@ body {
     white-space: nowrap;
   }
 
-  .desk__menu button:nth-child(6) {
+  .desk__menu button:nth-child(7) {
     margin: 0;
   }
 
-  .desk__menu button:nth-child(6)::before {
+  .desk__menu button:nth-child(7)::before {
     display: none;
   }
 
@@ -322,5 +322,34 @@ body {
   .sheet__table th:nth-child(4),
   .sheet__table td:nth-child(4) {
     display: none;
+  }
+
+  .time__bar {
+    grid-template-columns: 1fr auto auto;
+    margin: 14px -16px 0;
+    padding: 6px 16px 10px;
+  }
+
+  .time__track {
+    grid-area: 1 / 1 / 2 / 4;
+  }
+
+  /* Le mois affiché et l'épisode le plus proche. */
+  .time__table th:nth-child(n + 4),
+  .time__table td:nth-child(n + 4) {
+    display: none;
+  }
+
+  .time__map {
+    height: 330px;
+  }
+
+  .time__figures {
+    flex-wrap: wrap;
+  }
+
+  .time__bars {
+    flex: none;
+    height: 230px;
   }
 }

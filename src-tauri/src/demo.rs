@@ -139,6 +139,7 @@ fn build(
         "press": desk.press(complete)?,
         "europe": desk.europe(complete)?,
         "debt": desk.debt(complete)?,
+        "timeline": desk.timeline(complete, today)?,
         "banks": store.banks(desk.banks(complete)?, complete)?,
         "components": desk.components(complete, store.latest_inflation().as_deref())?,
         "outlook": store.outlook(desk.projections(complete, today), today)?,

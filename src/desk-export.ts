@@ -285,6 +285,36 @@ export type EuropeImage = {
   source: string;
 };
 
+/** Carte de l'Union dans un cadre, avec le même cadrage qu'à l'écran. */
+function drawEurope(
+  ctx: CanvasRenderingContext2D,
+  shapes: EuropeImage["shapes"],
+  fill: Map<string, string>,
+  frame: { left: number; top: number; width: number; height: number },
+): void {
+  const scale = Math.min(frame.width / (shapes.w - 40), frame.height / (shapes.h - 40));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(frame.left, frame.top, frame.width, frame.height);
+  ctx.clip();
+  ctx.translate(frame.left, frame.top);
+  ctx.scale(scale, scale);
+  ctx.translate(-40, 0);
+  ctx.strokeStyle = COLORS.sol;
+  ctx.lineWidth = 1;
+  ctx.fillStyle = "#2a2e32";
+  const others = new Path2D(shapes.others);
+  ctx.fill(others);
+  ctx.stroke(others);
+  for (const [code, d] of Object.entries(shapes.eu)) {
+    const path = new Path2D(d);
+    ctx.fillStyle = fill.get(code) ?? COLORS.gris;
+    ctx.fill(path);
+    ctx.stroke(path);
+  }
+  ctx.restore();
+}
+
 export async function renderEuropeImage(image: EuropeImage): Promise<Uint8Array> {
   const [width, height, left, right] = [1200, 800, 48, 1152];
   const { canvas, ctx } = canvasOf(width, height, 2);
@@ -304,27 +334,7 @@ export async function renderEuropeImage(image: EuropeImage): Promise<Uint8Array>
 
   // Carte : même cadrage qu'à l'écran.
   const [mapHeight, mapWidth] = [height - 56 - top, 620];
-  const scale = Math.min(mapWidth / (image.shapes.w - 40), mapHeight / (image.shapes.h - 40));
-  ctx.save();
-  ctx.beginPath();
-  ctx.rect(left, top, mapWidth, mapHeight);
-  ctx.clip();
-  ctx.translate(left, top);
-  ctx.scale(scale, scale);
-  ctx.translate(-40, 0);
-  ctx.strokeStyle = COLORS.sol;
-  ctx.lineWidth = 1;
-  ctx.fillStyle = "#2a2e32";
-  const others = new Path2D(image.shapes.others);
-  ctx.fill(others);
-  ctx.stroke(others);
-  for (const [code, d] of Object.entries(image.shapes.eu)) {
-    const path = new Path2D(d);
-    ctx.fillStyle = image.fill.get(code) ?? COLORS.gris;
-    ctx.fill(path);
-    ctx.stroke(path);
-  }
-  ctx.restore();
+  drawEurope(ctx, image.shapes, image.fill, { left, top, width: mapWidth, height: mapHeight });
 
   // Classement, sur deux colonnes.
   const [x0, column, gap] = [left + mapWidth + 34, 210, 24];
@@ -354,6 +364,167 @@ export async function renderEuropeImage(image: EuropeImage): Promise<Uint8Array>
     ctx.font = `12px ${SANS}`;
     ctx.fillText(key.name, x, y + 26);
   });
+  drawSources(ctx, image.source, left, right, height - 16, 12);
+  return encode(canvas, "png");
+}
+
+// ---------- Remonter le temps ----------
+
+/** Une année : chiffre publié et prévision de la BCE, quand ils existent. */
+export type YearBar = { year: number; actual: number | undefined; expected: number | undefined };
+export type BarBox = { x: number; y: number; width: number; height: number; value: number; expected: boolean };
+
+export type PastImage = {
+  title: string;
+  note: string;
+  shapes: EuropeImage["shapes"];
+  fill: Map<string, string>;
+  mapTitle: string;
+  legend: { name: string; color: string }[];
+  figures: [string, string][];
+  chartTitle: string;
+  bars: YearBar[];
+  layout: (width: number, height: number) => { boxes: BarBox[]; zero: number; column: number };
+  /** Légende : prévu, réel. */
+  keys: [string, string];
+  text: string;
+  source: string;
+};
+
+/** Titre et sous-titre des images « Remonter le temps » ; renvoie la hauteur atteinte. */
+function drawHeading(ctx: CanvasRenderingContext2D, title: string, note: string, left: number, right: number): number {
+  drawBrand(ctx, left, right, 46, 28);
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 25px ${SANS}`;
+  const lines = wrap(ctx, title, right - left, 2);
+  lines.forEach((line, k) => ctx.fillText(line, left, 102 + k * 31));
+  const y = 102 + (lines.length - 1) * 31;
+  ctx.fillStyle = COLORS.doux;
+  ctx.font = `14px ${SANS}`;
+  const notes = wrap(ctx, note, right - left, 2);
+  notes.forEach((line, k) => ctx.fillText(line, left, y + 27 + k * 20));
+  return y + 27 + (notes.length - 1) * 20;
+}
+
+/** Un mois passé : carte à gauche ; à droite, les chiffres du mois, puis prévu et réel. */
+export async function renderPastImage(image: PastImage): Promise<Uint8Array> {
+  const [width, height, left, right] = [1200, 760, 48, 1152];
+  const { canvas, ctx } = canvasOf(width, height, 2);
+  const top = drawHeading(ctx, image.title, image.note, left, right) + 40;
+  const bottom = height - 62;
+
+  const mapWidth = 520;
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 16px ${SANS}`;
+  ctx.fillText(image.mapTitle, left, top);
+  drawEurope(ctx, image.shapes, image.fill, { left, top: top + 16, width: mapWidth, height: bottom - top - 62 });
+  const cell = mapWidth / image.legend.length;
+  image.legend.forEach((key, k) => {
+    ctx.fillStyle = key.color;
+    ctx.fillRect(left + k * cell, bottom - 32, cell, 8);
+    ctx.fillStyle = COLORS.doux;
+    ctx.font = `12px ${SANS}`;
+    ctx.fillText(key.name, left + k * cell, bottom - 8);
+  });
+
+  const x0 = left + mapWidth + 42;
+  const step = (right - x0) / image.figures.length;
+  image.figures.forEach(([name, value], k) => {
+    ctx.fillStyle = COLORS.doux;
+    ctx.font = `12.5px ${SANS}`;
+    ctx.fillText(name, x0 + k * step, top);
+    ctx.fillStyle = COLORS.texte;
+    ctx.font = `600 23px ${SANS}`;
+    ctx.fillText(value, x0 + k * step, top + 28);
+  });
+  const chartTop = top + 76;
+  ctx.font = `600 16px ${SANS}`;
+  ctx.fillText(image.chartTitle, x0, chartTop);
+  ctx.font = `14px ${SANS}`;
+  let key = right;
+  [...image.keys].reverse().forEach((name, k) => {
+    ctx.textAlign = "right";
+    ctx.fillStyle = COLORS.doux;
+    ctx.fillText(name, key, chartTop);
+    key -= ctx.measureText(name).width + 18;
+    ctx.fillStyle = k === 0 ? COLORS.gris : COLORS.energie;
+    ctx.fillRect(key, chartTop - 10, 11, 11);
+    key -= 18;
+  });
+  ctx.textAlign = "center";
+  const plotHeight = bottom - 78 - chartTop;
+  const { boxes, zero, column } = image.layout(right - x0, plotHeight);
+  for (const box of boxes) {
+    const [x, y] = [x0 + box.x, chartTop + 14 + box.y];
+    ctx.fillStyle = box.expected ? COLORS.energie : COLORS.gris;
+    ctx.fillRect(x, y, box.width, box.height);
+    ctx.fillStyle = box.expected ? COLORS.texte : COLORS.doux;
+    ctx.font = `${box.expected ? "600 " : ""}13px ${SANS}`;
+    ctx.fillText(formatNumber(box.value, 1), x + box.width / 2, box.value >= 0 ? y - 5 : y + box.height + 14);
+  }
+  ctx.fillStyle = COLORS.doux;
+  ctx.fillRect(x0, chartTop + 14 + zero, right - x0, 1);
+  ctx.font = `13px ${SANS}`;
+  image.bars.forEach(({ year }, k) => ctx.fillText(String(year), x0 + (k + 0.5) * column, chartTop + 14 + plotHeight + 18));
+  ctx.textAlign = "left";
+  ctx.font = `13px ${SANS}`;
+  wrap(ctx, image.text, right - x0, 3).forEach((line, k) => ctx.fillText(line, x0, bottom - 28 + k * 16));
+  drawSources(ctx, image.source, left, right, height - 16, 12);
+  return encode(canvas, "png");
+}
+
+export type EpisodesImage = {
+  title: string;
+  note: string;
+  head: string[];
+  /** Mesure, mois affiché, puis chaque épisode. */
+  rows: string[][];
+  colors: string[];
+  chartTitle: string;
+  series: ChartSeries[];
+  display: Display;
+  labels: { index: number; text: string }[];
+  text: string;
+  limits: string;
+  source: string;
+};
+
+/** « Quand a-t-on déjà vu ça ? » : tableau des épisodes et ce qui a suivi. */
+export async function renderEpisodesImage(image: EpisodesImage): Promise<Uint8Array> {
+  const [width, height, left, right] = [1200, 720, 48, 1152];
+  const { canvas, ctx } = canvasOf(width, height, 2);
+  const top = drawHeading(ctx, image.title, image.note, left, right) + 46;
+  const bottom = height - 62;
+  const ends = [282, 382, 482, 582];
+  const step = (bottom - top - 10) / image.rows.length;
+  [image.head, ...image.rows].forEach((cells, i) => {
+    const y = i === 0 ? top : top + 12 + (i - 0.5) * step + 5;
+    cells.forEach((cell, k) => {
+      const x = k === 0 ? left : left + ends[k - 1];
+      ctx.textAlign = k === 0 ? "left" : "right";
+      ctx.fillStyle = i === 0 || k < 2 ? COLORS.texte : COLORS.doux;
+      ctx.font = `${i === 0 || k === 1 ? "600 " : ""}${i === 0 ? 14 : 15}px ${SANS}`;
+      ctx.fillText(cell, x, y);
+      if (i > 0 || k === 0) return;
+      ctx.fillStyle = k === 1 ? COLORS.accent : image.colors[k - 2];
+      ctx.fillRect(x - ctx.measureText(cell).width, y + 6, ctx.measureText(cell).width, 3);
+    });
+    ctx.fillStyle = COLORS.trait;
+    ctx.fillRect(left, top + 12 + i * step, ends[ends.length - 1], 1);
+  });
+
+  const x0 = left + 632;
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 16px ${SANS}`;
+  ctx.fillText(image.chartTitle, x0, top);
+  const frame = { left: x0, top: top + 22, width: right - x0 - 20, height: bottom - top - 150 };
+  drawChartOnCanvas(ctx, image.series, image.display, 36, frame, `13px ${SANS}`, { line: 3, dot: 5, labelGap: 22 }, image.labels);
+  ctx.fillStyle = COLORS.doux;
+  ctx.font = `14px ${SANS}`;
+  ctx.textAlign = "left";
+  wrap(ctx, `${image.text} ${image.limits}`, right - x0, 4).forEach((line, k) => ctx.fillText(line, x0, bottom - 74 + k * 19));
   drawSources(ctx, image.source, left, right, height - 16, 12);
   return encode(canvas, "png");
 }

@@ -278,7 +278,9 @@ export function renderDetailChart(
   // Marge à gauche pour les valeurs des graduations : la courbe ne les recouvre jamais.
   const gutter = maxTextWidth(tickTexts, DETAIL_LABEL_FONT);
   // Étiquettes imposées (ex. « 30A ») centrées sous le dernier point : un peu plus de marge à droite.
-  const right = axisLabels ? 14 : DETAIL_PAD.right;
+  const right = axisLabels
+    ? Math.max(14, maxTextWidth(axisLabels.slice(-1).map((label) => label.text), DETAIL_LABEL_FONT) / 2 + 2)
+    : DETAIL_PAD.right;
   const box: Box = {
     left: DETAIL_PAD.left + gutter + DETAIL_LABEL_GAP,
     top: DETAIL_PAD.top,

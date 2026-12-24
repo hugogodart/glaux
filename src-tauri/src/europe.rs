@@ -16,7 +16,9 @@ const EU: [&str; 27] = [
 ];
 
 /// Indicateur, jeu et filtres, début (trimestre ou mois).
-const INDICATORS: [(&str, &str, &str); 5] = [
+pub type Indicator = (&'static str, &'static str, &'static str);
+
+const INDICATORS: [Indicator; 5] = [
     ("hicp", "prc_hicp_minr?unit=RCH_A&coicop18=TOTAL", "2016-01"),
     (
         "unemployment",
@@ -51,12 +53,21 @@ pub type Europe = BTreeMap<String, BTreeMap<String, Vec<Point>>>;
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
 pub struct Point(pub String, pub f64);
 
-/// Télécharge les 5 indicateurs ; un échec garde les anciennes données de l'indicateur (`known`).
 pub fn fetch(agent: &ureq::Agent, known: Option<&Europe>) -> Result<Europe, String> {
+    fetch_all(agent, &INDICATORS, known)
+}
+
+/// Télécharge des indicateurs pour les 27 pays ; un échec garde les anciennes données de
+/// l'indicateur (`known`).
+pub fn fetch_all(
+    agent: &ureq::Agent,
+    indicators: &[Indicator],
+    known: Option<&Europe>,
+) -> Result<Europe, String> {
     let geos: String = EU.iter().map(|code| format!("&geo={code}")).collect();
     let mut europe = Europe::new();
     let mut failure = None;
-    for (id, query, start) in INDICATORS {
+    for &(id, query, start) in indicators {
         let query = format!("{query}{geos}&sinceTimePeriod={start}");
         match eurostat::fetch_by(agent, &query, "geo").and_then(arrange) {
             Ok(countries) => {
@@ -73,7 +84,7 @@ pub fn fetch(agent: &ureq::Agent, known: Option<&Europe>) -> Result<Europe, Stri
     match failure {
         Some(e) if europe.is_empty() => Err(e),
         Some(e) => {
-            eprintln!("Carte d'Europe incomplète ({e})");
+            eprintln!("Pays de l'Union : données incomplètes ({e})");
             Ok(europe)
         }
         None => Ok(europe),

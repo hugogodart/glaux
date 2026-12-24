@@ -431,6 +431,7 @@ pub fn export_name(id: &str) -> Option<&'static str> {
             "simulator",
             "banks",
             "debt",
+            "time",
         ])
         .find(|known| *known == id)
 }

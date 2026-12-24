@@ -190,7 +190,7 @@ Rubrique « États-Unis », masquée par défaut (« Indicateurs affichés » po
 
 Vraie fenêtre (Dock et ⌘⇥ sur Mac tant qu'elle est ouverte), créée à la demande et détruite à la fermeture. Ouverture :
 icône en damier du panneau, ⌘D / Ctrl+D, ou menu de l'icône. Page `desk.html`, code `src/desk.ts`, styles
-`src/desk.css`, exports `src/desk-export.ts`. Un écran à la fois, choisi à gauche ou par ⌘1 à ⌘9 puis ⌘0 (`TABS` dans
+`src/desk.css`, exports `src/desk-export.ts`. Un écran à la fois, choisi à gauche ou par ⌘1 à ⌘9, ⌘0, et ⌘T pour remonter le temps (`TABS`, `NUMBERED` dans
 desk.ts) ; taille de la fenêtre dans prefs.json (`deskSize`).
 
 **Style (v2.0)** : interface en noir, blanc et gris, couleur réservée aux données ; version sombre ou claire
@@ -227,7 +227,12 @@ plus. Contours : `src/europe-shapes.json`, tirés de Natural Earth (domaine publ
 **Simulateur d'inflation** (`get_components`, `components.rs`, `src/inflation.ts`, `src/desk-simulator.ts`) : la formule et ses
 contrôles sont décrits en tête de `src/inflation.ts`.
 
-Ces six jeux de données ont chacun leur fichier (`press`, `banks`, `debt`, `europe`, `components` et `projections.json`), à
+**Remonter le temps** (`get_timeline`, `timeline.rs`, `src/timeline.ts`, `src/desk-time.ts`) : 6 requêtes à Eurostat (27 pays
+depuis 2000, taux à 10 ans de la zone euro depuis 1999), deux fois par jour au plus. Les autres séries viennent de `get_history`.
+Prévisions passées de la BCE : `src/past-projections.json` (décembre 2000 à décembre 2026, en dixièmes de point) ; les éditions
+suivantes sont demandées à la BCE par `timeline.rs`. Méthode des épisodes proches en tête de `src/timeline.ts`.
+
+Ces sept jeux de données ont chacun leur fichier (`press`, `banks`, `debt`, `europe`, `components`, `timeline` et `projections.json`), à
 part du cache principal (`desk_data.rs`) : rien n'est demandé tant que l'écran n'est pas ouvert.
 
 **Tableau de conjoncture** (`get_map`, `conjuncture.rs`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.

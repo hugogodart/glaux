@@ -3,7 +3,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-import type { Article, BanksView, ComponentsView, DebtArea, Dated, EuropeView, OutlookView } from "./types";
+import type { Article, BanksView, ComponentsView, DebtArea, Dated, EuropeView, OutlookView, TimelineView } from "./types";
 
 /** Entre deux demandes d'une même donnée : changer d'écran ne redemande rien. */
 const QUIET_MS = 60_000;
@@ -45,5 +45,6 @@ export const press = new Source<Dated<Article[]>>("get_press");
 export const europe = new Source<Dated<EuropeView>>("get_europe");
 export const components = new Source<Dated<ComponentsView>>("get_components");
 export const debt = new Source<Dated<DebtArea[]>>("get_debt");
+export const timeline = new Source<Dated<TimelineView>>("get_timeline");
 export const banks = new Source<BanksView>("get_banks");
 export const outlook = new Source<OutlookView>("get_outlook");

@@ -47,6 +47,50 @@
       <!-- Zone euro ou un pays : le même choix pour le tableau de conjoncture et la fiche. -->
       <nav class="desk__countries" id="desk-countries"></nav>
 
+      <!-- Remonter le temps (src/desk-time.ts). -->
+      <div class="page" id="view-time" role="region" hidden>
+        <p class="desk__empty" id="time-empty"></p>
+        <div class="time" id="time-content" hidden>
+          <div class="segmented" role="group" id="time-views"></div>
+          <div class="time__pair" id="time-episodes">
+            <div>
+              <table class="time__table" id="time-table"></table>
+              <p class="soft hint" id="time-table-key"></p>
+            </div>
+            <section class="figure">
+              <div class="head"><h2 id="time-followed-title"></h2><span class="readout" id="time-followed-readout"></span></div>
+              <div class="segmented" role="group" id="time-followed-choice"></div>
+              <div class="figure__plot time__followed" id="time-followed"></div>
+              <div class="legend" id="time-followed-legend"></div>
+              <p class="soft hint" id="time-followed-note"></p>
+            </section>
+          </div>
+          <div class="time__pair" id="time-travel" hidden>
+            <section>
+              <div class="segmented" role="group" id="time-indicators"></div>
+              <svg class="europe__map time__map" id="time-map" role="img"></svg>
+              <div class="europe__legend" id="time-legend"></div>
+            </section>
+            <section class="time__right">
+              <div class="time__figures" id="time-figures"></div>
+              <div class="head"><h2 id="time-forecast-title"></h2><div class="legend" id="time-forecast-legend"></div></div>
+              <div class="segmented" role="group" id="time-forecast-choice"></div>
+              <div class="time__bars" id="time-forecast"></div>
+              <p class="soft hint" id="time-forecast-note"></p>
+            </section>
+          </div>
+        </div>
+        <div class="time__bar" id="time-bar" hidden>
+          <button type="button" class="choice" id="time-play"></button>
+          <div class="time__track">
+            <svg class="time__strip" id="time-strip"></svg>
+            <input type="range" id="time-date" step="1" />
+          </div>
+          <output id="time-when"></output>
+          <button type="button" class="choice" id="time-now"></button>
+        </div>
+      </div>
+
       <!-- Aujourd'hui (src/desk-today.ts). -->
       <div class="page" id="view-today" role="region" hidden>
         <p class="desk__empty" id="today-empty"></p>

@@ -33,6 +33,7 @@ mod press;
 mod projections;
 mod store;
 mod taylor;
+mod timeline;
 mod today;
 mod updates;
 mod usa;
@@ -553,6 +554,19 @@ async fn get_debt(
     refresh: bool,
 ) -> Result<Option<desk_data::Dated<Vec<debt::Area>>>, String> {
     in_background(app, move |app| app.state::<DeskData>().debt(refresh)).await
+}
+
+/// 25 ans d'histoire par pays, pour la machine à remonter le temps.
+#[tauri::command]
+async fn get_timeline(
+    app: AppHandle,
+    refresh: bool,
+) -> Result<Option<desk_data::Dated<timeline::Timeline>>, String> {
+    in_background(app, move |app| {
+        let today = chrono::Local::now().date_naive();
+        app.state::<DeskData>().timeline(refresh, today)
+    })
+    .await
 }
 
 /// Taux des banques centrales et réaction du marché aux décisions de la BCE. BRI injoignable : la
@@ -1311,6 +1325,7 @@ fn main() {
             get_europe,
             get_banks,
             get_debt,
+            get_timeline,
             get_components,
             get_outlook,
             open_article,

@@ -3,7 +3,7 @@
 // - carte de conjoncture (13 mois, couleur selon le rang sur 10 ans), courbe de la ligne
 //   choisie, prochains rendez-vous et « Quoi de neuf » ;
 // - fiche pays : l'essentiel en phrases, tableau comparé, quatre courbes ; PDF A4.
-// Les autres écrans ont chacun leur fichier : desk-today, desk-press, desk-calendar, desk-banks,
+// Les autres écrans ont chacun leur fichier : desk-today, desk-time, desk-press, desk-calendar, desk-banks,
 // desk-europe, desk-simulator, desk-taylor, desk-debt, desk-journal, desk-sources.
 // Rust calcule (conjuncture.rs) ; ici, seulement de l'affichage.
 
@@ -21,9 +21,10 @@ import { setHeading, showScreen } from "./desk-heading";
 import { journalPng, loadJournal, setupJournal } from "./desk-journal";
 import { loadPress, setupPress } from "./desk-press";
 import { loadSimulator, resizeSimulator, setupSimulator, simulatorPng } from "./desk-simulator";
-import { banks, components, debt, europe, outlook, press } from "./desk-source";
+import { banks, components, debt, europe, outlook, press, timeline } from "./desk-source";
 import { loadSources } from "./desk-sources";
 import { loadTaylor, renderTaylorChart, setupTaylor, taylorPng } from "./desk-taylor";
+import { loadTime, resizeTime, setupTime, timePng } from "./desk-time";
 import { loadToday, refreshTodayPress, resizeToday, setupToday } from "./desk-today";
 import { copyPng, savePng } from "./export";
 import {
@@ -58,11 +59,13 @@ import { setTheme, setupTheme, theme, type Theme } from "./theme";
 import { setupTooltips } from "./tooltip";
 import type { DashboardView, MapCell, MapRow, MapView, News, Observation, SheetRow, SheetView } from "./types";
 
-/** Écrans, dans l'ordre du menu et des raccourcis (⌘1 à ⌘9, puis ⌘0 ; les deux derniers n'en ont pas). */
-const TABS = ["today", "press", "calendar", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal", "sources"] as const;
+/** Écrans, dans l'ordre du menu. */
+const TABS = ["today", "time", "press", "calendar", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal", "sources"] as const;
 type Tab = (typeof TABS)[number];
+/** Raccourcis : ⌘T pour remonter le temps ; les autres, ⌘1 à ⌘9 puis ⌘0 (les deux derniers n'en ont pas). */
+const NUMBERED: Tab[] = TABS.filter((name) => name !== "time");
 /** Écrans qui s'exportent en image (la fiche : en PDF). */
-const EXPORTED: Tab[] = ["banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal"];
+const EXPORTED: Tab[] = ["time", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal"];
 
 // ---------- État ----------
 
@@ -839,8 +842,8 @@ async function runExport(action: "copy" | "save"): Promise<void> {
       const png = await renderMapImage(image);
       if (action === "copy") await copyPng(png);
       else await savePng(png, "map", "landscape");
-    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks" || tab === "debt") {
-      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng, debt: debtPng }[tab];
+    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks" || tab === "debt" || tab === "time") {
+      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng, debt: debtPng, time: timePng }[tab];
       const png = await draw();
       if (!png) throw new Error(tab === "journal" ? strings.journalEmpty : strings.mapEmpty);
       if (action === "copy") await copyPng(png);
@@ -918,11 +921,12 @@ function renderStatus(view: DashboardView): void {
 function renderTexts(): void {
   const strings = t();
   $("desk-menu")?.replaceChildren(
-    ...TABS.map((name, k) => {
+    ...TABS.map((name) => {
+      const k = NUMBERED.indexOf(name);
       const button = el("button", "", td().screens[name]);
       button.type = "button";
       button.dataset.tab = name;
-      if (k < 10) button.setAttribute("data-tooltip", keys(String((k + 1) % 10)));
+      if (k < 10) button.setAttribute("data-tooltip", keys(k < 0 ? "T" : String((k + 1) % 10)));
       return button;
     }),
   );
@@ -981,6 +985,7 @@ function refreshView(): void {
   showTab();
   const loaders: Record<Tab, () => unknown> = {
     today: loadToday,
+    time: loadTime,
     press: loadPress,
     calendar: loadCalendar,
     banks: loadBanks,
@@ -1027,7 +1032,7 @@ function render(view: DashboardView): void {
 
 function refreshNow(): void {
   // Actualités et données de l'écran affiché : Rust ne redemande que ce qui a vieilli.
-  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe], simulator: [components], debt: [debt] };
+  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe], simulator: [components], debt: [debt], time: [timeline] };
   for (const source of own[tab as keyof typeof own] ?? []) void source.load(() => undefined, true).then(refreshView);
   invoke("refresh_now").catch((err) => console.error("Actualisation impossible :", err));
 }
@@ -1097,10 +1102,11 @@ function listenToUser(): void {
       r: refreshNow, // et pas de rechargement de la page
       c: () => void runExport("copy"),
       e: () => void runExport("save"),
+      t: () => openTab("time"),
     };
     // Rang de la touche plutôt que son caractère : « & » pour le 1 d'un clavier français.
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
-    const screen = digit === undefined ? undefined : TABS[(Number(digit) + 9) % 10];
+    const screen = digit === undefined ? undefined : NUMBERED[(Number(digit) + 9) % 10];
     const action = screen ? () => openTab(screen) : actions[key];
     if (!action) return;
     event.preventDefault();
@@ -1114,6 +1120,7 @@ function listenToUser(): void {
     timer = window.setTimeout(() => {
       const resize: Partial<Record<Tab, () => unknown>> = {
         today: resizeToday,
+        time: resizeTime,
         calendar: resizeCalendar,
         banks: resizeBanks,
         europe: resizeEurope,
@@ -1162,6 +1169,7 @@ async function start(): Promise<void> {
   setupTaylor();
   setupToday(rowDisplay, () => dashboard, openTab);
   setupPress();
+  setupTime();
   setupCalendar(() => dashboard);
   setupBanks();
   setupDebt();

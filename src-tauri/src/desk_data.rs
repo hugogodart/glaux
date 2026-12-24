@@ -1,6 +1,6 @@
 // Données propres à la fenêtre (v2.0), chacune dans son fichier, à part du cache principal :
 // actualités, carte d'Europe, composantes de l'inflation, projections trimestrielles de la BCE,
-// taux des banques centrales, dette publique.
+// taux des banques centrales, dette publique, 25 ans d'histoire par pays.
 // Rien n'est demandé tant que l'écran concerné n'est pas ouvert. Hors ligne, ou si une source ne
 // répond pas, les dernières données reçues restent affichées, avec leur date.
 
@@ -19,6 +19,7 @@ use crate::europe::{self, Europe};
 use crate::press::{self, Article};
 use crate::projections::{self, Edition};
 use crate::store::write_json;
+use crate::timeline::{self, Timeline};
 
 const PRESS_MAX_AGE: i64 = 30 * 60;
 const EUROPE_MAX_AGE: i64 = 12 * 3600;
@@ -26,6 +27,7 @@ const COMPONENTS_MAX_AGE: i64 = 3 * 3600;
 const PROJECTIONS_MAX_AGE: i64 = 3 * 3600;
 const BANKS_MAX_AGE: i64 = 12 * 3600;
 const DEBT_MAX_AGE: i64 = 24 * 3600;
+const TIMELINE_MAX_AGE: i64 = 12 * 3600;
 
 /// Données et date de leur réception (secondes Unix).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -44,6 +46,7 @@ pub struct DeskData {
     projections: Mutex<()>,
     banks: Mutex<()>,
     debt: Mutex<()>,
+    timeline: Mutex<()>,
 }
 
 impl DeskData {
@@ -57,6 +60,7 @@ impl DeskData {
             projections: Mutex::new(()),
             banks: Mutex::new(()),
             debt: Mutex::new(()),
+            timeline: Mutex::new(()),
         }
     }
 
@@ -134,6 +138,17 @@ impl DeskData {
     pub fn debt(&self, refresh: bool) -> Result<Option<Dated<Vec<Area>>>, String> {
         let file = (&self.debt, "debt.json", DEBT_MAX_AGE);
         self.load(file, refresh, |_| debt::fetch(&self.agent))
+    }
+
+    pub fn timeline(
+        &self,
+        refresh: bool,
+        today: NaiveDate,
+    ) -> Result<Option<Dated<Timeline>>, String> {
+        let file = (&self.timeline, "timeline.json", TIMELINE_MAX_AGE);
+        self.load(file, refresh, |known| {
+            timeline::fetch(&self.agent, known, today)
+        })
     }
 
     /// `latest` : dernier mois d'inflation connu (« 2026-12 ») ; plus récent que les composantes

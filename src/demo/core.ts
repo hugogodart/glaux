@@ -17,6 +17,7 @@ import type {
   OutlookView,
   SheetView,
   TaylorView,
+  TimelineView,
   TodayView,
 } from "../types";
 import { emitDashboard } from "./event";
@@ -38,6 +39,7 @@ type DemoData = {
   europe?: Dated<EuropeView> | null;
   banks?: BanksView | null;
   debt?: Dated<DebtArea[]> | null;
+  timeline?: Dated<TimelineView> | null;
   components?: Dated<ComponentsView> | null;
   outlook?: OutlookView;
   /** Série mensuelle : tout l'historique ; série quotidienne : une liste par période. */
@@ -129,6 +131,8 @@ async function answer(command: string, args: Args, body: Uint8Array | null, head
       return demo.europe ?? null;
     case "get_debt":
       return demo.debt ?? null;
+    case "get_timeline":
+      return demo.timeline ?? null;
     case "get_banks":
       return demo.banks ?? null;
     case "get_components":

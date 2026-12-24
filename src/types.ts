@@ -241,6 +241,15 @@ export type DebtArea = {
   maturity: number;
 };
 
+/** Valeurs qui se suivent, par mois ou par trimestre, à partir de `from` (src-tauri/src/timeline.rs). */
+export type TimelineLine = { from: string; values: (number | null)[] };
+
+export type TimelineView = {
+  countries: Record<string, Record<string, TimelineLine>>;
+  euro_yield: TimelineLine;
+  editions: { edition: string; values: Record<"hicp" | "gdp" | "unemployment", Record<string, number>> }[];
+};
+
 /** Indices et poids des composantes de l'inflation (src-tauri/src/components.rs). */
 export type ComponentsView = { indices: Record<string, Observation[]>; weights: Record<string, Observation[]> };
 
