@@ -13,6 +13,7 @@ const fr = {
     map: "Tableau de conjoncture",
     sheet: "Fiches pays",
     taylor: "Règle de Taylor",
+    debt: "Dette publique",
     journal: "Mes prévisions",
     sources: "Sources et contrôles",
   } as Record<string, string>,
@@ -116,6 +117,48 @@ const fr = {
   method:
     "La BCE prévoit une moyenne par trimestre. L'attendu d'un mois est ce qu'il faut pour la tenir, une fois retirés les mois déjà publiés, avec la dernière édition des projections parue avant le chiffre. Ce calcul est celui de Glaux ; un écart de 0,1 point peut venir des arrondis.",
   edition: (date: string) => `Dernière édition : ${date}`,
+
+  // Dette publique
+  euroArea: "Zone euro",
+  debtRising: (name: string, level: string, value: number, gap: string) =>
+    `${name} : la dette atteint ${level} du PIB. Il manque ${gap} ${value < 2 ? "point" : "points"} de PIB par an pour la stabiliser.`,
+  debtFalling: (name: string, level: string, value: number, gap: string) =>
+    `${name} : la dette est à ${level} du PIB. Le solde primaire dépasse de ${gap} ${value < 2 ? "point" : "points"} ce qu'il faut pour la stabiliser.`,
+  debtStable: (name: string, level: string) => `${name} : la dette est à ${level} du PIB, à peu près stable au rythme actuel.`,
+  debtSub: (rate: string, growth: string, gap: number) =>
+    gap > 0.05
+      ? `Le taux payé sur la dette (${rate}) dépasse la croissance en valeur (${growth}). Même avec un budget équilibré hors intérêts, la dette monterait.`
+      : gap < -0.05
+        ? `La croissance en valeur (${growth}) dépasse le taux payé sur la dette (${rate}), ce qui allège la dette.`
+        : `Le taux payé sur la dette et la croissance en valeur sont au même niveau (${rate}).`,
+  debtHead: [
+    ["Pays", ""],
+    ["Dette", "Dette publique, en % du PIB"],
+    ["Sur 1 an", "Variation de la dette, en points de PIB"],
+    ["Solde", "Solde public des 4 derniers trimestres, en % du PIB"],
+    ["Taux payé", "Intérêts des 4 derniers trimestres, rapportés à la dette un an plus tôt"],
+    ["Croissance", "Croissance du PIB en valeur, inflation comprise, sur 4 trimestres"],
+    ["Primaire", "Solde primaire : solde public sans les intérêts, en % du PIB"],
+    ["Manque", "Points de PIB qui manquent au solde primaire pour stabiliser la dette ; négatif : la dette baisse"],
+  ] as [string, string][],
+  debtNote: (period: string) => `Chiffres au ${period}. Clique sur un pays pour voir ses courbes.`,
+  debtRates: (name: string) => `Taux payé et croissance, ${name}`,
+  rateKey: "Taux payé sur la dette",
+  growthKey: "Croissance en valeur",
+  debtPath: (name: string) => `Dette dans 10 ans, ${name}`,
+  projected: "projection",
+  debtLevers: { growth: "Croissance", market: "Taux d'emprunt", primary: "Solde primaire" } as Record<string, string>,
+  debtGrowthHint: (now: string, average: string) => `Inflation comprise. 4 derniers trimestres : ${now} ; moyenne sur 10 ans : ${average}`,
+  debtMarketHint: (rate: string, month: string, years: string) =>
+    `Taux des nouveaux emprunts à plus d'un an. Moyenne sur 12 mois en ${month} : ${rate}. Durée moyenne de la dette : ${years} ans`,
+  debtPrimaryHint: (now: string) => `Solde public sans les intérêts, atteint en 5 ans. Aujourd'hui : ${now}`,
+  debtPresets: { recent: "Comme les 12 derniers mois", average: "Croissance moyenne sur 10 ans", shock: "Taux + 2 points", stable: "Stabiliser la dette" } as Record<string, string>,
+  debtThen: (year: number, now: string) => `du PIB : la dette en ${year}, contre ${now} aujourd'hui`,
+  interestThen: (year: number, now: string) => `du PIB : les intérêts en ${year}, contre ${now} aujourd'hui`,
+  stableThen: (now: string) => `% du PIB : le solde primaire qui stabiliserait la dette, contre ${now} aujourd'hui`,
+  debtLimits:
+    "Un calcul, pas une prévision : trois réglages, tenus pendant 10 ans. Un effort budgétaire freinerait aussi la croissance, ce qui n'est pas compté.",
+  debtSource: "Sources : Eurostat, BCE ; calculs Glaux",
 
   // Banques centrales
   banks: {
@@ -277,6 +320,7 @@ const en: Texts = {
     map: "Heatmap",
     sheet: "Country sheets",
     taylor: "Taylor rule",
+    debt: "Public debt",
     journal: "My forecasts",
     sources: "Sources and checks",
   },
@@ -370,6 +414,43 @@ const en: Texts = {
   method:
     "The ECB projects quarterly averages. A month's expected figure is what it takes to reach that average once published months are taken out, using the last projections released before the figure. This is Glaux's own calculation; a 0.1-point gap can come from rounding.",
   edition: (date) => `Latest edition: ${date}`,
+
+  euroArea: "Euro area",
+  debtRising: (name, level, _value, gap) => `${name}: debt has reached ${level} of GDP. It would take ${gap} more points of GDP a year to stabilise it.`,
+  debtFalling: (name, level, _value, gap) => `${name}: debt stands at ${level} of GDP. The primary balance is ${gap} points above what it takes to stabilise it.`,
+  debtStable: (name, level) => `${name}: debt stands at ${level} of GDP, roughly stable at the current pace.`,
+  debtSub: (rate, growth, gap) =>
+    gap > 0.05
+      ? `The rate paid on debt (${rate}) is above nominal growth (${growth}). Even with a balanced budget before interest, debt would rise.`
+      : gap < -0.05
+        ? `Nominal growth (${growth}) is above the rate paid on debt (${rate}), which eases the debt burden.`
+        : `The rate paid on debt and nominal growth are at the same level (${rate}).`,
+  debtHead: [
+    ["Country", ""],
+    ["Debt", "Public debt, as a % of GDP"],
+    ["1 year", "Change in debt, in points of GDP"],
+    ["Balance", "Public balance over the last 4 quarters, as a % of GDP"],
+    ["Rate paid", "Interest over the last 4 quarters, relative to debt a year earlier"],
+    ["Growth", "Nominal GDP growth, inflation included, over 4 quarters"],
+    ["Primary", "Primary balance: public balance before interest, as a % of GDP"],
+    ["Missing", "Points of GDP missing from the primary balance to stabilise debt; negative: debt falls"],
+  ],
+  debtNote: (period) => `Figures as of ${period}. Click a country to see its charts.`,
+  debtRates: (name) => `Rate paid and growth, ${name}`,
+  rateKey: "Rate paid on debt",
+  growthKey: "Nominal growth",
+  debtPath: (name) => `Debt in 10 years, ${name}`,
+  projected: "projection",
+  debtLevers: { growth: "Growth", market: "Borrowing rate", primary: "Primary balance" },
+  debtGrowthHint: (now, average) => `Inflation included. Last 4 quarters: ${now}; 10-year average: ${average}`,
+  debtMarketHint: (rate, month, years) => `Rate on new borrowing over one year. 12-month average in ${month}: ${rate}. Average maturity of debt: ${years} years`,
+  debtPrimaryHint: (now) => `Public balance before interest, reached in 5 years. Today: ${now}`,
+  debtPresets: { recent: "Same as the last 12 months", average: "10-year average growth", shock: "Rates + 2 points", stable: "Stabilise debt" },
+  debtThen: (year, now) => `of GDP: debt in ${year}, against ${now} today`,
+  interestThen: (year, now) => `of GDP: interest in ${year}, against ${now} today`,
+  stableThen: (now) => `% of GDP: the primary balance that would stabilise debt, against ${now} today`,
+  debtLimits: "A calculation, not a forecast: three settings, held for 10 years. Fiscal tightening would also slow growth, which is not counted.",
+  debtSource: "Sources: Eurostat, ECB; Glaux calculations",
 
   banks: {
     XM: "ECB", US: "Fed (United States)", GB: "United Kingdom", JP: "Japan", CH: "Switzerland", CA: "Canada", AU: "Australia",

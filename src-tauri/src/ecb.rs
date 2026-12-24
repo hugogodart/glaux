@@ -426,7 +426,7 @@ fn parse_rows(body: &str) -> Result<Vec<(String, Observation)>, String> {
 
 /// Télécharge une URL de l'API et renvoie le CSV reçu.
 /// `Ok(None)` : la BCE répond qu'il n'y a aucune donnée (HTTP 404).
-fn get_csv(agent: &ureq::Agent, url: &str) -> Result<Option<String>, String> {
+pub(crate) fn get_csv(agent: &ureq::Agent, url: &str) -> Result<Option<String>, String> {
     let mut response = agent
         .get(url)
         .call()

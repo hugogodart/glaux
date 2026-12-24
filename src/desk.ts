@@ -4,7 +4,7 @@
 //   choisie, prochains rendez-vous et « Quoi de neuf » ;
 // - fiche pays : l'essentiel en phrases, tableau comparé, quatre courbes ; PDF A4.
 // Les autres écrans ont chacun leur fichier : desk-today, desk-press, desk-calendar, desk-banks,
-// desk-europe, desk-simulator, desk-taylor, desk-journal, desk-sources.
+// desk-europe, desk-simulator, desk-taylor, desk-debt, desk-journal, desk-sources.
 // Rust calcule (conjuncture.rs) ; ici, seulement de l'affichage.
 
 import { invoke } from "@tauri-apps/api/core";
@@ -12,6 +12,7 @@ import { listen } from "@tauri-apps/api/event";
 
 import { formatCountdown, formatEventDate, upcomingEvents } from "./agenda";
 import { COLORS, renderDetailChart, type ChartSeries } from "./chart";
+import { debtPng, loadDebt, resizeDebt, setupDebt } from "./desk-debt";
 import { banksPng, loadBanks, resizeBanks, setupBanks } from "./desk-banks";
 import { loadCalendar, resizeCalendar, setupCalendar } from "./desk-calendar";
 import { europePng, loadEurope, resizeEurope, setupEurope } from "./desk-europe";
@@ -20,7 +21,7 @@ import { setHeading, showScreen } from "./desk-heading";
 import { journalPng, loadJournal, setupJournal } from "./desk-journal";
 import { loadPress, setupPress } from "./desk-press";
 import { loadSimulator, resizeSimulator, setupSimulator, simulatorPng } from "./desk-simulator";
-import { banks, components, europe, outlook, press } from "./desk-source";
+import { banks, components, debt, europe, outlook, press } from "./desk-source";
 import { loadSources } from "./desk-sources";
 import { loadTaylor, renderTaylorChart, setupTaylor, taylorPng } from "./desk-taylor";
 import { loadToday, refreshTodayPress, resizeToday, setupToday } from "./desk-today";
@@ -57,11 +58,11 @@ import { setTheme, setupTheme, theme, type Theme } from "./theme";
 import { setupTooltips } from "./tooltip";
 import type { DashboardView, MapCell, MapRow, MapView, News, Observation, SheetRow, SheetView } from "./types";
 
-/** Écrans, dans l'ordre du menu et des raccourcis (⌘1 à ⌘9, puis ⌘0 ; le dernier n'en a pas). */
-const TABS = ["today", "press", "calendar", "banks", "europe", "simulator", "map", "sheet", "taylor", "journal", "sources"] as const;
+/** Écrans, dans l'ordre du menu et des raccourcis (⌘1 à ⌘9, puis ⌘0 ; les deux derniers n'en ont pas). */
+const TABS = ["today", "press", "calendar", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal", "sources"] as const;
 type Tab = (typeof TABS)[number];
 /** Écrans qui s'exportent en image (la fiche : en PDF). */
-const EXPORTED: Tab[] = ["banks", "europe", "simulator", "map", "sheet", "taylor", "journal"];
+const EXPORTED: Tab[] = ["banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal"];
 
 // ---------- État ----------
 
@@ -838,8 +839,8 @@ async function runExport(action: "copy" | "save"): Promise<void> {
       const png = await renderMapImage(image);
       if (action === "copy") await copyPng(png);
       else await savePng(png, "map", "landscape");
-    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks") {
-      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng }[tab];
+    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks" || tab === "debt") {
+      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng, debt: debtPng }[tab];
       const png = await draw();
       if (!png) throw new Error(tab === "journal" ? strings.journalEmpty : strings.mapEmpty);
       if (action === "copy") await copyPng(png);
@@ -988,6 +989,7 @@ function refreshView(): void {
     map: loadMap,
     sheet: loadSheet,
     taylor: loadTaylor,
+    debt: loadDebt,
     journal: loadJournal,
     sources: loadSources,
   };
@@ -1025,7 +1027,7 @@ function render(view: DashboardView): void {
 
 function refreshNow(): void {
   // Actualités et données de l'écran affiché : Rust ne redemande que ce qui a vieilli.
-  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe], simulator: [components] };
+  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe], simulator: [components], debt: [debt] };
   for (const source of own[tab as keyof typeof own] ?? []) void source.load(() => undefined, true).then(refreshView);
   invoke("refresh_now").catch((err) => console.error("Actualisation impossible :", err));
 }
@@ -1116,6 +1118,7 @@ function listenToUser(): void {
         banks: resizeBanks,
         europe: resizeEurope,
         simulator: resizeSimulator,
+        debt: resizeDebt,
         map: renderFocus,
         sheet: renderSheetCharts,
         taylor: renderTaylorChart,
@@ -1161,6 +1164,7 @@ async function start(): Promise<void> {
   setupPress();
   setupCalendar(() => dashboard);
   setupBanks();
+  setupDebt();
   setupEurope();
   setupSimulator(() => dashboard);
   listenToUser();

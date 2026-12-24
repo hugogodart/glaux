@@ -229,6 +229,18 @@ export type BanksView = {
   reactions: { items: Reaction[]; decision: Moves; ordinary: Moves };
 };
 
+/** Dette publique, par trimestre (src-tauri/src/debt.rs). */
+export type DebtQuarter = { period: string; debt: number; balance: number; interest: number; rate: number; growth: number };
+
+export type DebtArea = {
+  code: string;
+  quarters: DebtQuarter[];
+  growth10: number | null;
+  issuance: number;
+  issuance_month: string;
+  maturity: number;
+};
+
 /** Indices et poids des composantes de l'inflation (src-tauri/src/components.rs). */
 export type ComponentsView = { indices: Record<string, Observation[]>; weights: Record<string, Observation[]> };
 

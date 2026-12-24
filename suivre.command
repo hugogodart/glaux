@@ -10,7 +10,7 @@ set -uo pipefail
 cd "$(dirname "$0")"
 
 VERSION="${1:-v$(node -p 'require("./package.json").version')}"
-ESSAIS=5
+ESSAIS=20
 
 DEPOT="$(gh repo view --json nameWithOwner --jq .nameWithOwner)" || exit 1
 

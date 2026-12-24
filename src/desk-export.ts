@@ -1,6 +1,6 @@
 // Exports de la fenêtre « Conjoncture », dessinés en canvas :
 // - carte de conjoncture : image paysage (PNG) ;
-// - journal de prévisions, règle de Taylor, carte d'Europe, banques centrales, simulateur : images paysage (PNG) ;
+// - journal de prévisions, règle de Taylor, carte d'Europe, banques centrales, dette, simulateur : images paysage (PNG) ;
 // - fiche pays : page A4 (JPEG, mise en PDF par Rust ; PNG pour « Copier »).
 
 import { COLORS, drawChartOnCanvas, niceScale, type ChartSeries } from "./chart";
@@ -358,6 +358,44 @@ export async function renderEuropeImage(image: EuropeImage): Promise<Uint8Array>
   return encode(canvas, "png");
 }
 
+// ---------- Tableau des images (banques centrales, dette) ----------
+
+type TableRows = { head: string[]; rows: { cells: string[]; color: string }[] };
+
+/** `ends` : bord droit des colonnes après le nom ; `keyed` : colonne précédée d'un carré de couleur. */
+function drawTable(
+  ctx: CanvasRenderingContext2D,
+  table: TableRows,
+  ends: number[],
+  keyed: number,
+  frame: { left: number; top: number; bottom: number },
+): void {
+  const { left, top, bottom } = frame;
+  const columns = [left, ...ends.map((x) => left + x)];
+  ctx.fillStyle = COLORS.doux;
+  ctx.font = `12px ${SANS}`;
+  table.head.forEach((name, k) => {
+    ctx.textAlign = k === 0 ? "left" : "right";
+    ctx.fillText(name, columns[k], top);
+  });
+  const step = (bottom - top) / table.rows.length;
+  table.rows.forEach(({ cells, color }, i) => {
+    const y = top + 14 + i * step;
+    ctx.fillStyle = COLORS.trait;
+    ctx.fillRect(left, y - 5, columns[columns.length - 1] - left, 1);
+    const base = y + step / 2;
+    cells.forEach((cell, k) => {
+      ctx.textAlign = k === 0 ? "left" : "right";
+      ctx.fillStyle = k < 2 ? COLORS.texte : COLORS.doux;
+      ctx.font = `${k === 1 ? "600 " : ""}15px ${SANS}`;
+      ctx.fillText(cell, columns[k], base);
+      if (k !== keyed) return;
+      ctx.fillStyle = color;
+      ctx.fillRect(columns[k] - ctx.measureText(cell).width - 18, base - 10, 10, 10);
+    });
+  });
+}
+
 // ---------- Banques centrales ----------
 
 export type BanksImage = {
@@ -388,30 +426,8 @@ export async function renderBanksImage(image: BanksImage): Promise<Uint8Array> {
   ctx.font = `15px ${SANS}`;
   ctx.fillText(fitText(ctx, image.note, right - left), left, 129);
 
-  // Tableau : bord droit de chaque colonne (gauche pour le nom).
-  const columns = [left, left + 196, left + 286, left + 412, left + 520];
   const top = 172;
-  ctx.font = `12px ${SANS}`;
-  image.head.forEach((name, k) => {
-    ctx.textAlign = k === 0 ? "left" : "right";
-    ctx.fillText(name, columns[k], top);
-  });
-  const step = (height - 74 - top) / image.rows.length;
-  image.rows.forEach(({ cells, color }, i) => {
-    const y = top + 14 + i * step;
-    ctx.fillStyle = COLORS.trait;
-    ctx.fillRect(left, y - 5, columns[4] - left, 1);
-    const base = y + step / 2;
-    cells.forEach((cell, k) => {
-      ctx.textAlign = k === 0 ? "left" : "right";
-      ctx.fillStyle = k < 2 ? COLORS.texte : COLORS.doux;
-      ctx.font = `${k === 1 ? "600 " : ""}15px ${SANS}`;
-      ctx.fillText(cell, columns[k], base);
-      if (k !== 2) return;
-      ctx.fillStyle = color;
-      ctx.fillRect(columns[2] - ctx.measureText(cell).width - 18, base - 10, 10, 10);
-    });
-  });
+  drawTable(ctx, image, [196, 286, 412, 520], 2, { left, top, bottom: height - 74 });
 
   // Réactions : une barre par réunion, sur la bande d'un jour ordinaire.
   const [x0, x1, y0, y1] = [left + 572, right - 34, 232, height - 176];
@@ -453,6 +469,64 @@ export async function renderBanksImage(image: BanksImage): Promise<Uint8Array> {
     x += ctx.measureText(name).width + 33;
   }
   wrap(ctx, image.score, right - x0, 3).forEach((line, k) => ctx.fillText(line, x0, y1 + 78 + k * 18));
+  drawSources(ctx, image.source, left, right, height - 16, 12);
+  return encode(canvas, "png");
+}
+
+// ---------- Dette publique ----------
+
+export type DebtImage = TableRows & {
+  title: string;
+  note: string;
+  chartTitle: string;
+  /** Les trois réglages, une ligne chacun. */
+  assumptions: string[];
+  series: ChartSeries[];
+  display: Display;
+  tiles: [string, string][];
+  limits: string;
+  source: string;
+};
+
+export async function renderDebtImage(image: DebtImage): Promise<Uint8Array> {
+  const [width, height, left, right] = [1200, 730, 48, 1152];
+  const { canvas, ctx } = canvasOf(width, height, 2);
+  drawBrand(ctx, left, right, 46, 28);
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 24px ${SANS}`;
+  ctx.fillText(fitText(ctx, image.title, right - left), left, 102);
+  ctx.fillStyle = COLORS.doux;
+  ctx.font = `15px ${SANS}`;
+  ctx.fillText(fitText(ctx, image.note, right - left), left, 129);
+  const top = 172;
+  drawTable(ctx, image, [178, 246, 312, 392, 476, 544, 620], 7, { left, top, bottom: 540 });
+
+  const x0 = left + 668;
+  ctx.textAlign = "left";
+  ctx.fillStyle = COLORS.texte;
+  ctx.font = `600 18px ${SANS}`;
+  ctx.fillText(image.chartTitle, x0, top + 2);
+  ctx.fillStyle = COLORS.doux;
+  ctx.font = `14px ${SANS}`;
+  image.assumptions.forEach((line, k) => ctx.fillText(line, x0, top + 27 + k * 19));
+  const frame = { left: x0, top: top + 84, width: right - x0, height: 284 };
+  drawChartOnCanvas(ctx, image.series, image.display, 240, frame, `13px ${SANS}`, { line: 2.5, dot: 5, labelGap: 20 });
+
+  // Résultats, sur toute la largeur.
+  const column = (right - left) / image.tiles.length;
+  image.tiles.forEach(([value, text], k) => {
+    const x = left + k * column;
+    ctx.textAlign = "left";
+    ctx.fillStyle = COLORS.texte;
+    ctx.font = `600 26px ${SANS}`;
+    ctx.fillText(value, x, 606);
+    ctx.fillStyle = COLORS.doux;
+    ctx.font = `14px ${SANS}`;
+    wrap(ctx, text, column - 28, 2).forEach((line, n) => ctx.fillText(line, x, 628 + n * 18));
+  });
+  ctx.font = `12px ${SANS}`;
+  ctx.fillText(fitText(ctx, image.limits, right - left), left, 674);
   drawSources(ctx, image.source, left, right, height - 16, 12);
   return encode(canvas, "png");
 }

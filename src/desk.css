@@ -1600,6 +1600,60 @@ button.aside__item {
   font-variant-numeric: tabular-nums;
 }
 
+/* ---------- Dette publique ---------- */
+
+.debt {
+  display: grid;
+  grid-template-columns: minmax(520px, 1.08fr) minmax(0, 1fr);
+  gap: 24px 36px;
+  min-height: 100%;
+}
+
+.debt[hidden] {
+  display: none;
+}
+
+.debt__side {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-width: 0;
+}
+
+.debt__rates {
+  flex: 1 1 220px;
+  min-height: 230px;
+}
+
+.debt__path {
+  min-height: 520px;
+}
+
+.debt__levers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0 20px;
+  margin-top: 10px;
+}
+
+.debt__presets {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 7px;
+  margin: 8px 0 12px;
+}
+
+@media (max-width: 1180px) {
+  .debt {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .debt__rates {
+    flex: none;
+    height: 280px;
+  }
+}
+
 /* ---------- Sources et contrôles ---------- */
 
 .sources__table {

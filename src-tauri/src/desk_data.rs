@@ -1,6 +1,6 @@
 // Données propres à la fenêtre (v2.0), chacune dans son fichier, à part du cache principal :
 // actualités, carte d'Europe, composantes de l'inflation, projections trimestrielles de la BCE,
-// taux des banques centrales.
+// taux des banques centrales, dette publique.
 // Rien n'est demandé tant que l'écran concerné n'est pas ouvert. Hors ligne, ou si une source ne
 // répond pas, les dernières données reçues restent affichées, avec leur date.
 
@@ -13,6 +13,7 @@ use serde::{de::DeserializeOwned, Deserialize, Serialize};
 
 use crate::central_banks::{self, Bank};
 use crate::components::{self, Components};
+use crate::debt::{self, Area};
 use crate::ecb;
 use crate::europe::{self, Europe};
 use crate::press::{self, Article};
@@ -24,6 +25,7 @@ const EUROPE_MAX_AGE: i64 = 12 * 3600;
 const COMPONENTS_MAX_AGE: i64 = 3 * 3600;
 const PROJECTIONS_MAX_AGE: i64 = 3 * 3600;
 const BANKS_MAX_AGE: i64 = 12 * 3600;
+const DEBT_MAX_AGE: i64 = 24 * 3600;
 
 /// Données et date de leur réception (secondes Unix).
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -41,6 +43,7 @@ pub struct DeskData {
     components: Mutex<()>,
     projections: Mutex<()>,
     banks: Mutex<()>,
+    debt: Mutex<()>,
 }
 
 impl DeskData {
@@ -53,6 +56,7 @@ impl DeskData {
             components: Mutex::new(()),
             projections: Mutex::new(()),
             banks: Mutex::new(()),
+            debt: Mutex::new(()),
         }
     }
 
@@ -125,6 +129,11 @@ impl DeskData {
     pub fn banks(&self, refresh: bool) -> Result<Option<Dated<Vec<Bank>>>, String> {
         let file = (&self.banks, "banks.json", BANKS_MAX_AGE);
         self.load(file, refresh, |_| central_banks::fetch(&self.agent))
+    }
+
+    pub fn debt(&self, refresh: bool) -> Result<Option<Dated<Vec<Area>>>, String> {
+        let file = (&self.debt, "debt.json", DEBT_MAX_AGE);
+        self.load(file, refresh, |_| debt::fetch(&self.agent))
     }
 
     /// `latest` : dernier mois d'inflation connu (« 2026-12 ») ; plus récent que les composantes

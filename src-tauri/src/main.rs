@@ -14,6 +14,7 @@ mod components;
 mod conjuncture;
 mod data;
 #[cfg(debug_assertions)]
+mod debt;
 mod demo;
 mod desk_data;
 mod ecb;
@@ -543,6 +544,15 @@ async fn get_outlook(app: AppHandle, refresh: bool) -> Result<projections::Outlo
         app.state::<Store>().outlook(editions, today)
     })
     .await
+}
+
+/// Dette publique de la zone euro et de 8 pays.
+#[tauri::command]
+async fn get_debt(
+    app: AppHandle,
+    refresh: bool,
+) -> Result<Option<desk_data::Dated<Vec<debt::Area>>>, String> {
+    in_background(app, move |app| app.state::<DeskData>().debt(refresh)).await
 }
 
 /// Taux des banques centrales et réaction du marché aux décisions de la BCE. BRI injoignable : la
@@ -1300,6 +1310,7 @@ fn main() {
             get_press,
             get_europe,
             get_banks,
+            get_debt,
             get_components,
             get_outlook,
             open_article,

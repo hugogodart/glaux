@@ -216,13 +216,18 @@ de Glaux, car la BRI change de taux pour elle en septembre 2024. Fed : la BRI do
 Réactions aux décisions de la BCE : écart des taux AAA à 2 et 10 ans (déjà dans le cache) entre la veille et le jour J.
 Réunions : `MEETINGS`, puis celles d'`agenda.json`. Elles commencent le 21 juillet 2022, quand l'annonce passe à 14 h 15.
 
+**Dette publique** (`get_debt`, `debt.rs`, `src/debt.ts`, `src/desk-debt.ts`) : 5 requêtes à Eurostat (dette, solde, intérêts, PIB
+en valeur) et 3 à la BCE (taux des nouveaux emprunts à plus d'un an, durée moyenne de la dette), une fois par jour au plus.
+Tout est calculé sur 4 trimestres. La projection et ses contrôles sont décrits en tête de `src/debt.ts`. Si la BCE ne répond
+pas, les taux et durées écrits dans `KNOWN` (`debt.rs`) servent : les relire une fois par an.
+
 **Carte d'Europe** (`get_europe`, `europe.rs`, `src/desk-europe.ts`) : 27 pays, 5 requêtes à Eurostat, deux fois par jour au
 plus. Contours : `src/europe-shapes.json`, tirés de Natural Earth (domaine public).
 
 **Simulateur d'inflation** (`get_components`, `components.rs`, `src/inflation.ts`, `src/desk-simulator.ts`) : la formule et ses
 contrôles sont décrits en tête de `src/inflation.ts`.
 
-Ces cinq jeux de données ont chacun leur fichier (`press`, `banks`, `europe`, `components` et `projections.json`), à
+Ces six jeux de données ont chacun leur fichier (`press`, `banks`, `debt`, `europe`, `components` et `projections.json`), à
 part du cache principal (`desk_data.rs`) : rien n'est demandé tant que l'écran n'est pas ouvert.
 
 **Tableau de conjoncture** (`get_map`, `conjuncture.rs`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.
@@ -452,7 +457,7 @@ Version de l'app : `package.json` (une seule source ; `publier.command` l'augmen
 | Avant chaque version | Vérifications | `cd src-tauri && cargo test && cd .. && npx tsc --noEmit && npm run tauri dev`, puis `bash publier.command` (1 = correctif, 2 = nouveautés, 3 = version majeure). `suivre.command` prend la suite : il relance la partie Mac si besoin et annonce quand les 6 fichiers sont là. |
 | Tous les 2-3 mois | Failles connues | `npm audit` et `cd src-tauri && cargo audit`. En cas de faille : `cargo update -p <paquet>` ou `npm update <paquet>`, vérifications ci-dessus, puis version corrective. |
 | Un indicateur reste vide (« — ») | Série de la BCE modifiée | `cd src-tauri && cargo test -- --ignored` télécharge toutes les séries et nomme celle qui manque. Chercher sa nouvelle clé sur data.ecb.europa.eu, la remplacer dans `SERIES` (`ecb.rs`), vérifier l'intitulé officiel. |
-| Compilation GitHub en rouge | Lire l'erreur | Onglet Actions › étape en rouge. Machines Mac indisponibles : `bash suivre.command` relance (5 essais). Rien n'est publié tant que le brouillon n'est pas validé. |
+| Compilation GitHub en rouge | Lire l'erreur | Onglet Actions › étape en rouge. Machines Mac indisponibles : `bash suivre.command` relance (20 essais). Rien n'est publié tant que le brouillon n'est pas validé. |
 | Toujours | Clé de signature | `~/.tauri/glaux.key` et son mot de passe, sauvegardés hors de l'ordinateur : sans eux, plus aucune mise à jour possible pour les apps installées. |
 | Jamais | — | Changer l'identifiant ou l'éditeur (`tauri.conf.json`), mettre une clé ou un mot de passe dans le dépôt, publier sans les vérifications. |
 

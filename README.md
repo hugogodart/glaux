@@ -17,6 +17,16 @@ Euro area heatmap: 19 indicators over 13 months, coloured by where each value st
 
 ![Euro area heatmap: prices, activity, jobs, rates, money and credit from November 2025 to November 2026](docs/carte-zone-euro.png)
 
+Public debt: the euro area and 8 countries, and France if its primary balance rose enough to stabilise debt.
+
+![Public debt: debt, balance, rate paid and growth by country, and French debt over the next 10 years](docs/dette-publique.png)
+
+16 central banks, and how the 2-year yield moved on each ECB decision day.
+
+![Policy rates of 16 central banks, and the 2-year yield on each ECB decision day since July 2022](docs/banques-centrales.png)
+
+![Map of Europe: inflation in the 27 EU countries, November 2026](docs/carte-europe.png)
+
 Exported images (landscape 1200 × 675), with official data:
 
 ![EUR/USD over 5 years: ECB reference rate, 1.0690 on 22 December 2026](docs/eurusd.png)
@@ -53,6 +63,7 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
   - Map of Europe: inflation, unemployment, GDP, public debt and balance for the 27 EU countries, date by date over 10 years
   - Inflation simulator: a yearly pace for each component, inflation month by month until the end of next year, next to the ECB's quarterly path and its scenarios
   - Heatmap and country sheets: 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; sheets with every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
+- Public debt: for the euro area and 8 countries, debt, balance, the rate paid on debt against nominal growth, and what is missing to stabilise debt; plus a 10-year projection with adjustable growth, borrowing rate and primary balance
 - Forecast journal: write down a dated forecast (inflation, GDP, unemployment, ECB rate, 10-year yields) with your reasoning; Glaux checks it against the first published figure and against simply assuming no change
 - Taylor rule: the rate given by the latest euro area figures against the ECB deposit rate, over 10 years, with every assumption adjustable (inflation measure, neutral rate, equilibrium unemployment, weights)
 - Enlarge the panel to see the list and a large chart side by side; drag it by its header to move it

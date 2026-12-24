@@ -175,6 +175,32 @@
         </div>
       </div>
 
+      <!-- Dette publique (src/desk-debt.ts). -->
+      <div class="page" id="view-debt" role="region" hidden>
+        <p class="desk__empty" id="debt-empty"></p>
+        <div class="debt" id="debt-content" hidden>
+          <div class="debt__side">
+            <section>
+              <table class="sheet__table banks__table debt__table" id="debt-table"></table>
+              <p class="soft hint" id="debt-note"></p>
+            </section>
+            <section class="figure debt__rates">
+              <div class="head"><h2 id="debt-rates-title"></h2><span class="readout" id="debt-rates-readout"></span></div>
+              <div class="figure__plot" id="debt-rates"></div>
+              <div class="legend" id="debt-rates-legend"></div>
+            </section>
+          </div>
+          <section class="figure debt__path">
+            <div class="head"><h2 id="debt-path-title"></h2><span class="readout" id="debt-path-readout"></span></div>
+            <div class="debt__levers" id="debt-levers"></div>
+            <div class="debt__presets" id="debt-presets"></div>
+            <div class="figure__plot" id="debt-path"></div>
+            <div class="simulator__tiles" id="debt-tiles"></div>
+            <p class="soft hint" id="debt-limits"></p>
+          </section>
+        </div>
+      </div>
+
       <!-- Sources et contrôles (src/desk-sources.ts). -->
       <div class="page" id="view-sources" role="region" hidden>
         <table class="sheet__table sources__table" id="sources-table"></table>
