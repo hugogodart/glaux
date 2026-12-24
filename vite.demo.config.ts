@@ -12,6 +12,12 @@ const BANNER = `<div class="demo">
     </div>
     `;
 
+/** Aperçu affiché quand la démo est partagée (LinkedIn, messages). */
+const PREVIEW = `<meta property="og:title" content="Glaux, la démo dans le navigateur" />
+    <meta property="og:description" content="La conjoncture de la zone euro, avec les données officielles de la BCE et d'Eurostat. Sans rien installer." />
+    <meta property="og:image" content="https://hugogodart.github.io/glaux/remonter-le-temps.png" />
+    <meta property="og:url" content="https://hugogodart.github.io/glaux/demo/" />`;
+
 /** Page de l'app, plus le bandeau et le script de la démo ; renommée index.html. */
 function demoPage(): Plugin {
   return {
@@ -21,7 +27,7 @@ function demoPage(): Plugin {
       handler: (html) =>
         html
           .replace("/src/desk.ts", "/src/demo/main.ts")
-          .replace("</head>", '  <link rel="stylesheet" href="/src/demo/demo.css" />\n  </head>')
+          .replace("</head>", `  <link rel="stylesheet" href="/src/demo/demo.css" />\n    ${PREVIEW}\n  </head>`)
           .replace('href="data:,"', 'type="image/png" href="../favicon.png"')
           .replace('<main class="desk">', `${BANNER}<main class="desk">`),
     },

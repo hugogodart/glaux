@@ -13,6 +13,14 @@ Data comes straight from the official APIs of the European Central Bank and Euro
 
 ## Screenshots / Aperçu
 
+Time machine: the past months most like November 2026 on 10 measures, and what came next. A resemblance, not a forecast.
+
+![June 2008 is the past month most like November 2026; the chart shows how inflation evolved afterwards](docs/remonter-le-temps.png)
+
+Any month since 2001, with what the ECB expected at the time against what happened.
+
+![June 2008: map of inflation in the EU, and ECB inflation projections against actual figures](docs/prevu-et-reel-2008.png)
+
 Euro area heatmap: 19 indicators over 13 months, coloured by where each value stands in the last 10 years (orange: high, blue: low). In English or French, for the euro area and 8 countries.
 
 ![Euro area heatmap: prices, activity, jobs, rates, money and credit from November 2025 to November 2026](docs/carte-zone-euro.png)
