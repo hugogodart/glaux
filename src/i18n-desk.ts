@@ -11,14 +11,37 @@ const fr = {
     banks: "Banques centrales",
     europe: "Carte d'Europe",
     simulator: "Simulateur d'inflation",
-    map: "Tableau de conjoncture",
-    sheet: "Fiches pays",
+    map: "Zone euro et pays",
+    sheet: "Zone euro et pays",
     taylor: "Règle de Taylor",
     debt: "Dette publique",
     journal: "Mes prévisions",
     sources: "Sources et contrôles",
   } as Record<string, string>,
   menu: "Écrans",
+  helpTitle: "Comprendre",
+  helpPlaceholder: "Un mot, une question…",
+  helpClose: "Fermer",
+  helpHere: (screen: string) => `Sur cet écran : ${screen}`,
+  helpAll: "Autres sujets",
+  helpFound: (count: number): string => (count > 1 ? "Réponses" : "Réponse"),
+  helpNothing: "Rien d'écrit là-dessus. Essaie un mot plus simple, comme « inflation », « dette » ou « Taylor ». Le détail des calculs est sur la page Méthodologie du site.",
+  helpNow: "En ce moment, zone euro.",
+  helpFigure: (name: string, value: string, date: string, share: number) =>
+    `${name.replace(", zone euro", "")} : ${value} (${date}). ${
+      share >= 100 ? "Au plus haut depuis 10 ans." : share <= 0 ? "Au plus bas depuis 10 ans." : `Plus haut que ${share}\u00a0% des chiffres des 10 dernières années.`
+    }`,
+  helpOpen: (screen: string) => `Ouvrir : ${screen}`,
+  groups: { follow: "Suivre", compare: "Comparer", simulate: "Simuler" } as Record<string, string>,
+  countryViews: { map: "13 mois de chiffres", sheet: "Fiche et courbes" } as Record<string, string>,
+  mapHeadline: (name: string, high: number, low: number, total: number) =>
+    high + low === 0
+      ? `${name} : aucun des ${total} indicateurs à un niveau extrême.`
+      : `${name} : sur ${total} indicateurs, ${high === 0 ? "aucun très haut" : `${high} très haut${high > 1 ? "s" : ""}`} et ${low === 0 ? "aucun très bas" : `${low} très bas`}.`,
+  mapHeadlineSub: (high: string[], low: string[]) =>
+    [high.length ? `Très haut : ${high.join(", ")}.` : "", low.length ? `Très bas : ${low.join(", ")}.` : ""].filter(Boolean).join(" "),
+  sheetHeadline: (name: string, inflation: string, growth: string, unemployment: string) =>
+    `${name} : ${inflation} d'inflation, ${growth} de croissance, ${unemployment} de chômage.`,
   appearance: "Apparence",
   dark: "Sombre",
   light: "Clair",
@@ -51,7 +74,10 @@ const fr = {
   placeHint: (percent: number, low: string, high: string, since: string) =>
     `Plus haut que ${percent} % des valeurs depuis ${since}. De ${low} à ${high}.`,
   placeKey:
-    "Place sur 10 ans : le trait est le dernier chiffre, la bande grise la moitié centrale. En rose, les 10 % les plus extrêmes.",
+    "Place sur 10 ans : le trait est le dernier chiffre, la bande grise la moitié centrale. En orange, les 10 % les plus hauts ; en bleu, les 10 % les plus bas.",
+  moreRows: (count: number) => `Voir les ${count} indicateurs`,
+  fewerRows: "Voir l'essentiel",
+  todaySource: "Sources : BCE, Eurostat ; calculs Glaux",
   breakdown: "D'où vient l'inflation",
   parts: ["Énergie", "Services", "Alimentation", "Biens"],
   headline: "Inflation totale",
@@ -63,7 +89,7 @@ const fr = {
     `${value}, au plus ${highest ? "haut" : "bas"} depuis le début de la série (${from})`,
   unusualNone: "Aucun chiffre au plus haut ou au plus bas depuis 2 ans ou plus.",
   unusualChance: (extreme: number, compared: number, chance: number) =>
-    `${extreme} séries sur ${compared} sont dans leurs 10 % les plus extrêmes sur 10 ans. Le hasard en donnerait environ ${chance}${
+    `${extreme} séries sur ${compared} sont dans leurs 5 % les plus hauts ou les plus bas sur 10 ans. Le hasard en donnerait environ ${chance}${
       extreme > chance * 1.5 ? " : le mois est vraiment inhabituel." : " : dans l'ensemble, un mois normal."
     }`,
   spreadName: (country: string) => `Écart de taux ${country}-\u2060Allemagne`,
@@ -108,6 +134,7 @@ const fr = {
   colRelease: "Publication",
   colExpected: "Attendu par la BCE",
   colPrevious: "Dernier chiffre",
+  justOut: "Sorti récemment",
   surprises: "Attendu et publié, 12 derniers mois",
   surpriseKey: { expected: "Attendu par la BCE", actual: "Publié" },
   surpriseReadout: (period: string, expected: string, actual: string, gap: string) =>
@@ -118,6 +145,10 @@ const fr = {
   method:
     "La BCE prévoit une moyenne par trimestre. L'attendu d'un mois est ce qu'il faut pour la tenir, une fois retirés les mois déjà publiés, avec la dernière édition des projections parue avant le chiffre. Ce calcul est celui de Glaux ; un écart de 0,1 point peut venir des arrondis.",
   edition: (date: string) => `Dernière édition : ${date}`,
+
+  // Règle de Taylor (les autres textes sont dans i18n.ts)
+  taylorTitle: (rule: string, rate: string, same: boolean) =>
+    same ? `La règle de Taylor donne ${rule}, à peu près comme la BCE (${rate}).` : `La règle de Taylor donne ${rule}. La BCE est à ${rate}.`,
 
   // Dette publique
   euroArea: "Zone euro",
@@ -216,7 +247,6 @@ const fr = {
   timeBack: "Aujourd'hui",
   timeToday: (value: string) => `auj. ${value}`,
   timeFigures: ["Inflation", "Chômage", "PIB, sur 1 an", "Taux de la BCE", "Taux à 10 ans"],
-  timeMaps: { hicp: "Inflation", unemployment: "Chômage", gdp_yoy: "PIB sur 1 an", yield: "Taux à 10 ans", debt: "Dette" } as Record<string, string>,
   timeEvents: {
     euro: ["Euro", "les pièces et les billets en euros entrent en circulation"],
     lehman: ["Lehman", "faillite de la banque Lehman Brothers"],
@@ -229,32 +259,29 @@ const fr = {
   timeNow: (now: string, then: string) => `Le passé qui ressemble le plus à ${now}\u00a0: ${then}.`,
   timeUnseen: (now: string) => `${now[0].toUpperCase()}${now.slice(1)} ne ressemble à aucun autre moment depuis 2001.`,
   timeSub: "Fais glisser la barre du bas pour revenir à n'importe quel mois depuis 2001, ou clique sur Rejouer.",
-  timeExpects: {
-    hicp: (year: number, expected: string) => `La BCE prévoit ${expected} d'inflation pour ${year}.`,
-    gdp: (year: number, expected: string) => `La BCE prévoit ${expected} de croissance pour ${year}.`,
-    unemployment: (year: number, expected: string) => `La BCE prévoit ${expected} de chômage pour ${year}.`,
-  } as Record<string, (year: number, expected: string) => string>,
-  timeThen: {
-    hicp: (when: string, year: number, expected: string, actual: string) => `En ${when}, la BCE prévoyait ${expected} d'inflation pour ${year}. Ce fut ${actual}.`,
-    gdp: (when: string, year: number, expected: string, actual: string) => `En ${when}, la BCE prévoyait ${expected} de croissance pour ${year}. Ce fut ${actual}.`,
-    unemployment: (when: string, year: number, expected: string, actual: string) => `En ${when}, la BCE prévoyait ${expected} de chômage pour ${year}. Ce fut ${actual}.`,
-  } as Record<string, (when: string, year: number, expected: string, actual: string) => string>,
-  timeSubThen: (month: string) => `La zone euro et l'Union européenne en ${month}`,
+  timeExpects: (year: number, expected: string) => `La BCE prévoit ${expected} d'inflation pour ${year}.`,
+  timeThen: (when: string, year: number, expected: string, actual: string) =>
+    `En ${when}, la BCE prévoyait ${expected} d'inflation pour ${year}. Ce fut ${actual}.`,
+  timeSubThen: (month: string) => `La zone euro en ${month}, et aujourd'hui`,
   timeForecastTitle: (edition: string) => `Prévisions de la BCE de ${edition}, et la suite`,
   timeForecasts: { hicp: "Inflation", gdp: "Croissance", unemployment: "Chômage" } as Record<string, string>,
   timeExpected: "Prévu",
   timeActual: "Réel",
+  timeForecastUnit: "Moyennes annuelles, en %.",
+  timeNoForecast: "La BCE ne publiait pas encore cette prévision.",
+  timeSeeMap: (month: string) => `Voir la carte d'Europe en ${month}`,
   timeForecastNote: (gap: string, year: number, season: string, error: string, count: number) =>
-    `Moyennes annuelles, en %.${gap ? ` Écart pour ${year} : ${gap} ${parseFloat(gap) < 2 ? "point" : "points"}.` : ""} D'habitude, les prévisions de ${season} pour l'année suivante se trompent de ${error} point (moyenne de ${count} années, chiffres révisés).`,
-  timeViews: { episodes: "Quand a-t-on déjà vu ça ?", travel: "La carte et les prévisions de l'époque" } as Record<string, string>,
+    `${gap ? `Écart pour ${year} : ${gap} ${parseFloat(gap) < 2 ? "point" : "points"}. ` : ""}D'habitude, les prévisions de ${season} pour l'année suivante se trompent de ${error} point (moyenne de ${count} années, chiffres révisés).`,
+  timeViews: { episodes: "Quand a-t-on déjà vu ça ?", travel: "Ce que la BCE prévoyait" } as Record<string, string>,
   timePastSub: (count: number) => `10 mesures de la zone euro, comparées à celles de ${count} mois depuis 2001.`,
   timeSolid: "Résultat solide\u00a0: le premier épisode reste le même si on retire n'importe laquelle des 10 mesures.",
   timeFragile: (names: string[]) =>
     names.length > 2
       ? `Résultat fragile\u00a0: un autre épisode passe devant selon la mesure qu'on retire (${names.length} sur 10).`
       : `À prendre avec prudence\u00a0: un autre épisode passe devant sans ${names.join(" ou sans ")}.`,
-  timeNone: "Aucun de ces épisodes n'est vraiment proche\u00a0: la situation n'avait pas de précédent.",
-  timeTooEarly: "Pas encore assez de recul à cette date : la comparaison commence à la mi-2005.",
+  timeNone: "Aucun de ces épisodes n'est vraiment proche\u00a0: la situation était sans équivalent.",
+  timeLater: (now: string, then: string) => `Le mois qui ressemble le plus à ${now} est venu après\u00a0: ${then}.`,
+  timeLaterSub: (count: number) => `Chiffres depuis 2001 : le passé est trop court, 10 mesures sont comparées aux ${count} mois qui ont suivi.`,
   timeResemblance: ["très proche", "proche", "assez loin", "loin"],
   timeLikeness: "Ressemblance",
   timeLikenessHint: "Écart moyen des 10 mesures, chacune rapportée à ses variations habituelles depuis 2001.",
@@ -281,7 +308,7 @@ const fr = {
   timeFollowed: { hicp: "Inflation", unemployment: "Chômage", deposit: "Taux de la BCE", esi: "Climat" } as Record<string, string>,
   timeOffset: (months: number) => (months === 0 ? "Mois comparé" : (Math.abs(months) % 12 ? `${months > 0 ? "+" : "−"}${Math.abs(months)} mois` : `${months > 0 ? "+" : "−"}${Math.abs(months) / 12} an${Math.abs(months) > 12 ? "s" : ""}`)),
   timeFollowedNote: (name: string, month: string, start: string, one: string, two: string) =>
-    `${name} en ${month} : ${start}. Un an plus tard : ${one}. Deux ans plus tard : ${two}.`,
+    `L'épisode le plus proche, ${month}, en orange. ${name} : ${start}, puis ${one} un an plus tard et ${two} deux ans plus tard.`,
   timeCaution: "Une ressemblance n'est pas une prévision : la suite a dépendu de chocs que ces chiffres n'annonçaient pas.",
   timeSource: "Sources : Eurostat, BCE ; carte Natural Earth ; calculs Glaux",
 
@@ -290,22 +317,24 @@ const fr = {
     hicp: "Inflation",
     unemployment: "Chômage",
     gdp_yoy: "PIB sur 1 an",
-    debt: "Dette publique",
+    yield: "Taux à 10 ans",
+    debt: "Dette",
     deficit: "Solde public",
   } as Record<string, string>,
   europeTitle: {
     hicp: (when: string, low: string, high: string) => `${when}, l'inflation va de ${low} à ${high}.`,
     unemployment: (when: string, low: string, high: string) => `${when}, le chômage va de ${low} à ${high}.`,
     gdp_yoy: (when: string, low: string, high: string) => `${when}, la croissance sur 1 an va de ${low} à ${high}.`,
+    yield: (when: string, low: string, high: string) => `${when}, le taux à 10 ans va de ${low} à ${high}.`,
     debt: (when: string, low: string, high: string) => `${when}, la dette publique va de ${low} à ${high}, en % du PIB.`,
     deficit: (when: string, low: string, high: string) => `${when}, le solde public va de ${low} à ${high}, en % du PIB.`,
   } as Record<string, (when: string, low: string, high: string) => string>,
   europeNote: {
+    yield: "Ce que paie un État pour emprunter à 10 ans, en moyenne sur le mois.",
     debt: "Seuil européen : 60 % du PIB.",
     deficit: "Corrigé des variations saisonnières. Limite européenne : 3 % de déficit.",
   } as Record<string, string>,
-  europeCarried: "Pays sans chiffre à cette date : en gris foncé sur la carte.",
-  replay: "Rejouer 10 ans",
+  replay: "Rejouer",
   pause: "Pause",
   dateLabel: "Date",
   euroDashed: "zone euro en pointillés",
@@ -396,14 +425,37 @@ const en: Texts = {
     banks: "Central banks",
     europe: "Map of Europe",
     simulator: "Inflation simulator",
-    map: "Heatmap",
-    sheet: "Country sheets",
+    map: "Euro area and countries",
+    sheet: "Euro area and countries",
     taylor: "Taylor rule",
     debt: "Public debt",
     journal: "My forecasts",
     sources: "Sources and checks",
   },
   menu: "Screens",
+  helpTitle: "Understand",
+  helpPlaceholder: "A word, a question…",
+  helpClose: "Close",
+  helpHere: (screen) => `On this screen: ${screen}`,
+  helpAll: "Other topics",
+  helpFound: (count) => (count > 1 ? "Answers" : "Answer"),
+  helpNothing: "Nothing written about that. Try a simpler word, such as “inflation”, “debt” or “Taylor”. The full calculations are on the Methodology page of the website.",
+  helpNow: "Right now, euro area.",
+  helpFigure: (name, value, date, share) =>
+    `${name.replace(", euro area", "")}: ${value} (${date}). ${
+      share >= 100 ? "At a 10-year high." : share <= 0 ? "At a 10-year low." : `Higher than ${share}% of the figures of the last 10 years.`
+    }`,
+  helpOpen: (screen) => `Open: ${screen}`,
+  groups: { follow: "Follow", compare: "Compare", simulate: "Simulate" },
+  countryViews: { map: "13 months of figures", sheet: "Sheet and charts" },
+  mapHeadline: (name, high, low, total) =>
+    high + low === 0
+      ? `${name}: none of the ${total} indicators at an extreme level.`
+      : `${name}: out of ${total} indicators, ${high === 0 ? "none very high" : `${high} very high`} and ${low === 0 ? "none very low" : `${low} very low`}.`,
+  mapHeadlineSub: (high, low) =>
+    [high.length ? `Very high: ${high.join(", ")}.` : "", low.length ? `Very low: ${low.join(", ")}.` : ""].filter(Boolean).join(" "),
+  sheetHeadline: (name, inflation, growth, unemployment) =>
+    `${name}: ${inflation} inflation, ${growth} growth, ${unemployment} unemployment.`,
   appearance: "Appearance",
   dark: "Dark",
   light: "Light",
@@ -431,7 +483,10 @@ const en: Texts = {
   colEcb: (year) => `ECB, ${year}`,
   ecbHint: (year) => `ECB projection, ${year} average.`,
   placeHint: (percent, low, high, since) => `Higher than ${percent}% of values since ${since}. From ${low} to ${high}.`,
-  placeKey: "10-year range: the bar is the latest figure, the grey band the middle half. Pink: the most extreme 10%.",
+  placeKey: "10-year range: the bar is the latest figure, the grey band the middle half. Orange: the highest 10%; blue: the lowest 10%.",
+  moreRows: (count) => `See all ${count} indicators`,
+  fewerRows: "See the essentials",
+  todaySource: "Sources: ECB, Eurostat; Glaux calculations",
   breakdown: "What drives inflation",
   parts: ["Energy", "Services", "Food", "Goods"],
   headline: "Total inflation",
@@ -441,7 +496,7 @@ const en: Texts = {
   unusualRecord: (value, highest, from) => `${value}, ${highest ? "highest" : "lowest"} since the series began (${from})`,
   unusualNone: "No figure at its highest or lowest in 2 years or more.",
   unusualChance: (extreme, compared, chance) =>
-    `${extreme} of ${compared} series are in the most extreme 10% of their last 10 years. Chance alone would give about ${chance}${
+    `${extreme} of ${compared} series are in the highest or lowest 5% of their last 10 years. Chance alone would give about ${chance}${
       extreme > chance * 1.5 ? ": this month is truly unusual." : ": overall, a normal month."
     }`,
   spreadName: (country) => `${country}-\u2060Germany yield spread`,
@@ -484,6 +539,7 @@ const en: Texts = {
   colRelease: "Release",
   colExpected: "Expected by the ECB",
   colPrevious: "Latest figure",
+  justOut: "Just out",
   surprises: "Expected and published, last 12 months",
   surpriseKey: { expected: "Expected by the ECB", actual: "Published" },
   surpriseReadout: (period, expected, actual, gap) => `${period}: ${expected} expected, ${actual} published (${gap})`,
@@ -493,6 +549,9 @@ const en: Texts = {
   method:
     "The ECB projects quarterly averages. A month's expected figure is what it takes to reach that average once published months are taken out, using the last projections released before the figure. This is Glaux's own calculation; a 0.1-point gap can come from rounding.",
   edition: (date) => `Latest edition: ${date}`,
+
+  taylorTitle: (rule, rate, same) =>
+    same ? `The Taylor rule gives ${rule}, about the same as the ECB (${rate}).` : `The Taylor rule gives ${rule}. The ECB is at ${rate}.`,
 
   euroArea: "Euro area",
   debtRising: (name, level, _value, gap) => `${name}: debt has reached ${level} of GDP. It would take ${gap} more points of GDP a year to stabilise it.`,
@@ -584,7 +643,6 @@ const en: Texts = {
   timeBack: "Today",
   timeToday: (value) => `now ${value}`,
   timeFigures: ["Inflation", "Unemployment", "GDP, 1 year", "ECB rate", "10-year yield"],
-  timeMaps: { hicp: "Inflation", unemployment: "Unemployment", gdp_yoy: "GDP, 1 year", yield: "10-year yield", debt: "Debt" },
   timeEvents: {
     euro: ["Euro", "euro coins and notes enter circulation"],
     lehman: ["Lehman", "Lehman Brothers goes bankrupt"],
@@ -597,32 +655,28 @@ const en: Texts = {
   timeNow: (now, then) => `The past month most like ${now}: ${then}.`,
   timeUnseen: (now) => `${now} looks like no other time since 2001.`,
   timeSub: "Drag the bar below to go back to any month since 2001, or click Replay.",
-  timeExpects: {
-    hicp: (year, expected) => `The ECB expects ${expected} inflation for ${year}.`,
-    gdp: (year, expected) => `The ECB expects ${expected} growth for ${year}.`,
-    unemployment: (year, expected) => `The ECB expects ${expected} unemployment for ${year}.`,
-  },
-  timeThen: {
-    hicp: (when, year, expected, actual) => `In ${when}, the ECB expected ${expected} inflation for ${year}. It was ${actual}.`,
-    gdp: (when, year, expected, actual) => `In ${when}, the ECB expected ${expected} growth for ${year}. It was ${actual}.`,
-    unemployment: (when, year, expected, actual) => `In ${when}, the ECB expected ${expected} unemployment for ${year}. It was ${actual}.`,
-  },
-  timeSubThen: (month) => `The euro area and the European Union in ${month}`,
+  timeExpects: (year, expected) => `The ECB expects ${expected} inflation for ${year}.`,
+  timeThen: (when, year, expected, actual) => `In ${when}, the ECB expected ${expected} inflation for ${year}. It was ${actual}.`,
+  timeSubThen: (month) => `The euro area in ${month}, and now`,
   timeForecastTitle: (edition) => `ECB projections of ${edition}, and what came next`,
   timeForecasts: { hicp: "Inflation", gdp: "Growth", unemployment: "Unemployment" },
   timeExpected: "Expected",
   timeActual: "Actual",
+  timeForecastUnit: "Annual averages, in %.",
+  timeNoForecast: "The ECB did not publish this projection yet.",
+  timeSeeMap: (month) => `See the map of Europe in ${month}`,
   timeForecastNote: (gap, year, season, error, count) =>
-    `Annual averages, in %.${gap ? ` Gap for ${year}: ${gap} points.` : ""} ${season} projections for the following year are usually off by ${error} points (average of ${count} years, revised figures).`,
-  timeViews: { episodes: "When have we seen this before?", travel: "The map and the forecasts of the time" },
+    `${gap ? `Gap for ${year}: ${gap} points. ` : ""}${season} projections for the following year are usually off by ${error} points (average of ${count} years, revised figures).`,
+  timeViews: { episodes: "When have we seen this before?", travel: "What the ECB expected" },
   timePastSub: (count) => `10 euro area measures, compared with those of ${count} months since 2001.`,
   timeSolid: "Solid result: the first episode stays the same whichever of the 10 measures is removed.",
   timeFragile: (names) =>
     names.length > 2
       ? `Fragile result: another episode comes first depending on the measure removed (${names.length} out of 10).`
       : `Treat with caution: another episode comes first without ${names.join(" or without ")}.`,
-  timeNone: "None of these episodes is really close: the situation had no precedent.",
-  timeTooEarly: "Not enough history yet at this date: the comparison starts in mid-2005.",
+  timeNone: "None of these episodes is really close: the situation was one of a kind.",
+  timeLater: (now, then) => `The month most like ${now} came later: ${then}.`,
+  timeLaterSub: (count) => `Figures start in 2001: the past is too short, so 10 measures are compared with the ${count} months that followed.`,
   timeResemblance: ["very close", "close", "rather far", "far"],
   timeLikeness: "Resemblance",
   timeLikenessHint: "Average gap across the 10 measures, each scaled by its usual variation since 2001.",
@@ -648,21 +702,22 @@ const en: Texts = {
   timeFollowedTitle: "What came next",
   timeFollowed: { hicp: "Inflation", unemployment: "Unemployment", deposit: "ECB rate", esi: "Sentiment" },
   timeOffset: (months) => (months === 0 ? "Month compared" : (Math.abs(months) % 12 ? `${months > 0 ? "+" : "−"}${Math.abs(months)} months` : `${months > 0 ? "+" : "−"}${Math.abs(months) / 12} year${Math.abs(months) > 12 ? "s" : ""}`)),
-  timeFollowedNote: (name, month, start, one, two) => `${name} in ${month}: ${start}. One year later: ${one}. Two years later: ${two}.`,
+  timeFollowedNote: (name, month, start, one, two) =>
+    `The closest episode, ${month}, is in orange. ${name}: ${start}, then ${one} a year later and ${two} two years later.`,
   timeCaution: "A resemblance is not a forecast: what followed depended on shocks these figures did not announce.",
   timeSource: "Sources: Eurostat, ECB; Natural Earth map; Glaux calculations",
 
-  europe: { hicp: "Inflation", unemployment: "Unemployment", gdp_yoy: "GDP, 1 year", debt: "Public debt", deficit: "Public balance" },
+  europe: { hicp: "Inflation", unemployment: "Unemployment", gdp_yoy: "GDP, 1 year", yield: "10-year yield", debt: "Debt", deficit: "Public balance" },
   europeTitle: {
     hicp: (when, low, high) => `${when}, inflation ranges from ${low} to ${high}.`,
     unemployment: (when, low, high) => `${when}, unemployment ranges from ${low} to ${high}.`,
     gdp_yoy: (when, low, high) => `${when}, 1-year growth ranges from ${low} to ${high}.`,
+    yield: (when, low, high) => `${when}, 10-year yields range from ${low} to ${high}.`,
     debt: (when, low, high) => `${when}, public debt ranges from ${low} to ${high}, as a % of GDP.`,
     deficit: (when, low, high) => `${when}, the public balance ranges from ${low} to ${high}, as a % of GDP.`,
   },
-  europeNote: { debt: "EU threshold: 60% of GDP.", deficit: "Seasonally adjusted. EU limit: a 3% deficit." },
-  europeCarried: "Countries with no figure for this date are dark grey on the map.",
-  replay: "Replay 10 years",
+  europeNote: { yield: "What a government pays to borrow for 10 years, monthly average.", debt: "EU threshold: 60% of GDP.", deficit: "Seasonally adjusted. EU limit: a 3% deficit." },
+  replay: "Replay",
   pause: "Pause",
   dateLabel: "Date",
   euroDashed: "euro area dashed",

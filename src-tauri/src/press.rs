@@ -154,7 +154,7 @@ fn parse(feed: &Feed, body: &str) -> Vec<Article> {
             let summary = text_of(block, "description")
                 .or_else(|| text_of(block, "summary"))
                 .filter(|text| *text != title)
-                .map(shorten)
+                .map(|text| shorten(space_sentences(&text)))
                 .unwrap_or_default();
             link.starts_with(feed.site).then(|| Article {
                 source: feed.source.into(),
@@ -166,6 +166,21 @@ fn parse(feed: &Feed, body: &str) -> Vec<Article> {
             })
         })
         .collect()
+}
+
+/// « saisonnières).Les prix » → « saisonnières). Les prix » : l'Insee colle parfois deux phrases.
+/// Un sigle (« U.S.A ») n'est pas touché : il faut une minuscule ou une parenthèse avant le point.
+fn space_sentences(text: &str) -> String {
+    let mut spaced = String::with_capacity(text.len() + 4);
+    let (mut before, mut last) = (' ', ' ');
+    for c in text.chars() {
+        if last == '.' && c.is_uppercase() && (before.is_lowercase() || before == ')') {
+            spaced.push(' ');
+        }
+        spaced.push(c);
+        (before, last) = (last, c);
+    }
+    spaced
 }
 
 fn shorten(text: String) -> String {
@@ -315,6 +330,19 @@ mod tests {
         // Un lien vers un autre site est refusé.
         assert!(parse(&FEEDS[0], FED).is_empty());
         assert!(parse(&FEEDS[0], "<html>erreur</html>").is_empty());
+    }
+
+    #[test]
+    fn phrases_collees() {
+        let of = |text| space_sentences(text);
+        assert_eq!(
+            of("(corrigées des saisons).Les prix reculent.À l'inverse, l'U.S.A. tient."),
+            "(corrigées des saisons). Les prix reculent. À l'inverse, l'U.S.A. tient."
+        );
+        assert_eq!(
+            of("En hausse de 0.3 %. Rien d'autre."),
+            "En hausse de 0.3 %. Rien d'autre."
+        );
     }
 
     #[test]

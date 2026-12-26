@@ -51,6 +51,6 @@ window.addEventListener("DOMContentLoaded", () => {
   window.setTimeout(() => void renderBanner(), 0);
   void demoDate().then(renderBanner, renderBanner);
   void demoHasNews().then((has) => {
-    for (const id of ["news-title", "desk-news"]) document.getElementById(id)?.toggleAttribute("hidden", !has);
+    document.getElementById("calendar-news")?.toggleAttribute("hidden", !has);
   });
 });

@@ -423,6 +423,7 @@ pub fn export_name(id: &str) -> Option<&'static str> {
             "yields",
             "spreads",
             "curve",
+            "today",
             "map",
             "sheet",
             "journal",

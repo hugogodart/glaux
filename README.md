@@ -64,14 +64,15 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Excel export of all historical series (daily, monthly, by country, Eurostat, quarterly, yield curve and forecast sheets, sources), in one click
 - Choose which indicators to show and drag them into your own order; the panel shrinks to fit
 - Glaux window (⌘D / Ctrl+D), dark or light, with one screen at a time:
-  - Today: one sentence, 12 euro area indicators placed in their last 10 years, what drives inflation (energy, services, food, goods), figures at their highest or lowest in years, next releases and news
+  - Today: one sentence, the key euro area indicators placed in their last 10 years (8 at first, 12 on demand), what drives inflation (energy, services, food, goods), figures at their highest or lowest in years, next releases and news
   - News: releases from the ECB, Eurostat, Insee and the Fed, from their own public feeds, by source and topic
-  - Calendar and surprises: what the ECB expects before each inflation and GDP release, and the gap with the published figure over the last 12 months
+  - Calendar and surprises: what the ECB expects before each inflation and GDP release, and the gap with the published figure over the last 12 months; and the latest releases and revisions
   - Central banks: policy rates of 16 central banks (last move, change over 1 year, 10-year chart against the ECB), and how the 2-year and 10-year yields moved on each ECB decision day since July 2022, next to an ordinary day
-  - Map of Europe: inflation, unemployment, GDP, public debt and balance for the 27 EU countries, date by date over 10 years
+  - Map of Europe: inflation, unemployment, GDP, 10-year yields, public debt and balance for the 27 EU countries, at any date since 2001, with a replay
   - Inflation simulator: a yearly pace for each component, inflation month by month until the end of next year, next to the ECB's quarterly path and its scenarios
-  - Heatmap and country sheets: 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries; sheets with every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF; and a "What's new" list of the latest releases and revisions
-- Time machine: go back to any month since 2001 (map of the 27 EU countries, key figures, replay), with what the ECB expected at the time against what happened; and "when have we seen this before?": the past months closest to today on 10 measures, and what came next
+  - Euro area and countries, in two views. Heatmap: 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries. Sheet: every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF
+- Understand: 33 short written explanations of the indicators and calculations, in the app and searchable (Cmd/Ctrl + F), with the latest euro area figure
+- Time machine: go back to any month since 2001 to see what the ECB expected for inflation, growth and unemployment, and what happened; and "when have we seen this before?": the past months closest to today on 10 measures, and what came next
 - Public debt: for the euro area and 8 countries, debt, balance, the rate paid on debt against nominal growth, and what is missing to stabilise debt; plus a 10-year projection with adjustable growth, borrowing rate and primary balance
 - Forecast journal: write down a dated forecast (inflation, GDP, unemployment, ECB rate, 10-year yields) with your reasoning; Glaux checks it against the first published figure and against simply assuming no change
 - Taylor rule: the rate given by the latest euro area figures against the ECB deposit rate, over 10 years, with every assumption adjustable (inflation measure, neutral rate, equilibrium unemployment, weights)

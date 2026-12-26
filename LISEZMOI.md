@@ -190,14 +190,15 @@ Rubrique « États-Unis », masquée par défaut (« Indicateurs affichés » po
 
 Vraie fenêtre (Dock et ⌘⇥ sur Mac tant qu'elle est ouverte), créée à la demande et détruite à la fermeture. Ouverture :
 icône en damier du panneau, ⌘D / Ctrl+D, ou menu de l'icône. Page `desk.html`, code `src/desk.ts`, styles
-`src/desk.css`, exports `src/desk-export.ts`. Un écran à la fois, choisi à gauche ou par ⌘1 à ⌘9, ⌘0, et ⌘T pour remonter le temps (`TABS`, `NUMBERED` dans
-desk.ts) ; taille de la fenêtre dans prefs.json (`deskSize`).
+`src/desk.css`, exports `src/desk-export.ts`. Un écran à la fois, choisi à gauche ou par ⌘1 à ⌘9 puis ⌘0, dans l'ordre du menu, et ⌘T pour remonter le
+temps (`TABS`, `MENU`, `NUMBERED` dans desk.ts). Trois groupes : suivre, comparer, simuler. Le pays choisi vaut pour tous
+les écrans (`src/place.ts`) ; taille de la fenêtre dans prefs.json (`deskSize`).
 
 **Style (v2.0)** : interface en noir, blanc et gris, couleur réservée aux données ; version sombre ou claire
 (`src/theme.ts`, même choix pour le panneau). Couleurs dans `src/styles.css`, et en dur pour les images dans
 `src/chart.ts` (`COLORS`) : garder les deux identiques. Police Archivo, livrée avec l'app (`src/fonts`, licence OFL).
 
-**Aujourd'hui** (`get_today`, `today.rs`, `src/desk-today.ts`) : place de 12 indicateurs dans leurs 10 dernières années,
+**Aujourd'hui** (`get_today`, `today.rs`, `src/desk-today.ts`) : place de 8 indicateurs (12 sur demande) dans leurs 10 dernières années,
 et chiffres inhabituels de tous les pays (5 % les plus hauts ou les plus bas, jamais vus depuis 2 ans au moins).
 
 **Actualités** (`get_press`, `press.rs`, `src/desk-press.ts`) : 5 flux publics (BCE : communiqués et statistiques ;
@@ -221,13 +222,17 @@ en valeur) et 3 à la BCE (taux des nouveaux emprunts à plus d'un an, durée mo
 Tout est calculé sur 4 trimestres. La projection et ses contrôles sont décrits en tête de `src/debt.ts`. Si la BCE ne répond
 pas, les taux et durées écrits dans `KNOWN` (`debt.rs`) servent : les relire une fois par an.
 
-**Carte d'Europe** (`get_europe`, `europe.rs`, `src/desk-europe.ts`) : 27 pays, 5 requêtes à Eurostat, deux fois par jour au
-plus. Contours : `src/europe-shapes.json`, tirés de Natural Earth (domaine public).
+**Carte d'Europe** (`get_europe` et `get_timeline`, `src/desk-europe.ts`) : 27 pays depuis 2001. `timeline.rs` donne 25 ans
+(inflation, chômage, PIB, taux à 10 ans, dette) ; `europe.rs`, 10 ans en attendant, et le solde public ; deux fois par jour au
+plus. Repères Lehman, Covid… : `src/events.ts`. Contours : `src/europe-shapes.json`, tirés de Natural Earth (domaine public).
 
 **Simulateur d'inflation** (`get_components`, `components.rs`, `src/inflation.ts`, `src/desk-simulator.ts`) : la formule et ses
 contrôles sont décrits en tête de `src/inflation.ts`.
 
-**Remonter le temps** (`get_timeline`, `timeline.rs`, `src/timeline.ts`, `src/desk-time.ts`) : 6 requêtes à Eurostat (27 pays
+**Comprendre** (⌘F ; `src/desk-help.ts`, `src/help-topics.ts`) : volet de 33 explications écrites, en français et en anglais,
+d'abord celles de l'écran affiché, avec une recherche par mots. Aucune requête, aucune IA. Elles résument la page Méthodologie.
+
+**Remonter le temps** (deux vues : épisodes proches, prévisions de la BCE ; `get_timeline`, `timeline.rs`, `src/timeline.ts`, `src/desk-time.ts`) : 6 requêtes à Eurostat (27 pays
 depuis 2000, taux à 10 ans de la zone euro depuis 1999), deux fois par jour au plus. Les autres séries viennent de `get_history`.
 Prévisions passées de la BCE : `src/past-projections.json` (décembre 2000 à décembre 2026, en dixièmes de point) ; les éditions
 suivantes sont demandées à la BCE par `timeline.rs`. Méthode des épisodes proches en tête de `src/timeline.ts`.
@@ -235,7 +240,7 @@ suivantes sont demandées à la BCE par `timeline.rs`. Méthode des épisodes pr
 Ces sept jeux de données ont chacun leur fichier (`press`, `banks`, `debt`, `europe`, `components`, `timeline` et `projections.json`), à
 part du cache principal (`desk_data.rs`) : rien n'est demandé tant que l'écran n'est pas ouvert.
 
-**Tableau de conjoncture** (`get_map`, `conjuncture.rs`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.
+**Zone euro et pays**, premier affichage : tableau de conjoncture (`get_map`, `conjuncture.rs`) : une ligne par indicateur (19 pour la zone euro, 14 pour un pays), 13 mois.
 - Couleur = **rang centile** de la valeur sur les 10 dernières années de l'indicateur (part des valeurs plus basses,
   les égales pour moitié). 5 classes : moins de 10 %, moins de 25 %, la moitié du milieu, plus de 75 %, plus de 90 %.
 - Pourquoi un rang et pas un écart à la moyenne : les trimestres du Covid (−11 %, +12 %) gonflent tellement l'écart
@@ -247,7 +252,7 @@ part du cache principal (`desk_data.rs`) : rien n'est demandé tant que l'écran
   Moins de 2 ans de données : pas de couleur.
 - Clic sur une ligne (ou ↑ ↓) : sa courbe dessous, zone euro en pointillés pour un pays.
 
-**Fiche pays** (`get_sheet`) : l'essentiel en phrases (faits datés), tableau, quatre courbes sur 5 ans. Toutes les
+**Zone euro et pays**, deuxième affichage : fiche (`get_sheet`) : l'essentiel en phrases (faits datés), tableau, quatre courbes sur 5 ans. Toutes les
 comparaisons portent sur **la même période** : le chômage français d'octobre est comparé à celui de la zone euro
 d'octobre, même si novembre est déjà publié. Rang : 1 = valeur la plus élevée, 5 pays au moins. « Enregistrer le PDF » :
 page A4 (`save_sheet`), dans Images › Glaux.
@@ -255,17 +260,17 @@ page A4 (`save_sheet`), dans Images › Glaux.
 l'écart de taux (« spread_fr_it », calculé à la demande : `country_pair` dans store.rs). Sans choix, l'écart se mesure
 avec l'Allemagne, référence des marchés.
 
-**Mes prévisions** (⌘9 ; `get_journal`, `add_forecast`, `remove_forecast` ; `journal.rs`, `src/desk-journal.ts`) :
+**Mes prévisions** (`get_journal`, `add_forecast`, `remove_forecast` ; `journal.rs`, `src/desk-journal.ts`) :
 prévisions datées de l'utilisateur, dans `journal.json` (dossier de données ; à sauvegarder, elles ne se retéléchargent pas).
 Seulement une période pas encore publiée, avec des données de moins de 24 h ; supprimable le jour même. Résultat : premier
 chiffre reçu, noté à chaque actualisation. Point de comparaison : dernier chiffre connu ce jour-là. Absent de la démo web.
 
-**Règle de Taylor** (⌘8 ; `get_taylor`, `taylor.rs`, `src/desk-taylor.ts`) : Rust aligne les chiffres mois par mois, le
+**Règle de Taylor** (⌘9 ; `get_taylor`, `taylor.rs`, `src/desk-taylor.ts`) : Rust aligne les chiffres mois par mois, le
 calcul se fait dans l'interface (hypothèses réglables, retenues dans `localStorage`). Chômage d'équilibre : tableau
 `NATURAL` de `taylor.rs`, **à mettre à jour en mai et en novembre** (Commission européenne, AMECO, `ZNAWRU`, zone EA21).
 Copie lisible : https://api.db.nomics.world/v22/series/AMECO/ZNAWRU/EA21.1.0.0.0.ZNAWRU?observations=1
 
-**Quoi de neuf** (`get_news`, `news.json`, 60 jours) : à chaque actualisation, comparaison des données reçues à celles du
+**Sorti récemment**, dans le calendrier (`get_news`, `news.json`, 60 jours) : à chaque actualisation, comparaison des données reçues à celles du
 cache : nouvelle période, révision visible à une décimale, taux de dépôt décidé, nouvelles projections. Les séries
 quotidiennes de marché n'y figurent pas.
 

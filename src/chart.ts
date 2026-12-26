@@ -251,7 +251,8 @@ export function renderSparkline(values: number[], display: Display): SVGSVGEleme
 // ---------- Courbe de la vue détail (SVG survolable) ----------
 
 const DETAIL_PAD = { left: 0, right: 8, top: 8, bottom: 18 };
-const DETAIL_LABEL_FONT = `10px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
+// 11 px : la taille de la fenêtre (desk.css) ; 10 px dans le panneau.
+const DETAIL_LABEL_FONT = `11px -apple-system, BlinkMacSystemFont, "Segoe UI", system-ui, sans-serif`;
 const DETAIL_LABEL_GAP = 6; // espace entre les valeurs des graduations et la courbe
 
 /**

@@ -5,12 +5,12 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Glaux</title>
     <link rel="icon" type="image/png" href="../favicon.png" />
-    <script type="module" crossorigin src="./demo.js"></script>
-    <link rel="stylesheet" crossorigin href="./demo.css">
     <meta property="og:title" content="Glaux, la démo dans le navigateur" />
     <meta property="og:description" content="La conjoncture de la zone euro, avec les données officielles de la BCE et d'Eurostat. Sans rien installer." />
     <meta property="og:image" content="https://hugogodart.github.io/glaux/remonter-le-temps.png" />
     <meta property="og:url" content="https://hugogodart.github.io/glaux/demo/" />
+    <script type="module" crossorigin src="./demo.js"></script>
+    <link rel="stylesheet" crossorigin href="./demo.css">
   </head>
   <body>
     <!-- Fenêtre de Glaux (src/desk.ts) : un écran à la fois, choisi à gauche. -->
@@ -37,19 +37,35 @@
         </div>
       </nav>
       <div class="desk__screen">
+      <!-- Comprendre (src/desk-help.ts) : volet par-dessus l'écran, à droite. -->
+      <aside class="help" id="desk-help" aria-labelledby="help-title" hidden>
+        <div class="help__head">
+          <h2 id="help-title"></h2>
+          <button type="button" class="icon-button" id="help-close">✕</button>
+        </div>
+        <input type="text" id="help-search" autocomplete="off" spellcheck="false" />
+        <div class="help__body" id="help-body"></div>
+      </aside>
       <header class="desk__header">
         <div class="desk__heading">
           <h1 id="desk-title"></h1>
           <p class="soft" id="desk-sub" hidden></p>
         </div>
         <div class="desk__actions">
+          <button type="button" class="link-button" id="desk-understand" aria-expanded="false" aria-controls="desk-help"></button>
           <button type="button" class="link-button" id="desk-copy"></button>
           <button type="button" class="link-button link-button--gold" id="desk-save"></button>
         </div>
       </header>
 
-      <!-- Zone euro ou un pays : le même choix pour le tableau de conjoncture et la fiche. -->
-      <nav class="desk__countries" id="desk-countries"></nav>
+      <!-- « Zone euro et pays » : le pays, et l'un des deux affichages (tableau de 13 mois ou fiche). -->
+      <div class="desk__choices" id="desk-choices">
+        <nav class="desk__countries" id="desk-countries"></nav>
+        <div class="segmented" role="group" id="desk-view">
+          <button type="button" data-view="map"></button>
+          <button type="button" data-view="sheet"></button>
+        </div>
+      </div>
 
       <!-- Remonter le temps (src/desk-time.ts). -->
       <div class="page" id="view-time" role="region" hidden>
@@ -69,19 +85,17 @@
               <p class="soft hint" id="time-followed-note"></p>
             </section>
           </div>
-          <div class="time__pair" id="time-travel" hidden>
-            <section>
-              <div class="segmented" role="group" id="time-indicators"></div>
-              <svg class="europe__map time__map" id="time-map" role="img"></svg>
-              <div class="europe__legend" id="time-legend"></div>
-            </section>
-            <section class="time__right">
-              <div class="time__figures" id="time-figures"></div>
-              <div class="head"><h2 id="time-forecast-title"></h2><div class="legend" id="time-forecast-legend"></div></div>
-              <div class="segmented" role="group" id="time-forecast-choice"></div>
-              <div class="time__bars" id="time-forecast"></div>
-              <p class="soft hint" id="time-forecast-note"></p>
-            </section>
+          <div class="time__travel" id="time-travel" hidden>
+            <div class="time__figures" id="time-figures"></div>
+            <div class="head">
+              <h2 id="time-forecast-title"></h2>
+              <div class="legend" id="time-forecast-legend"></div>
+            </div>
+            <div class="time__forecasts" id="time-forecasts"></div>
+            <div class="time__end">
+              <span class="soft" id="time-forecast-unit"></span>
+              <button type="button" class="more" id="time-to-map"></button>
+            </div>
           </div>
         </div>
         <div class="time__bar" id="time-bar" hidden>
@@ -102,7 +116,10 @@
           <div class="today__top">
             <div>
               <table class="today__table" id="today-table"></table>
-              <p class="soft hint" id="today-key"></p>
+              <div class="today__under">
+                <button type="button" class="more" id="today-more"></button>
+                <p class="soft hint" id="today-key"></p>
+              </div>
             </div>
             <section class="figure">
               <div class="head"><h2 id="today-chart-title"></h2><span class="readout" id="today-readout"></span></div>
@@ -141,8 +158,16 @@
 
       <!-- Calendrier et surprises (src/desk-calendar.ts). -->
       <div class="page" id="view-calendar" role="region" hidden>
-        <h2 id="calendar-upcoming-title"></h2>
-        <table class="sheet__table calendar__table" id="calendar-table"></table>
+        <div class="calendar__top">
+          <section>
+            <h2 id="calendar-upcoming-title"></h2>
+            <table class="sheet__table calendar__table" id="calendar-table"></table>
+          </section>
+          <section id="calendar-news">
+            <h2 id="news-title"></h2>
+            <ul class="aside__list" id="desk-news"></ul>
+          </section>
+        </div>
         <div class="head calendar__past">
           <h2 id="calendar-past-title"></h2>
           <div class="legend" id="calendar-key"></div>
@@ -186,7 +211,10 @@
             <svg class="europe__map" id="europe-map" role="img"></svg>
             <div class="europe__time">
               <button type="button" class="choice" id="europe-play"></button>
-              <input type="range" id="europe-date" min="0" />
+              <div class="time__track">
+                <svg class="europe__pins" id="europe-pins"></svg>
+                <input type="range" id="europe-date" min="0" />
+              </div>
               <output id="europe-when"></output>
             </div>
           </div>
@@ -289,12 +317,6 @@
             <p class="detail__explain" id="focus-explain"></p>
           </section>
         </div>
-        <aside class="desk__aside">
-          <h2 class="aside__title" id="agenda-title"></h2>
-          <ul class="aside__list" id="desk-agenda"></ul>
-          <h2 class="aside__title" id="news-title"></h2>
-          <ul class="aside__list" id="desk-news"></ul>
-        </aside>
       </div>
 
       <div class="desk__body desk__body--sheet" id="view-sheet" role="region" hidden>
@@ -383,11 +405,6 @@
         </section>
         <section class="journal__list">
           <div class="taylor__result" id="taylor-result" hidden>
-            <p class="taylor__headline">
-              <span id="taylor-heading"></span>
-              <strong id="taylor-value"></strong><span id="taylor-comparison"></span>
-            </p>
-            <p class="journal__hint" id="taylor-range"></p>
             <div class="taylor__tables">
               <table class="sheet__table taylor__terms" id="taylor-terms"></table>
               <table class="sheet__table taylor__variants" id="taylor-variants"></table>

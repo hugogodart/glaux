@@ -1,15 +1,17 @@
-// Écran « Aujourd'hui » : une phrase, le tableau de la zone euro, d'où vient l'inflation, ce qui
-// sort de l'ordinaire, les prochains rendez-vous avec l'attendu de la BCE, et les actualités.
+// Écran « Aujourd'hui » : une phrase, l'essentiel de la zone euro (8 indicateurs ; les 12 sur
+// demande), d'où vient l'inflation, ce qui sort de l'ordinaire, les prochains rendez-vous avec
+// l'attendu de la BCE, et les actualités.
 // Rust calcule les rangs et les records (today.rs) ; la décomposition vient de inflation.ts.
 
 import { invoke } from "@tauri-apps/api/core";
 
 import { formatEventDate, upcomingEvents } from "./agenda";
 import { COLORS, renderDetailChart } from "./chart";
+import { renderTodayImage } from "./desk-export";
 import { setHeading } from "./desk-heading";
 import { articleItem } from "./desk-press";
 import { components, outlook, press } from "./desk-source";
-import { $, el, setText, svg } from "./dom";
+import { $, el, keep, load, setText, svg } from "./dom";
 import { formatFullPeriod, formatNumber, formatPercent, formatValue } from "./format";
 import { td } from "./i18n-desk";
 import { locale } from "./i18n";
@@ -20,13 +22,16 @@ import type { DashboardView, Observation, Release, TodayRow, TodayView, Unusual 
 
 const MONTHS = 60;
 /** Actualités et records montrés. */
-const NEWS = 5;
-const RECORDS = 6;
+const NEWS = 3;
+const RECORDS = 3;
+/** Lignes montrées au départ : tout l'écran tient alors dans une fenêtre d'ordinateur portable. */
+const ESSENTIAL = ["hicp", "core_inflation", "gdp_yoy", "esi", "unemployment", "deposit_rate", "yield_10y", "spread_fr"];
 /** Prévisions annuelles de la BCE : indicateurs concernés. */
 const PROJECTED = ["hicp", "core_inflation", "gdp_yoy", "unemployment"];
 
 let view: TodayView | null = null;
 let selected = "hicp";
+let complete = load("glaux.today.rows") === "all";
 let request = 0;
 let chartRequest = 0;
 let displayOf: (id: string) => Display | undefined = () => undefined;
@@ -45,8 +50,10 @@ function spark(values: number[]): SVGSVGElement {
   return svg("svg", { width: 74, height: 20, "aria-hidden": "true" }, svg("polyline", { points: values.map(point).join(" "), class: "today__spark" }));
 }
 
-/** Dans les 5 % les plus bas ou les 5 % les plus hauts : mêmes seuils que today.rs. */
-const isExtreme = (rank: number) => rank < 0.05 || rank > 0.95;
+/** Les 10 % les plus bas ou les plus hauts : seuils et couleurs du tableau de conjoncture. */
+const extreme = (rank: number): "low" | "high" | undefined => (rank < 0.1 ? "low" : rank > 0.9 ? "high" : undefined);
+
+const shownRows = (): TodayRow[] => (view?.rows ?? []).filter((row) => complete || ESSENTIAL.includes(row.id));
 
 function place(row: TodayRow, display: Display): SVGSVGElement {
   const x = (v: number) => 4 + ((v - row.min) / (row.max - row.min || 1)) * 98;
@@ -61,7 +68,7 @@ function place(row: TodayRow, display: Display): SVGSVGElement {
     { width: 106, height: 20, role: "img", "aria-label": text, "data-tooltip": text },
     svg("line", { x1: 4, x2: 102, y1: 10, y2: 10, class: "today__range" }),
     svg("line", { x1: x(row.low), x2: x(row.high), y1: 10, y2: 10, class: "today__middle" }),
-    svg("rect", { x: x(row.latest.value) - 2, y: 2, width: 4, height: 16, class: isExtreme(row.rank) ? "today__now is-extreme" : "today__now" }),
+    svg("rect", { x: x(row.latest.value) - 2, y: 2, width: 4, height: 16, class: `today__now is-${extreme(row.rank) ?? "usual"}` }),
   );
 }
 
@@ -92,7 +99,7 @@ function renderTable(): void {
   );
   (header.lastChild as HTMLElement).setAttribute("data-tooltip", texts.ecbHint(projectionYear()));
   const body = el("tbody");
-  for (const row of view.rows) {
+  for (const row of shownRows()) {
     const display = displayOf(row.id);
     if (!display) continue;
     const line = el("tr", row.id === selected ? "is-selected" : "");
@@ -118,6 +125,7 @@ function renderTable(): void {
   }
   table.replaceChildren(el("thead", "", header), body);
   setText("today-key", texts.placeKey);
+  setText("today-more", complete ? texts.fewerRows : texts.moreRows(view.rows.length));
 }
 
 // ---------- Courbe : décomposition de l'inflation, ou la ligne choisie ----------
@@ -199,18 +207,24 @@ function records(): Unusual[] {
   });
 }
 
-function renderUnusual(): void {
-  if (!view) return;
+/** [nom, « 7,7 %, au plus bas depuis nov. 2008 »] */
+function unusualItems(): [string, string][] {
   const texts = td();
-  const items = records().slice(0, RECORDS).flatMap((item) => {
+  return records().slice(0, RECORDS).flatMap((item) => {
     const display = displayOf(item.id);
     if (!display) return [];
     const value = formatValue(item.latest.value, display);
     const text = item.since
       ? texts.unusualText(value, item.highest, formatFullPeriod(item.since, true))
       : texts.unusualRecord(value, item.highest, formatFullPeriod(item.from, true));
-    return [el("li", "", el("b", "", unusualName(item.id) ?? ""), el("span", "soft", text))];
+    return [[unusualName(item.id) ?? "", text] as [string, string]];
   });
+}
+
+function renderUnusual(): void {
+  if (!view) return;
+  const texts = td();
+  const items = unusualItems().map(([name, text]) => el("li", "", el("b", "", name), el("span", "soft", text)));
   $("today-unusual")?.replaceChildren(...(items.length ? items : [el("li", "soft", texts.unusualNone)]));
   setText("today-chance", view.compared ? texts.unusualChance(view.extreme, view.compared, Math.round(view.compared / 10)) : "");
 }
@@ -261,13 +275,10 @@ function renderPress(): void {
 
 // ---------- Titre ----------
 
-function heading(): void {
+function headline(): { title: string; sub: string } {
   const texts = td();
   const hicp = view?.rows.find((r) => r.id === "hicp");
-  if (!view || !hicp) {
-    setHeading("today", texts.screens.today, texts.loading);
-    return;
-  }
+  if (!view || !hicp) return { title: texts.screens.today, sub: texts.loading };
   const change = hicp.previous ? hicp.latest.value - hicp.previous.value : 0;
   let title = texts.headlineInflation(formatPercent(hicp.latest.value), change);
   // Le record le plus ancien, zone euro et écarts de taux d'abord.
@@ -279,7 +290,12 @@ function heading(): void {
   if (wide && name) title += texts.headlineUnusual(name, wide.highest, (wide.since ?? wide.from).slice(0, 4));
   else if (last && last.parts[0] > 0) title += texts.headlineEnergy(formatPercent((last.parts[0] / last.total) * 100, 0));
   const date = new Intl.DateTimeFormat(locale(), { day: "numeric", month: "long", year: "numeric" }).format(new Date());
-  setHeading("today", title, texts.todaySub(date));
+  return { title, sub: texts.todaySub(date) };
+}
+
+function heading(): void {
+  const { title, sub } = headline();
+  setHeading("today", title, sub);
 }
 
 // ---------- Écran ----------
@@ -303,12 +319,61 @@ function renderAll(): void {
   renderPress();
 }
 
+/** Image : la phrase, l'essentiel, d'où vient l'inflation, ce qui sort de l'ordinaire. */
+export async function todayPng(): Promise<Uint8Array | null> {
+  const prices = components.value && readPrices(components.value.data);
+  if (!view || view.rows.length === 0 || !prices) return null;
+  const texts = td();
+  const published = await invoke<Observation[]>("get_history", { id: "hicp", months: MONTHS, until: null }).catch(() => []);
+  const months = history(prices, MONTHS);
+  const { title, sub } = headline();
+  return renderTodayImage({
+    title,
+    note: sub,
+    head: ["", texts.colLatest, texts.colBefore, texts.colPlace],
+    rows: view.rows.flatMap((row) => {
+      const display = displayOf(row.id);
+      if (!display || !ESSENTIAL.includes(row.id)) return [];
+      const at = (v: number) => (v - row.min) / (row.max - row.min || 1);
+      const before = row.previous ? formatValue(row.previous.value, display) : "—";
+      return [{
+        cells: [rowName(row.id, display), formatValue(row.latest.value, display), before],
+        low: at(row.low),
+        high: at(row.high),
+        now: at(row.latest.value),
+        extreme: extreme(row.rank),
+      }];
+    }),
+    key: texts.placeKey,
+    chartTitle: texts.breakdown,
+    chart: { months, totals: publishedTotals(months, published) },
+    parts: texts.parts,
+    line: texts.headline,
+    unusualTitle: texts.unusual,
+    unusual: unusualItems(),
+    source: texts.todaySource,
+  });
+}
+
 /** Actualités seules, quand la fenêtre reste ouverte sur cet écran (desk.ts). */
 export function refreshTodayPress(): void {
   void press.load(renderPress);
 }
 
 /** Le cache d'abord, puis les historiques de 10 ans s'ils manquent (comme la carte). */
+/** Dernier chiffre d'une ligne, pour « Comprendre » (desk-help.ts) ; rien tant que l'écran n'a pas été lu. */
+export function todayFigure(id: string): { name: string; value: string; date: string; share: number } | null {
+  const row = view?.rows.find((r) => r.id === id);
+  const display = row && displayOf(id);
+  if (!row || !display) return null;
+  return {
+    name: rowName(id, display),
+    value: formatValue(row.latest.value, display),
+    date: formatFullPeriod(row.latest.date, true),
+    share: Math.round(row.rank * 100),
+  };
+}
+
 export async function loadToday(): Promise<void> {
   const current = ++request;
   renderAll();
@@ -357,6 +422,14 @@ export function setupToday(
   $("today-table")?.addEventListener("click", choose);
   $("today-table")?.addEventListener("keydown", (event) => {
     if (event.key === "Enter") choose(event);
+  });
+  $("today-more")?.addEventListener("click", () => {
+    complete = !complete;
+    keep("glaux.today.rows", complete ? "all" : "essential");
+    // La ligne choisie vient d'être cachée : retour à l'inflation.
+    if (!shownRows().some((row) => row.id === selected)) selected = "hicp";
+    renderTable();
+    void renderChart();
   });
   $("today-to-calendar")?.addEventListener("click", () => open("calendar"));
   $("today-to-press")?.addEventListener("click", () => open("press"));

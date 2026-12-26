@@ -12,6 +12,7 @@ import { td } from "./i18n-desk";
 import type { DashboardView, Release } from "./types";
 
 const INDICATORS = ["hicp", "core_inflation", "gdp_qoq"];
+const PRICES = ["hicp", "core_inflation"];
 /** En dessous, l'écart peut venir des arrondis. */
 const NOISE = 0.15;
 
@@ -52,9 +53,8 @@ function renderUpcoming(): void {
 }
 
 /** Un point creux (attendu), un point plein (publié), reliés : la longueur du trait est la surprise. */
-function chart(releases: Release[], width: number, read: (r: Release | null) => void): SVGSVGElement {
+function chart(releases: Release[], values: number[], width: number, read: (r: Release | null) => void): SVGSVGElement {
   const [height, left, right, top, bottom] = [190, 6, width - 34, 12, 164];
-  const values = releases.flatMap((r) => [r.expected ?? 0, r.actual ?? 0]);
   const scale = niceScale(values, 1, 4);
   const band = (right - left) / releases.length;
   const x = (i: number) => left + (i + 0.5) * band;
@@ -93,9 +93,13 @@ function renderSurprises(): void {
   const container = $("calendar-charts");
   if (!container) return;
   const width = Math.floor((container.clientWidth - 40) / (container.clientWidth > 760 ? 2 : 1)) || 420;
+  const known = (ids: string[]) => (outlook.value?.past ?? []).filter((r) => ids.includes(r.indicator) && r.expected !== null && r.actual !== null);
+  const both = (releases: Release[]) => releases.flatMap((r) => [r.expected ?? 0, r.actual ?? 0]);
   const blocks = INDICATORS.flatMap((indicator) => {
-    const releases = (outlook.value?.past ?? []).filter((r) => r.indicator === indicator && r.expected !== null && r.actual !== null);
+    const releases = known([indicator]);
     if (releases.length === 0) return [];
+    // Les deux inflations ont la même échelle : une surprise de 0,2 point y a la même taille.
+    const values = both(PRICES.includes(indicator) ? known(PRICES) : releases);
     const gaps = releases.map(gapOf);
     const mean = gaps.reduce((a, g) => a + Math.abs(g), 0) / gaps.length;
     const score = texts.surpriseScore(
@@ -112,7 +116,7 @@ function renderSurprises(): void {
     };
     read(null);
     const title = el("h3", "", texts.indicators[indicator]);
-    return [el("section", "", el("div", "head", title, readout), chart(releases, width, read), el("p", "soft", score))];
+    return [el("section", "", el("div", "head", title, readout), chart(releases, values, width, read), el("p", "soft", score))];
   });
   const edition = outlook.value?.editions[outlook.value.editions.length - 1]?.edition;
   const latest = edition ? ` ${texts.edition(longMonth(edition))}.` : "";

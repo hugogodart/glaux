@@ -1,8 +1,8 @@
 // Fenêtre de Glaux (desk.html), ouverte depuis le panneau (⌘D) ou le menu de l'icône : un écran à
-// la fois, choisi à gauche. Ici, la navigation et deux écrans, pour la zone euro ou un pays :
-// - carte de conjoncture (13 mois, couleur selon le rang sur 10 ans), courbe de la ligne
-//   choisie, prochains rendez-vous et « Quoi de neuf » ;
-// - fiche pays : l'essentiel en phrases, tableau comparé, quatre courbes ; PDF A4.
+// la fois, choisi à gauche. Ici, la navigation, « Sorti récemment » (écran du calendrier) et l'écran
+// « Zone euro et pays », en deux affichages :
+// - tableau de conjoncture (13 mois, couleur selon le rang sur 10 ans) et courbe de la ligne choisie ;
+// - fiche : l'essentiel en phrases, tableau comparé, quatre courbes ; PDF A4.
 // Les autres écrans ont chacun leur fichier : desk-today, desk-time, desk-press, desk-calendar, desk-banks,
 // desk-europe, desk-simulator, desk-taylor, desk-debt, desk-journal, desk-sources.
 // Rust calcule (conjuncture.rs) ; ici, seulement de l'affichage.
@@ -10,12 +10,12 @@
 import { invoke } from "@tauri-apps/api/core";
 import { listen } from "@tauri-apps/api/event";
 
-import { formatCountdown, formatEventDate, upcomingEvents } from "./agenda";
 import { COLORS, renderDetailChart, type ChartSeries } from "./chart";
 import { debtPng, loadDebt, resizeDebt, setupDebt } from "./desk-debt";
 import { banksPng, loadBanks, resizeBanks, setupBanks } from "./desk-banks";
 import { loadCalendar, resizeCalendar, setupCalendar } from "./desk-calendar";
-import { europePng, loadEurope, resizeEurope, setupEurope } from "./desk-europe";
+import { closeHelp, helpFor, openHelp, setupHelp } from "./desk-help";
+import { europePng, loadEurope, resizeEurope, setupEurope, showEuropeAt } from "./desk-europe";
 import { renderMapImage, renderSheetPage, saveSheetPdf, type MapImage, type SheetPage } from "./desk-export";
 import { setHeading, showScreen } from "./desk-heading";
 import { journalPng, loadJournal, setupJournal } from "./desk-journal";
@@ -25,7 +25,7 @@ import { banks, components, debt, europe, outlook, press, timeline } from "./des
 import { loadSources } from "./desk-sources";
 import { loadTaylor, renderTaylorChart, setupTaylor, taylorPng } from "./desk-taylor";
 import { loadTime, resizeTime, setupTime, timePng } from "./desk-time";
-import { loadToday, refreshTodayPress, resizeToday, setupToday } from "./desk-today";
+import { loadToday, refreshTodayPress, resizeToday, setupToday, todayPng } from "./desk-today";
 import { copyPng, savePng } from "./export";
 import {
   IS_MAC,
@@ -55,24 +55,33 @@ import {
   splitCountrySeries,
   type Display,
 } from "./indicators";
+import { choosePlace, place } from "./place";
 import { setTheme, setupTheme, theme, type Theme } from "./theme";
 import { setupTooltips } from "./tooltip";
 import type { DashboardView, MapCell, MapRow, MapView, News, Observation, SheetRow, SheetView } from "./types";
 
-/** Écrans, dans l'ordre du menu. */
-const TABS = ["today", "time", "press", "calendar", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal", "sources"] as const;
+/** Écrans, dans l'ordre du menu. « sheet » est le deuxième affichage de « map » : une seule entrée. */
+const TABS = ["today", "calendar", "press", "europe", "map", "sheet", "banks", "time", "simulator", "taylor", "debt", "journal", "sources"] as const;
 type Tab = (typeof TABS)[number];
-/** Raccourcis : ⌘T pour remonter le temps ; les autres, ⌘1 à ⌘9 puis ⌘0 (les deux derniers n'en ont pas). */
-const NUMBERED: Tab[] = TABS.filter((name) => name !== "time");
+const MENU: { group?: string; tabs: Tab[] }[] = [
+  { group: "follow", tabs: ["today", "calendar", "press"] },
+  { group: "compare", tabs: ["europe", "map", "banks", "time"] },
+  { group: "simulate", tabs: ["simulator", "taylor", "debt", "journal"] },
+  { tabs: ["sources"] },
+];
+/** Raccourcis : ⌘1 à ⌘9 puis ⌘0, dans l'ordre du menu ; ⌘T aussi pour remonter le temps. */
+const NUMBERED: Tab[] = MENU.flatMap(({ tabs }) => tabs);
 /** Écrans qui s'exportent en image (la fiche : en PDF). */
-const EXPORTED: Tab[] = ["time", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal"];
+const EXPORTED: Tab[] = ["today", "time", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal"];
 
 // ---------- État ----------
 
 let dashboard: DashboardView | null = null;
 let tab: Tab = TABS.find((name) => name === load("glaux.desk.screen")) ?? "today";
-/** Pays affiché (undefined : zone euro), retenu d'une fois sur l'autre. */
-let country = COUNTRY_CODES.find((code) => code === load("glaux.desk.country"));
+/** Dernier affichage de « Zone euro et pays ». */
+let countryView: Tab = load("glaux.desk.view") === "sheet" ? "sheet" : "map";
+/** Pays affiché (undefined : zone euro) ; choix commun à tous les écrans (place.ts). */
+let country = COUNTRY_CODES.find((code) => code === place());
 /** Fiche pays : pays de comparaison (undefined : zone euro). */
 let compare = COUNTRY_CODES.find((code) => code === load("glaux.desk.compare"));
 let map: MapView | null = null;
@@ -269,6 +278,30 @@ function renderMap(): void {
   // Écran étroit (démo sur téléphone) : la carte défile, on montre d'abord les derniers mois.
   if (table.parentElement) table.parentElement.scrollLeft = table.scrollWidth;
   renderLegend();
+  countryHeading();
+}
+
+/** Titre de « Zone euro et pays » : la conclusion de l'affichage choisi. */
+function countryHeading(): void {
+  const texts = td();
+  const name = countryName(country);
+  if (map && map.rows.length > 0) {
+    // Dernier chiffre de chaque ligne, s'il a une couleur : les 10 % les plus hauts, les plus bas.
+    const ranked = map.rows.flatMap(({ id, cells }) => {
+      const last = cells.filter((cell) => cell.value !== null).pop();
+      return last && last.rank !== null ? [{ name: rowDisplay(id)?.label ?? id, rank: rankClass(last.rank) }] : [];
+    });
+    const names = (rank: number) => ranked.filter((row) => row.rank === rank).map((row) => row.name);
+    const [high, low] = [names(4), names(0)];
+    setHeading("map", texts.mapHeadline(name, high.length, low.length, ranked.length), texts.mapHeadlineSub(high, low));
+  }
+  const value = (base: string) => {
+    const row = sheetRow(base);
+    const display = row && rowDisplay(row.id);
+    return row?.latest && display ? formatValue(row.latest.value, display) : null;
+  };
+  const [inflation, growth, unemployment] = [value("hicp"), value("gdp_yoy"), value("unemployment")];
+  if (inflation && growth && unemployment) setHeading("sheet", texts.sheetHeadline(name, inflation, growth, unemployment));
 }
 
 function renderLegend(): void {
@@ -429,21 +462,7 @@ function focusRow(id: string): void {
   void renderFocus();
 }
 
-// ---------- À venir, quoi de neuf ----------
-
-function renderAgenda(): void {
-  const events = upcomingEvents(dashboard?.agenda).sort((a, b) => a.date.getTime() - b.date.getTime());
-  $("desk-agenda")?.replaceChildren(
-    ...events.map((event) => {
-      const item = el("li", "aside__item");
-      item.setAttribute("data-tooltip", event.hint);
-      const line = el("div", "aside__line");
-      line.append(el("span", "aside__name", event.label), el("span", "aside__when", formatEventDate(event.date)));
-      item.append(line, el("div", "aside__values", formatCountdown(event.daysLeft)));
-      return item;
-    }),
-  );
-}
+// ---------- Sorti récemment ----------
 
 /** Regroupe une publication (même indicateur, même période, même jour) : zone euro et pays ensemble. */
 function groupNews(list: News[]): News[][] {
@@ -459,7 +478,7 @@ function groupNews(list: News[]): News[][] {
 }
 
 /** Nombre de publications affichées. */
-const NEWS_SHOWN = 14;
+const NEWS_SHOWN = 4;
 
 function codeOfSeries(id: string): string | undefined {
   return splitCountrySeries(id)?.[1] ?? /^(?:yield|spread)_([a-z]{2})$/.exec(id)?.[1];
@@ -702,6 +721,7 @@ function renderSheet(): void {
     body.append(row);
   }
   $("sheet-table")?.replaceChildren(head, body);
+  countryHeading();
 }
 
 type LoadedChart = { id: string; display: Display; series: ChartSeries[] };
@@ -842,8 +862,8 @@ async function runExport(action: "copy" | "save"): Promise<void> {
       const png = await renderMapImage(image);
       if (action === "copy") await copyPng(png);
       else await savePng(png, "map", "landscape");
-    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks" || tab === "debt" || tab === "time") {
-      const draw = { journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng, debt: debtPng, time: timePng }[tab];
+    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks" || tab === "debt" || tab === "time" || tab === "today") {
+      const draw = { today: todayPng, journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng, debt: debtPng, time: timePng }[tab];
       const png = await draw();
       if (!png) throw new Error(tab === "journal" ? strings.journalEmpty : strings.mapEmpty);
       if (action === "copy") await copyPng(png);
@@ -921,20 +941,27 @@ function renderStatus(view: DashboardView): void {
 function renderTexts(): void {
   const strings = t();
   $("desk-menu")?.replaceChildren(
-    ...TABS.map((name) => {
-      const k = NUMBERED.indexOf(name);
-      const button = el("button", "", td().screens[name]);
-      button.type = "button";
-      button.dataset.tab = name;
-      if (k < 10) button.setAttribute("data-tooltip", keys(k < 0 ? "T" : String((k + 1) % 10)));
-      return button;
-    }),
+    ...MENU.flatMap(({ group, tabs }) => [
+      el("p", "desk__group", group ? td().groups[group] : ""),
+      ...tabs.map((name) => {
+        const k = NUMBERED.indexOf(name);
+        const button = el("button", "", td().screens[name]);
+        button.type = "button";
+        button.dataset.tab = name;
+        if (k < 10) button.setAttribute("data-tooltip", keys(String((k + 1) % 10)));
+        return button;
+      }),
+    ]),
   );
+  document.querySelectorAll<HTMLButtonElement>("#desk-view button").forEach((button) => {
+    button.textContent = td().countryViews[button.dataset.view ?? ""];
+  });
   $("desk-nav")?.setAttribute("aria-label", td().menu);
   $("desk-theme")?.setAttribute("aria-label", td().appearance);
   renderTheme();
-  setText("agenda-title", strings.comingUp);
-  setText("news-title", strings.whatsNew);
+  setText("news-title", td().justOut);
+  setText("desk-understand", td().helpTitle);
+  $("desk-understand")?.setAttribute("data-tooltip", keys("F"));
   const periods: Record<string, string> = {
     12: strings.oneYear,
     60: strings.fiveYears,
@@ -966,18 +993,21 @@ function showTab(): void {
     view?.toggleAttribute("hidden", tab !== name);
     view?.setAttribute("aria-label", td().screens[name]);
   }
-  // Zone euro ou un pays : seulement pour le tableau de conjoncture et la fiche.
-  $("desk-countries")?.toggleAttribute("hidden", tab !== "map" && tab !== "sheet");
+  $("desk-choices")?.toggleAttribute("hidden", tab !== "map" && tab !== "sheet");
+  document.querySelectorAll<HTMLButtonElement>("#desk-view button").forEach((button) => {
+    button.classList.toggle("is-active", button.dataset.view === tab);
+    button.setAttribute("aria-pressed", String(button.dataset.view === tab));
+  });
+  const entry = tab === "sheet" ? "map" : tab;
   document.querySelectorAll<HTMLButtonElement>("#desk-menu button").forEach((button) => {
-    if (button.dataset.tab === tab) button.setAttribute("aria-current", "page");
+    if (button.dataset.tab === entry) button.setAttribute("aria-current", "page");
     else button.removeAttribute("aria-current");
   });
-  // Écrans anciens : leur nom ; les autres écrivent leur propre phrase.
-  const zone = country ? countryName(country) : countryName(undefined).toLowerCase();
-  if (tab === "map") setHeading("map", `${td().screens.map}, ${zone}`);
-  if (tab === "sheet") setHeading("sheet", countryName(country));
+  // Leur nom, en attendant la phrase que chaque écran écrit avec ses chiffres.
+  if (tab === "map" || tab === "sheet") setHeading(tab, countryName(country));
   if (tab === "taylor" || tab === "journal") setHeading(tab, td().screens[tab]);
   renderButtons();
+  helpFor(tab);
 }
 
 /** Recharge l'onglet affiché. */
@@ -1005,6 +1035,15 @@ function chooseTab(next: Tab): void {
   if (next === tab) return;
   tab = next;
   keep("glaux.desk.screen", tab);
+  if (tab === "map" || tab === "sheet") {
+    countryView = tab;
+    keep("glaux.desk.view", tab);
+    // Pays choisi sur la carte ou dans la dette ; un pays que Glaux ne suit pas ici est ignoré.
+    const chosen = place();
+    const next = chosen === "" ? undefined : (COUNTRY_CODES.find((code) => code === chosen) ?? country);
+    if (next !== country) [country, map, sheet] = [next, null, null];
+    renderCountries();
+  }
   $(`view-${tab}`)?.scrollTo(0, 0);
   refreshView();
 }
@@ -1012,7 +1051,10 @@ function chooseTab(next: Tab): void {
 function chooseCountry(code: string | undefined): void {
   if (code === country) return;
   country = code;
-  keep("glaux.desk.country", code ?? "");
+  choosePlace(code);
+  // Ne pas titrer un pays avec les chiffres du précédent.
+  map = null;
+  sheet = null;
   renderCountries();
   refreshView();
 }
@@ -1025,14 +1067,13 @@ function render(view: DashboardView): void {
   renderStatus(view);
   if (view.refreshing && !languageChanged) return; // mêmes données : seul le statut change
   renderCountries();
-  renderAgenda();
   void loadNews();
   refreshView();
 }
 
 function refreshNow(): void {
   // Actualités et données de l'écran affiché : Rust ne redemande que ce qui a vieilli.
-  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe], simulator: [components], debt: [debt], time: [timeline] };
+  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe, timeline], simulator: [components], debt: [debt], time: [timeline] };
   for (const source of own[tab as keyof typeof own] ?? []) void source.load(() => undefined, true).then(refreshView);
   invoke("refresh_now").catch((err) => console.error("Actualisation impossible :", err));
 }
@@ -1062,6 +1103,10 @@ function listenToUser(): void {
   $("desk-countries")?.addEventListener("click", (event) => {
     const chip = (event.target as Element | null)?.closest<HTMLElement>(".chip");
     if (chip) chooseCountry(chip.dataset.country || undefined);
+  });
+  $("desk-view")?.addEventListener("click", (event) => {
+    const view = (event.target as Element | null)?.closest<HTMLElement>("[data-view]")?.dataset.view;
+    if (view === "map" || view === "sheet") chooseTab(view);
   });
   $("sheet-compare-select")?.addEventListener("change", (event) => {
     const value = (event.target as HTMLSelectElement).value;
@@ -1103,6 +1148,7 @@ function listenToUser(): void {
       c: () => void runExport("copy"),
       e: () => void runExport("save"),
       t: () => openTab("time"),
+      f: openHelp,
     };
     // Rang de la touche plutôt que son caractère : « & » pour le 1 d'un clavier français.
     const digit = /^(?:Digit|Numpad)([0-9])$/.exec(event.code)?.[1];
@@ -1134,7 +1180,9 @@ function listenToUser(): void {
     }, 80);
   });
   // Retour sur la fenêtre un autre jour : comptes à rebours à jour.
-  window.addEventListener("focus", renderAgenda);
+  window.addEventListener("focus", () => {
+    if (tab === "calendar") loadCalendar();
+  });
   // Actualités à jour sans rien faire : fenêtre laissée ouverte, ou retour dessus.
   window.addEventListener("focus", refreshPress);
   window.setInterval(refreshPress, PRESS_CHECK_MS);
@@ -1156,9 +1204,9 @@ function refreshPress(): void {
 
 /** Écran demandé par le menu, un raccourci ou un lien ; ignoré s'il est absent (démo web). */
 function openTab(name: string): void {
-  const next = TABS.find((known) => known === name);
+  const next = NUMBERED.find((known) => known === name);
   const button = document.querySelector<HTMLElement>(`#desk-menu [data-tab="${next}"]`);
-  if (next && button?.offsetParent) chooseTab(next);
+  if (next && button?.offsetParent) chooseTab(next === "map" ? countryView : next);
 }
 
 async function start(): Promise<void> {
@@ -1169,7 +1217,15 @@ async function start(): Promise<void> {
   setupTaylor();
   setupToday(rowDisplay, () => dashboard, openTab);
   setupPress();
-  setupTime();
+  setupHelp((name) => {
+    openTab(name);
+    // Fenêtre étroite : le volet cacherait l'écran demandé.
+    if (window.innerWidth < 1100) closeHelp();
+  });
+  setupTime((month) => {
+    showEuropeAt(month);
+    openTab("europe");
+  });
   setupCalendar(() => dashboard);
   setupBanks();
   setupDebt();

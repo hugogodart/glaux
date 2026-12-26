@@ -224,6 +224,97 @@ export async function renderJournalImage(image: JournalImage): Promise<Uint8Arra
   return encode(canvas, "png");
 }
 
+// ---------- Aujourd'hui ----------
+
+export type TodayImage = {
+  title: string;
+  note: string;
+  head: string[];
+  /** Nom, dernier, avant ; puis la place sur 10 ans : bande centrale et dernier chiffre, de 0 à 1. */
+  rows: { cells: string[]; low: number; high: number; now: number; extreme?: "low" | "high" }[];
+  key: string;
+  chartTitle: string;
+  chart: Stacked;
+  parts: string[];
+  line: string;
+  unusualTitle: string;
+  unusual: [string, string][];
+  source: string;
+};
+
+export async function renderTodayImage(image: TodayImage): Promise<Uint8Array> {
+  const [width, height, left, right] = [1200, 710, 48, 1152];
+  const { canvas, ctx } = canvasOf(width, height, 2);
+  const top = drawHeading(ctx, image.title, image.note, left, right) + 44;
+
+  // Tableau.
+  const [latest, before, bar, end] = [left + 318, left + 398, left + 424, left + 544];
+  const step = 38;
+  const text = (value: string, x: number, y: number, align: CanvasTextAlign, font: string, color: string) => {
+    ctx.textAlign = align;
+    ctx.font = `${font} ${SANS}`;
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+  };
+  text(image.head[1], latest, top, "right", "13px", COLORS.doux);
+  text(image.head[2], before, top, "right", "13px", COLORS.doux);
+  text(image.head[3], end, top, "right", "13px", COLORS.doux);
+  image.rows.forEach(({ cells, low, high, now, extreme }, k) => {
+    const y = top + 12 + k * step;
+    ctx.fillStyle = COLORS.trait;
+    ctx.fillRect(left, y, end - left, 1);
+    text(cells[0], left, y + 25, "left", "16px", COLORS.texte);
+    text(cells[1], latest, y + 25, "right", "600 16.5px", COLORS.texte);
+    text(cells[2], before, y + 25, "right", "16px", COLORS.doux);
+    const [x, middle] = [(share: number) => bar + share * (end - bar - 4), y + step / 2];
+    ctx.fillStyle = COLORS.gris;
+    ctx.fillRect(bar, middle, end - bar, 1);
+    ctx.globalAlpha = 0.55;
+    ctx.fillRect(x(low), middle - 3, x(high) - x(low), 7);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = extreme === "low" ? RANK_COLORS[0] : extreme === "high" ? RANK_COLORS[4] : COLORS.texte;
+    ctx.fillRect(x(now), middle - 9, 4, 19);
+  });
+  const under = top + 12 + image.rows.length * step;
+  ctx.fillStyle = COLORS.trait;
+  ctx.fillRect(left, under, end - left, 1);
+  ctx.font = `12.5px ${SANS}`;
+  wrap(ctx, image.key, end - left, 2).forEach((line, k) => text(line, left, under + 22 + k * 17, "left", "12.5px", COLORS.doux));
+
+  // D'où vient l'inflation.
+  const x0 = end + 44;
+  text(image.chartTitle, x0, top, "left", "600 16px", COLORS.texte);
+  drawStacked(ctx, image.chart, { left: x0, top: top + 14, width: right - x0, height: under - top - 14 }, 13);
+  let x = x0;
+  ctx.font = `13px ${SANS}`;
+  ctx.textAlign = "left";
+  [...image.parts, image.line].forEach((name, k) => {
+    const line = k === image.parts.length;
+    ctx.fillStyle = line ? COLORS.texte : PART_COLORS[k];
+    ctx.fillRect(x, line ? under + 16 : under + 12, line ? 16 : 10, line ? 3 : 10);
+    x += line ? 22 : 16;
+    ctx.fillStyle = COLORS.doux;
+    ctx.fillText(name, x, under + 22);
+    x += ctx.measureText(name).width + 14;
+  });
+
+  // Ce qui sort de l'ordinaire, en colonnes.
+  const y = under + 84;
+  text(image.unusualTitle, left, y, "left", "600 16px", COLORS.texte);
+  const column = (right - left + 28) / Math.max(1, image.unusual.length);
+  image.unusual.forEach(([name, detail], k) => {
+    const at = left + k * column;
+    ctx.fillStyle = COLORS.trait;
+    ctx.fillRect(at, y + 13, column - 28, 1);
+    ctx.font = `600 15px ${SANS}`;
+    text(fitText(ctx, name, column - 28), at, y + 36, "left", "600 15px", COLORS.texte);
+    ctx.font = `14px ${SANS}`;
+    text(fitText(ctx, detail, column - 28), at, y + 57, "left", "14px", COLORS.doux);
+  });
+  drawSources(ctx, image.source, left, right, height - 16, 12);
+  return encode(canvas, "png");
+}
+
 // ---------- Règle de Taylor ----------
 
 export type TaylorImage = {

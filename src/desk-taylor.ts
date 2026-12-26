@@ -9,8 +9,10 @@ import { invoke } from "@tauri-apps/api/core";
 
 import { COLORS, renderDetailChart, type ChartSeries } from "./chart";
 import { renderTaylorImage, type TaylorImage } from "./desk-export";
+import { setHeading } from "./desk-heading";
 import { formatFullPeriod, formatNumber, formatValue } from "./format";
 import { t } from "./i18n";
+import { td } from "./i18n-desk";
 import type { Display } from "./indicators";
 import type { TaylorMonth, TaylorView } from "./types";
 
@@ -68,6 +70,8 @@ export function taylorTerms(month: TaylorMonth, rule: Assumptions): Terms | null
 // ---------- État ----------
 
 const STORAGE_KEY = "glaux.desk.taylor";
+/** Écart en dessous duquel la règle et la BCE sont dites au même niveau. */
+const SAME = 0.125;
 
 let view: TaylorView | null = null;
 let rule: Assumptions = saved();
@@ -148,8 +152,7 @@ function comparison(terms: Terms): string {
   if (!current) return "";
   const gap = terms.rate - current.value;
   const rate = `${percent(current.value)} (${formatFullPeriod(current.date, false)})`;
-  // Moins d'un demi-mouvement habituel de la BCE (0,25 point).
-  if (Math.abs(gap) < 0.125) return strings.taylorSame(rate);
+  if (Math.abs(gap) < SAME) return strings.taylorSame(rate);
   return strings.taylorGap(strings.points(formatNumber(Math.abs(gap), 2)), gap > 0, rate);
 }
 
@@ -191,9 +194,13 @@ function termLines({ month, terms }: Result): [string, string, string][] {
 
 function renderResult(result: Result): void {
   const strings = t();
-  setText("taylor-value", percent(result.terms.rate));
-  setText("taylor-comparison", comparison(result.terms));
-  setText("taylor-range", rangeText(result.terms));
+  const { rate } = result.terms;
+  const current = view?.current;
+  // « À peu près » : moins d'un demi-mouvement habituel de la BCE (0,25 point).
+  if (current) {
+    const same = Math.abs(rate - current.value) < SAME;
+    setHeading("taylor", td().taylorTitle(percent(rate), percent(current.value), same), rangeText(result.terms));
+  }
   const body = el("tbody", "");
   for (const [name, detail, value] of termLines(result)) {
     const row = el("tr", "");
@@ -312,7 +319,6 @@ function renderControls(): void {
     "taylor-activity-label": strings.taylorActivityWeight,
     "taylor-activity-hint": strings.taylorActivityHint,
     "taylor-reset": strings.taylorReset,
-    "taylor-heading": strings.taylorHeading,
     "taylor-limits": strings.taylorLimits,
     "taylor-chart-title": strings.taylorChart,
   };

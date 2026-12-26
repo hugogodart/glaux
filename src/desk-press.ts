@@ -28,7 +28,8 @@ function dayName(at: number): string {
 /** `short` : version de l'écran « Aujourd'hui », avec la date et sans résumé. */
 export function articleItem(article: Article, short = false): HTMLLIElement {
   const texts = td();
-  const link = el("a", "article__title", article.title);
+  // « 0,3 % » reste sur une seule ligne.
+  const link = el("a", "article__title", article.title.replace(/ (?=[%:;?!»])/g, "\u00a0"));
   link.href = article.link;
   link.lang = article.source === "insee" ? "fr" : "en";
   link.rel = "noopener noreferrer";
@@ -39,7 +40,9 @@ export function articleItem(article: Article, short = false): HTMLLIElement {
     event.preventDefault();
     invoke("open_article", { link: article.link }).catch((err) => console.error("Ouverture impossible :", err));
   });
-  const when = short ? format(article.at, { day: "numeric", month: "short" }) : format(article.at, { hour: "2-digit", minute: "2-digit" });
+  // Minuit pile en temps universel : la source n'a donné que le jour, pas l'heure.
+  const hour = article.at % 86_400 === 0 ? "" : format(article.at, { hour: "2-digit", minute: "2-digit" });
+  const when = short ? format(article.at, { day: "numeric", month: "short" }) : hour;
   const content = el("div", "", link, el("span", "soft", short ? texts.sources[article.source] : `${texts.sources[article.source]}, ${texts.topics[article.topic]}`));
   if (!short && article.summary) content.append(el("p", "article__summary", article.summary));
   return el("li", "dated", el("span", "dated__when", when), content);

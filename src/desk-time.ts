@@ -1,6 +1,6 @@
-// Écran « Remonter le temps » (v3.0) : la zone euro et la carte des 27 pays à n'importe quel mois
-// depuis 2001, ce que la BCE prévoyait alors et ce qui s'est passé, puis les épisodes passés qui
-// ressemblent le plus à ce mois-là. Calculs : timeline.ts ; données par pays : timeline.rs.
+// Écran « Remonter le temps » : à n'importe quel mois depuis 2001, les épisodes passés qui
+// ressemblent le plus à ce mois-là, puis ce que la BCE prévoyait et ce qui s'est passé. Calculs :
+// timeline.ts. La carte des 27 pays est dans desk-europe.ts ; ici, seulement dans l'image exportée.
 
 import { invoke } from "@tauri-apps/api/core";
 
@@ -9,6 +9,7 @@ import { renderEpisodesImage, renderPastImage, type BarBox, type YearBar } from 
 import { isShown, setHeading } from "./desk-heading";
 import { timeline } from "./desk-source";
 import { $, el, keep, load, setText, svg } from "./dom";
+import { THUMB, eventPins } from "./events";
 import { formatNumber, formatPercent } from "./format";
 import { locale } from "./i18n";
 import { td } from "./i18n-desk";
@@ -21,24 +22,8 @@ import type { Observation, TimelineLine } from "./types";
 
 type Shapes = { w: number; h: number; eu: Record<string, string>; c: Record<string, [number, number]>; others: string };
 
-/** Mêmes teintes que la carte d'Europe ; ici, les seuils couvrent 25 ans, crises comprises. */
-const SCALE = ["#3b78c4", "#8db3de", "#c6ccd1", "#efb694", "#dd6c3c", "#9c3512"];
-const [LOW, HIGH] = [SCALE.slice(1), SCALE.slice(1).reverse()];
-const MAPS: Record<string, { bounds: number[]; colors: string[]; decimals: number }> = {
-  hicp: { bounds: [0, 1, 3, 5, 10], colors: SCALE, decimals: 1 },
-  unemployment: { bounds: [5, 7.5, 10, 15], colors: LOW, decimals: 1 },
-  gdp_yoy: { bounds: [-3, 0, 1.5, 3], colors: HIGH, decimals: 1 },
-  yield: { bounds: [0, 1, 3, 5, 7], colors: SCALE, decimals: 1 },
-  debt: { bounds: [40, 60, 90, 120], colors: LOW, decimals: 0 },
-};
-const NO_LABEL = ["LU", "MT", "CY", "SI", "BE", "NL", "DK", "HR", "EE", "EL"];
-const LABEL_SHIFT: Record<string, [number, number]> = { IT: [-18, -22], SE: [-9, 0], PT: [-5, 0] };
-
-/** Repères de la barre de temps ; leurs textes sont dans i18n-desk.ts. */
-const EVENTS: [string, string][] = [
-  ["euro", "2002-01"], ["lehman", "2008-09"], ["greece", "2010-05"], ["draghi", "2012-07"],
-  ["negative", "2014-06"], ["covid", "2020-03"], ["ukraine", "2022-02"],
-];
+/** Inflation dans l'image exportée : teintes et seuils de la carte d'Europe. */
+const MAP = { bounds: [0, 1, 3, 5, 10], colors: ["#3b78c4", "#8db3de", "#c6ccd1", "#efb694", "#dd6c3c", "#9c3512"] };
 
 /** Séries de Glaux utilisées (get_history). */
 const HISTORIES: [keyof Series | "gdp", string, "month" | "quarter" | "rate"][] = [
@@ -65,13 +50,13 @@ let last = 0;
 let at = 0;
 let timer = 0;
 let rateNow: number | undefined;
-/** Vue affichée : les épisodes proches, ou la carte et les prévisions. */
+/** Vue affichée : les épisodes proches, ou les prévisions de la BCE. */
 const VIEWS = ["episodes", "travel"] as const;
 let view: (typeof VIEWS)[number] = "episodes";
 let builtFrom: unknown = null;
-let indicator = Object.keys(MAPS).find((id) => id === load("glaux.time.indicator")) ?? "hicp";
-let forecasted: Forecasted = FORECASTS.find((id) => id === load("glaux.time.forecast")) ?? "hicp";
 let followed: Followed = FOLLOWED.find((id) => id === load("glaux.time.followed")) ?? "hicp";
+/** Ouvre la carte d'Europe au mois affiché (desk.ts). */
+let openMap: (month: number) => void = () => undefined;
 
 // ---------- Textes ----------
 
@@ -140,16 +125,16 @@ async function build(): Promise<void> {
   builtFrom = data;
 }
 
-const countryLine = (code: string) => timeline.value?.data.countries[indicator]?.[code];
+const countryLine = (code: string) => timeline.value?.data.countries.hicp?.[code];
 
 function classOf(value: number): number {
-  const { bounds } = MAPS[indicator];
+  const { bounds } = MAP;
   const i = bounds.findIndex((bound) => value < bound);
   return i < 0 ? bounds.length : i;
 }
 
 function legendTexts(): string[] {
-  const { bounds } = MAPS[indicator];
+  const { bounds } = MAP;
   const number = (v: number) => formatNumber(v, v % 1 ? 1 : 0);
   return [
     td().under(number(bounds[0])),
@@ -166,27 +151,28 @@ const currentEdition = () => forecasts.at(at === last ? Infinity : at);
 function travelHeading(): { title: string; sub: string } {
   const texts = td();
   const edition = currentEdition();
-  const next = edition && forecasts.nextYear(edition, forecasted);
+  const next = edition && forecasts.nextYear(edition, "hicp");
   const sub = at < last ? texts.timeSubThen(monthName(at)) : texts.timeSub;
   if (!edition || !next) return { title: capital(monthName(at)), sub };
   const expected = formatPercent(next.expected, 1);
   const title =
     next.actual === undefined
-      ? texts.timeExpects[forecasted](next.year, expected)
-      : texts.timeThen[forecasted](monthName(monthOf(edition.edition)), next.year, expected, formatPercent(next.actual, 1));
+      ? texts.timeExpects(next.year, expected)
+      : texts.timeThen(monthName(monthOf(edition.edition)), next.year, expected, formatPercent(next.actual, 1));
   return { title, sub };
 }
 
 function episodesHeading(): { title: string; sub: string } {
   const texts = td();
   const [closest] = comparison?.nearest(at, 1) ?? [];
-  if (!closest) return { title: capital(monthName(at)), sub: texts.timeTooEarly };
+  if (!comparison || !closest) return { title: capital(monthName(at)), sub: "" };
+  const early = comparison.isEarly(at);
   const unseen = closest.distance > FAR;
   const weak = unseen ? [] : fragile(closest).map((id) => texts.timeWithout[id]);
   const verdict = unseen ? texts.timeNone : weak.length === 0 ? texts.timeSolid : texts.timeFragile(weak);
   return {
-    title: unseen ? texts.timeUnseen(monthName(at)) : texts.timeNow(monthName(at), monthName(closest.month)),
-    sub: `${texts.timePastSub(at - 18 - FIRST + 1)} ${verdict}`,
+    title: unseen ? texts.timeUnseen(monthName(at)) : (early ? texts.timeLater : texts.timeNow)(monthName(at), monthName(closest.month)),
+    sub: `${(early ? texts.timeLaterSub : texts.timePastSub)(comparison.candidates(at).length)} ${verdict}`,
   };
 }
 
@@ -217,58 +203,18 @@ function renderFigures(): void {
   );
 }
 
-// ---------- Carte ----------
-
-function drawMap(): void {
-  const map = $("time-map");
-  if (!map || !shapes || map.childElementCount > 0) return;
-  map.setAttribute("viewBox", `40 0 ${shapes.w - 40} ${shapes.h - 40}`);
-  map.append(svg("path", { d: shapes.others, class: "europe__others" }));
-  for (const [code, d] of Object.entries(shapes.eu)) map.append(svg("path", { d, class: "europe__country time__country", "data-code": code }));
-  for (const code of Object.keys(shapes.eu)) {
-    if (NO_LABEL.includes(code)) continue;
-    const [x, y] = shapes.c[code];
-    const [dx, dy] = LABEL_SHIFT[code] ?? [0, 0];
-    map.append(svg("text", { x: x + dx, y: y + dy + 4, "data-label": code }));
-  }
-}
-
-function renderMap(): void {
-  drawMap();
-  const texts = td();
-  const { colors, decimals } = MAPS[indicator];
-  $("time-map")?.setAttribute("aria-label", texts.mapAria);
-  document.querySelectorAll<SVGPathElement>("#time-map .europe__country").forEach((path) => {
-    const code = path.dataset.code ?? "";
-    const value = lineAt(countryLine(code), at);
-    path.style.fill = value === undefined ? "" : colors[classOf(value)];
-    path.setAttribute("data-tooltip", `${texts.countries[code]} : ${value === undefined ? "—" : formatPercent(value, decimals)}`);
-  });
-  document.querySelectorAll<SVGTextElement>("#time-map text").forEach((label) => {
-    const value = lineAt(countryLine(label.dataset.label ?? ""), at);
-    label.textContent = value === undefined ? "" : formatNumber(value, decimals);
-    label.style.fill = value !== undefined && [SCALE[0], SCALE[5]].includes(colors[classOf(value)]) ? "#ffffff" : "#15181b";
-  });
-  $("time-legend")?.replaceChildren(
-    ...legendTexts().map((name, k) => {
-      const key = el("span", "", name);
-      key.style.setProperty("--key", colors[k]);
-      return key;
-    }),
-  );
-}
-
 // ---------- Prévu et réel ----------
 
 /** 4 ans avant l'édition, puis les années prévues. */
-function yearBars(): YearBar[] {
+function yearBars(id: Forecasted): YearBar[] {
   const edition = currentEdition();
   if (!edition) return [];
   const year = Number(edition.edition.slice(0, 4));
-  const expected = edition.values[forecasted];
+  const expected = edition.values[id];
   const bars: YearBar[] = [];
-  for (let k = -4; k < expected.length; k++) {
-    bars.push({ year: year + k, actual: forecasts.outcome(forecasted, year + k), expected: k < 0 ? undefined : expected[k] });
+  // Prévision pas encore publiée à cette date (chômage, premières éditions) : le réel seulement.
+  for (let k = -4; k < Math.max(3, expected.length); k++) {
+    bars.push({ year: year + k, actual: forecasts.outcome(id, year + k), expected: k < 0 ? undefined : expected[k] });
   }
   return bars;
 }
@@ -282,7 +228,7 @@ function layoutBars(bars: YearBar[], width: number, height: number): { boxes: Ba
   const scale = (height - top - bottom) / (high - low || 1);
   const zero = top + high * scale;
   const column = width / bars.length;
-  const thick = Math.min(26, column * 0.34);
+  const thick = Math.min(26, column * 0.36);
   const boxes = bars.flatMap(({ actual, expected }, k) => {
     const shown = [actual === undefined ? null : { value: actual, expected: false }, expected === undefined ? null : { value: expected, expected: true }]
       .filter((bar) => bar !== null);
@@ -295,16 +241,20 @@ function layoutBars(bars: YearBar[], width: number, height: number): { boxes: Ba
   return { boxes, zero, column };
 }
 
-function renderForecast(): void {
-  const node = $("time-forecast");
-  if (!node) return;
+/** Une des trois prévisions : titre, barres, phrase. */
+function forecastSection(id: Forecasted): HTMLElement {
   const texts = td();
-  const edition = currentEdition();
-  if (!edition) return node.replaceChildren();
-  const bars = yearBars();
-  const [width, height] = [node.clientWidth || 460, Math.max(150, node.clientHeight)];
+  const plot = el("div", "time__bars");
+  plot.dataset.forecast = id;
+  return el("section", "", el("h3", "", texts.timeForecasts[id]), plot, el("p", "soft hint", forecastNote(id)));
+}
+
+function drawBars(node: HTMLElement): void {
+  const id = node.dataset.forecast as Forecasted;
+  const bars = yearBars(id);
+  const [width, height] = [node.clientWidth || 340, Math.max(150, node.clientHeight)];
   const { boxes, zero, column } = layoutBars(bars, width, height - 20);
-  const root = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": forecastNote() });
+  const root = svg("svg", { width, height, viewBox: `0 0 ${width} ${height}`, role: "img", "aria-label": forecastNote(id) });
   for (const box of boxes) {
     const label = svg("text", {
       x: box.x + box.width / 2,
@@ -316,19 +266,30 @@ function renderForecast(): void {
   root.append(svg("line", { x1: 0, x2: width, y1: zero, y2: zero, class: "time__axis" }));
   bars.forEach(({ year }, k) => root.append(svg("text", { x: (k + 0.5) * column, y: height - 4, class: "chart__label", "text-anchor": "middle" }, String(year))));
   node.replaceChildren(root);
-  setText("time-forecast-title", texts.timeForecastTitle(monthName(monthOf(edition.edition))));
-  setText("time-forecast-note", forecastNote());
 }
 
-function forecastNote(): string {
+function renderForecasts(): void {
+  const node = $("time-forecasts");
+  const edition = currentEdition();
+  if (!node || !edition) return node?.replaceChildren();
+  setText("time-forecast-title", td().timeForecastTitle(monthName(monthOf(edition.edition))));
+  setText("time-forecast-unit", td().timeForecastUnit);
+  // Les phrases d'abord : les barres prennent la hauteur qui reste.
+  const sections = FORECASTS.map(forecastSection);
+  node.replaceChildren(...sections);
+  node.querySelectorAll<HTMLElement>(".time__bars").forEach(drawBars);
+}
+
+function forecastNote(id: Forecasted): string {
   const edition = currentEdition();
   if (!edition) return "";
-  const next = forecasts.nextYear(edition, forecasted);
-  const { error, count } = forecasts.usualError(edition, forecasted);
+  const next = forecasts.nextYear(edition, id);
+  if (!next) return td().timeNoForecast;
+  const { error, count } = forecasts.usualError(edition, id);
   const season = new Intl.DateTimeFormat(locale(), { month: "long" }).format(new Date(2000, Number(edition.edition.slice(5)) - 1, 1));
   return td().timeForecastNote(
-    next?.actual === undefined || next === undefined ? "" : formatNumber(Math.abs(next.actual - next.expected), 1),
-    next?.year ?? 0,
+    next.actual === undefined ? "" : formatNumber(Math.abs(next.actual - next.expected), 1),
+    next.year,
     season,
     formatNumber(error, 1),
     count,
@@ -352,7 +313,6 @@ function fragile(closest: Episode): Measure[] {
 function renderEpisodes(): void {
   const texts = td();
   const episodes = comparison?.nearest(at) ?? [];
-  $("time-episodes")?.classList.toggle("is-empty", episodes.length === 0);
   if (!comparison || episodes.length === 0) return;
   const own = comparison;
 
@@ -451,9 +411,6 @@ function renderFollowed(episodes: Episode[]): void {
 
 // ---------- Barre de temps ----------
 
-/** Demi-largeur du curseur : le premier et le dernier mois tombent sous son centre. */
-const THUMB = 8;
-
 function drawStrip(): void {
   const strip = $("time-strip");
   if (!strip || !series) return;
@@ -465,17 +422,7 @@ function drawStrip(): void {
   const y = (v: number) => height - 2 - ((v - low) / (high - low || 1)) * (height - 24);
   strip.setAttribute("viewBox", `0 0 ${width} ${height}`);
   strip.replaceChildren(svg("path", { d: linePath(values, (i) => x(FIRST + i), y, false), class: "time__curve" }));
-  // Fenêtre étroite : un nom qui toucherait le précédent est laissé à l'infobulle.
-  let free = 0;
-  for (const [id, period] of EVENTS) {
-    const month = monthOf(period);
-    const [name, text] = td().timeEvents[id];
-    const pin = svg("g", { class: "time__pin", "data-month": month, "data-tooltip": `${monthName(month)} : ${text}` });
-    pin.append(svg("line", { x1: x(month), x2: x(month), y1: 15, y2: height }), svg("text", { x: x(month), y: 11 }, x(month) - name.length * 3.2 < free ? "" : name));
-    free = Math.max(free, x(month) + name.length * 3.2 + 5);
-    strip.append(pin);
-  }
-  strip.append(svg("line", { id: "time-cursor", y1: 15, y2: height, class: "time__cursor" }));
+  strip.append(...eventPins(height, x, monthName), svg("line", { id: "time-cursor", y1: 15, y2: height, class: "time__cursor" }));
   moveCursor();
 }
 
@@ -527,13 +474,12 @@ function render(): void {
     choices("time-followed-choice", texts.timeFollowed, followed);
     renderEpisodes();
   } else {
-    choices("time-indicators", texts.timeMaps, indicator);
-    choices("time-forecast-choice", texts.timeForecasts, forecasted);
     const keys = [["time__key--expected", texts.timeExpected], ["time__key--actual", texts.timeActual]];
     $("time-forecast-legend")?.replaceChildren(...keys.map(([style, name]) => el("span", `key ${style}`, name)));
     renderFigures();
-    renderMap();
-    renderForecast();
+    // Avant les barres, qui prennent la hauteur laissée par les textes.
+    setText("time-to-map", texts.timeSeeMap(monthName(at)));
+    renderForecasts();
   }
   renderBar();
 }
@@ -549,7 +495,7 @@ function stop(): void {
   timer = 0;
 }
 
-/** Rejoue de 2001 à aujourd'hui, sur la carte. */
+/** Rejoue de 2001 à aujourd'hui, prévisions après prévisions. */
 function play(): void {
   if (timer) {
     stop();
@@ -581,13 +527,14 @@ export async function timePng(): Promise<Uint8Array | null> {
   if (view === "episodes") {
     if (episodes.length === 0) return null;
     const own = comparison;
+    const others = episodes.map((e) => e.month);
     return renderEpisodesImage({
       title,
       note: sub,
-      head: ["", shortMonth(at), ...episodes.map((e) => shortMonth(e.month))],
+      head: ["", shortMonth(at), ...others.map(shortMonth)],
       rows: MEASURES.map((id, k) => [
         texts.timeMeasures[id][0],
-        ...[at, ...episodes.map((e) => e.month)].map((month) => measureText(id, own.values(month)?.[k])),
+        ...[at, ...others].map((month) => measureText(id, own.values(month)?.[k])),
       ]),
       colors: EPISODE_COLORS,
       chartTitle: `${texts.timeFollowedTitle} : ${texts.timeFollowed[followed]}`,
@@ -602,23 +549,23 @@ export async function timePng(): Promise<Uint8Array | null> {
   const fill = new Map(
     Object.keys(shapes.eu).flatMap((code) => {
       const value = lineAt(countryLine(code), at);
-      return value === undefined ? [] : [[code, MAPS[indicator].colors[classOf(value)]] as [string, string]];
+      return value === undefined ? [] : [[code, MAP.colors[classOf(value)]] as [string, string]];
     }),
   );
-  const bars = yearBars();
+  const bars = yearBars("hicp");
   return renderPastImage({
     title,
     note: at < last ? sub : "",
     shapes,
     fill,
-    mapTitle: `${texts.timeMaps[indicator]}, ${monthName(at)}`,
-    legend: legendTexts().map((name, k) => ({ name, color: MAPS[indicator].colors[k] })),
+    mapTitle: `${texts.timeForecasts.hicp}, ${monthName(at)}`,
+    legend: legendTexts().map((name, k) => ({ name, color: MAP.colors[k] })),
     figures: figures(at).map(([name, value]) => [name, value]),
-    chartTitle: `${texts.timeForecasts[forecasted]}, %`,
+    chartTitle: `${texts.timeForecasts.hicp}, %`,
     bars,
     layout: (width, height) => layoutBars(bars, width, height),
     keys: [texts.timeExpected, texts.timeActual],
-    text: forecastNote(),
+    text: `${texts.timeForecastUnit} ${forecastNote("hicp")}`,
     source: texts.timeSource,
   });
 }
@@ -645,7 +592,8 @@ export function resizeTime(): void {
   renderAll();
 }
 
-export function setupTime(): void {
+export function setupTime(showMap: (month: number) => void): void {
+  openMap = showMap;
   const group = (id: string, values: readonly string[], choose: (value: string) => void) => {
     $(id)?.append(
       ...values.map((value) => {
@@ -666,12 +614,11 @@ export function setupTime(): void {
     if (value === "episodes") stop();
     view = value as typeof view;
   });
-  group("time-indicators", Object.keys(MAPS), (value) => keep("glaux.time.indicator", (indicator = value)));
-  group("time-forecast-choice", FORECASTS, (value) => keep("glaux.time.forecast", (forecasted = value as Forecasted)));
   group("time-followed-choice", FOLLOWED, (value) => keep("glaux.time.followed", (followed = value as Followed)));
   const monthUnder = (event: Event) =>
     Number((event.target as Element | null)?.closest<HTMLElement | SVGElement>("[data-month]")?.dataset.month);
-  // D'un épisode du tableau à la carte et aux prévisions de ce mois-là.
+  $("time-to-map")?.addEventListener("click", () => openMap(at));
+  // D'un épisode du tableau aux prévisions de ce mois-là.
   $("time-table")?.addEventListener("click", (event) => {
     if (!Number.isFinite(monthUnder(event))) return;
     view = "travel";

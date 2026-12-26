@@ -1,4 +1,5 @@
-// Carte d'Europe (v2.0) : 5 indicateurs d'Eurostat pour les 27 pays de l'Union, sur 10 ans.
+// Carte d'Europe (v2.0) : 5 indicateurs d'Eurostat pour les 27 pays de l'Union, sur 10 ans, montrés
+// en attendant les 25 ans de timeline.rs. Le solde public n'est qu'ici : depuis 2001.
 // À part du cache principal : ces 135 séries ne servent qu'à cette carte. Cinq requêtes, moins
 // d'une seconde chacune, une fois par jour au plus et seulement si la carte est ouverte.
 
@@ -39,7 +40,7 @@ const INDICATORS: [Indicator; 5] = [
     (
         "deficit",
         "gov_10q_ggnfa?unit=PC_GDP&sector=S13&na_item=B9&s_adj=SCA",
-        "2016-Q1",
+        "2001-Q1",
     ),
 ];
 

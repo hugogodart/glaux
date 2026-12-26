@@ -85,12 +85,20 @@ body {
     white-space: nowrap;
   }
 
-  .desk__menu button:nth-child(7) {
-    margin: 0;
+  .desk__group {
+    display: none;
   }
 
-  .desk__menu button:nth-child(7)::before {
-    display: none;
+  /* Téléphone : « Comprendre » prend tout l'écran. */
+  .help {
+    position: fixed;
+    inset: 0;
+    z-index: 6;
+    width: 100%;
+  }
+
+  .help input {
+    font-size: 16px;
   }
 
   .desk__foot {
@@ -104,10 +112,19 @@ body {
     padding: 16px 16px 10px;
   }
 
+  .desk__choices {
+    flex-direction: column;
+    padding: 4px 16px 10px;
+  }
+
   .desk__countries {
     flex-wrap: nowrap;
+    max-width: 100%;
     overflow-x: auto;
-    padding: 4px 16px 10px;
+  }
+
+  .desk__choices .segmented button {
+    padding: 9px 12px;
   }
 
   .page {
@@ -117,6 +134,8 @@ body {
 
   .today__top,
   .today__bottom,
+  .calendar__top,
+  .time__forecasts,
   .europe,
   .simulator {
     grid-template-columns: minmax(0, 1fr);
@@ -257,7 +276,6 @@ body {
     padding: 8px 12px;
   }
 
-  .desk__aside,
   .sheet__charts {
     border-left: none;
     border-top: 1px solid var(--trait);
@@ -312,7 +330,7 @@ body {
   }
 
   .europe__time {
-    grid-template-columns: 128px minmax(0, 1fr);
+    grid-template-columns: 100px minmax(0, 1fr);
   }
 
   .europe__time output {
@@ -340,11 +358,15 @@ body {
     display: none;
   }
 
-  .time__map {
-    height: 330px;
+  .time__figures {
+    flex-wrap: wrap;
   }
 
-  .time__figures {
+  .time__forecasts .hint {
+    min-height: 0;
+  }
+
+  .time__end {
     flex-wrap: wrap;
   }
 

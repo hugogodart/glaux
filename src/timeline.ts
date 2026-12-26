@@ -51,8 +51,10 @@ export type Measure = (typeof MEASURES)[number];
 export const FIRST = monthOf("2001-01");
 const APART = 18;
 const BETWEEN = 12;
-/** Mois comparables au minimum : avant la mi-2005, le passé connu est trop court. */
-const ENOUGH = 36;
+/** Mois passés comparables au minimum : de quoi trouver 3 épisodes, à partir d'août 2005. */
+const ENOUGH = 38;
+/** Avant, la comparaison se fait avec les mois qui ont suivi ; ils ont alors 2 ans de suite connus. */
+const FOLLOWED_BY = 24;
 const CLIP = 3;
 /** Un chiffre pas encore publié : le dernier connu, s'il a 3 mois au plus. */
 const LATE = 3;
@@ -122,11 +124,23 @@ export class Comparison {
     return Math.sqrt(gaps.reduce((sum, gap) => sum + Math.min(CLIP, Math.abs(gap)) ** 2, 0) / gaps.length);
   }
 
-  /** Les `count` épisodes passés les plus proches, à un an les uns des autres. */
+  /** Passé trop court (2001 à mi-2005) : `nearest` cherche alors dans les mois qui ont suivi. */
+  isEarly(month: number): boolean {
+    return month - APART - FIRST + 1 < ENOUGH;
+  }
+
+  /** Mois auxquels `month` est comparé. */
+  candidates(month: number): number[] {
+    const early = this.isEarly(month);
+    return [...this.table.keys()].filter((other) =>
+      early ? other >= month + APART && other <= this.last - FOLLOWED_BY : other <= month - APART,
+    );
+  }
+
+  /** Les `count` épisodes les plus proches, à un an les uns des autres. */
   nearest(month: number, count = 3, without = -1): Episode[] {
-    if (!this.table.has(month) || month - APART - FIRST + 1 < ENOUGH) return [];
-    const all = [...this.table.keys()]
-      .filter((other) => other <= month - APART)
+    if (!this.table.has(month)) return [];
+    const all = this.candidates(month)
       .map((other) => ({ month: other, distance: this.distance(month, other, without) }))
       .sort((a, b) => a.distance - b.distance);
     const kept: Episode[] = [];

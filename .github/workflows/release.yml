@@ -35,7 +35,7 @@ jobs:
         include:
           # Mac : app « universelle » (puce Apple et Intel dans un seul fichier). latest.json
           # la propose aux deux familles de Mac (darwin-aarch64 et darwin-x86_64).
-          - platform: macos-latest
+          - platform: macos-15-intel
             args: --target universal-apple-darwin --config src-tauri/tauri.release.conf.json
           - platform: windows-latest
             args: --config src-tauri/tauri.release.conf.json
@@ -53,7 +53,7 @@ jobs:
       - uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
         with:
           toolchain: stable # obligatoire quand l'action est figée sur une empreinte
-          targets: ${{ matrix.platform == 'macos-latest' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
+          targets: ${{ matrix.platform == 'macos-15-intel' && 'aarch64-apple-darwin,x86_64-apple-darwin' || '' }}
 
       - uses: swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:

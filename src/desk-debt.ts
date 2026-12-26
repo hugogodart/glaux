@@ -6,10 +6,11 @@ import { YEARS, effort, last, primaryOf, project, stableTarget, type Assumptions
 import { renderDebtImage } from "./desk-export";
 import { isShown, setHeading } from "./desk-heading";
 import { debt } from "./desk-source";
-import { $, el, keep, load, setText } from "./dom";
+import { $, el, setText } from "./dom";
 import { formatFullPeriod, formatNumber, formatPercent } from "./format";
 import { td } from "./i18n-desk";
-import type { Display } from "./indicators";
+import { COUNTRY_CODES, type Display } from "./indicators";
+import { choosePlace, fromEurostat, place, toEurostat } from "./place";
 import type { DebtArea, Observation } from "./types";
 
 type Lever = keyof Assumptions;
@@ -27,7 +28,7 @@ const SAME = 0.25;
 
 const DEBT: Display = { label: "", hint: "", explanation: "", kind: "rate", decimals: 1, monthly: true };
 
-let chosen = load("glaux.debt.area") ?? "FR";
+let chosen = "FR";
 let assumptions: Assumptions | null = null;
 
 const areas = () => debt.value?.data ?? [];
@@ -307,6 +308,10 @@ export async function debtPng(): Promise<Uint8Array | null> {
 }
 
 export function loadDebt(): void {
+  // Pays choisi sur un autre écran, s'il est suivi ici.
+  const code = place();
+  const area = code === "" ? "EA" : code && COUNTRY_CODES.includes(code) ? toEurostat(code) : chosen;
+  if (area !== chosen) [chosen, assumptions] = [area, null];
   void debt.load(render);
   render();
 }
@@ -358,7 +363,7 @@ export function setupDebt(): void {
     chosen = code;
     // Autre pays : on repart de ses propres chiffres.
     assumptions = null;
-    keep("glaux.debt.area", code);
+    choosePlace(code === "EA" ? undefined : fromEurostat(code));
     render();
   });
 }
