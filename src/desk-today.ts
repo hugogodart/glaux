@@ -72,11 +72,12 @@ function place(row: TodayRow, display: Display): SVGSVGElement {
   );
 }
 
-/** Année de la prévision affichée : l'an prochain, le premier que la BCE ne connaît pas encore. */
+/** Année de la prévision affichée : l'année en cours jusqu'en juin, puis la suivante (même règle dans note.rs). */
 function projectionYear(): number {
   const years = (dashboard()?.forecasts ?? []).filter((s) => s.source === "ecb").flatMap((s) => s.values.map((v) => v.year));
-  const next = new Date().getFullYear() + 1;
-  return years.includes(next) ? next : next - 1;
+  const today = new Date();
+  const year = today.getFullYear() + (today.getMonth() < 6 ? 0 : 1);
+  return years.includes(year) ? year : today.getFullYear();
 }
 
 function projection(id: string): number | undefined {

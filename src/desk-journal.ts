@@ -192,6 +192,8 @@ function rowOf(entry: JournalEntry): HTMLElement[] {
   const name = el("th", "", line.name);
   name.scope = "row";
   if (entry.reason) name.append(el("span", "journal__reason", entry.reason));
+  // Petite fenêtre : la date passe sous le nom, sa colonne est masquée (desk.css).
+  name.append(el("span", "journal__reason journal__made", `${strings.journalColMade} ${line.cells[line.cells.length - 1]}`));
   row.append(name, el("td", "", line.period));
   line.cells.forEach((text, k) => {
     const cell = el("td", k === 0 ? "is-main" : "", text);

@@ -922,7 +922,8 @@ fn announced_sentences(announced: &AnnouncedRate, lang: Lang) -> Option<(String,
 }
 
 /// « Les projections de la BCE de décembre 2026 prévoient une inflation moyenne de 3,1 % en
-/// 2027 et de 2,3 % en 2028. » : les deux années qui suivent celle de la note.
+/// 2027 et de 2,3 % en 2028. » : l'année en cours et la suivante jusqu'en juin, puis les deux
+/// suivantes (même règle dans desk-today.ts).
 fn forecast_sentence(sets: &[ForecastSet], today: NaiveDate, lang: Lang) -> Option<String> {
     let set = sets.iter().find(|set| set.source == Source::Ecb)?;
     let edition = month_year(parse_period(&set.edition)?, lang);
@@ -932,7 +933,8 @@ fn forecast_sentence(sets: &[ForecastSet], today: NaiveDate, lang: Lang) -> Opti
             .find(|f| f.indicator == "hicp" && f.year == year)
             .map(|f| pct(f.value, 1, false, lang))
     };
-    let (next, after) = (today.year() + 1, today.year() + 2);
+    let next = today.year() + i32::from(today.month() > 6);
+    let after = next + 1;
     let (first, second) = (value(next)?, value(after)?);
     Some(lang.pick(
         format!("Les projections de la BCE ({edition}) prévoient une inflation moyenne de {first} en {next} et de {second} en {after}."),
@@ -1150,6 +1152,17 @@ mod tests {
             .collect();
         assert!(prices.iter().any(|s| s
             == "Les projections de la BCE (décembre 2026) prévoient une inflation moyenne de 3,1 % en 2027 et de 2,3 % en 2028."));
+        // En janvier, la note parle toujours de 2027 ; en juillet, elle passe à 2028.
+        let mut later = sets.clone();
+        later[0].values.push(forecast(2029, 2.1));
+        for (date, years) in [
+            ("2027-01-10", "2,3 % en 2028"),
+            ("2027-06-30", "2,3 % en 2028"),
+            ("2027-07-01", "2,1 % en 2029"),
+        ] {
+            let sentence = plain(&forecast_sentence(&later, day(date), Lang::Fr).unwrap());
+            assert!(sentence.ends_with(&format!("et de {years}.")), "{sentence}");
+        }
         assert!(
             prices
                 .iter()

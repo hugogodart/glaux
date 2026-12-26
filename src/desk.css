@@ -874,6 +874,21 @@ button.aside__item {
   overflow-wrap: anywhere;
 }
 
+.journal__made {
+  display: none;
+}
+
+/* Petite fenêtre : « Écrite le » passe sous le nom de la prévision. */
+@media (max-width: 1120px) {
+  .journal__table :is(th, td):nth-last-child(2) {
+    display: none;
+  }
+
+  .journal__made {
+    display: block;
+  }
+}
+
 .journal__remove .link-button {
   font-size: 15px;
   line-height: 1;

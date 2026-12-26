@@ -1,7 +1,7 @@
 # Glaux
 
 **Euro area macro dashboard in your menu bar (Mac) or system tray (Windows).**
-ECB deposit rate, inflation (headline, core, services), €STR, 10-year sovereign yield and the AAA yield curve, EUR/USD, unemployment, GDP growth, M3 and bank lending, plus a real policy rate, the 2-10 year slope and 10-year spreads against Germany computed by Glaux. In English and French.
+ECB deposit rate, inflation (headline, core, services), €STR, 10-year sovereign yield and the AAA yield curve, EUR/USD, unemployment, GDP growth, M3 and bank lending, plus a real policy rate, the 2-10 year slope and 10-year spreads against Germany computed by Glaux. Public debt, 16 central banks, a map of the 27 EU countries and any month since 2001. In English and French.
 
 Data comes straight from the official APIs of the European Central Bank and Eurostat. No account, no tracking.
 
@@ -12,6 +12,10 @@ Data comes straight from the official APIs of the European Central Bank and Euro
 **Try the demo in your browser / Essayer la démo dans le navigateur : [hugogodart.github.io/glaux/demo](https://hugogodart.github.io/glaux/demo/)**
 
 ## Screenshots / Aperçu
+
+Today: the key euro area figures placed in their last 10 years, what drives inflation, and what stands out.
+
+![Today, 25 December 2026: inflation eases to 3.7%, France-Germany 10-year spread at its highest since 2011](docs/aujourdhui.png)
 
 Time machine: the past months most like November 2026 on 10 measures, and what came next. A resemblance, not a forecast.
 
@@ -36,8 +40,6 @@ Public debt: the euro area and 8 countries, and France if its primary balance ro
 ![Map of Europe: inflation in the 27 EU countries, November 2026](docs/carte-europe.png)
 
 Exported images (landscape 1200 × 675), with official data:
-
-![EUR/USD over 5 years: ECB reference rate, 1.0690 on 22 December 2026](docs/eurusd.png)
 
 <img src="docs/fiche-zone-euro.jpg" width="560" alt="Euro area macro sheet: key points in four sentences, a table and four charts">
 
