@@ -1494,6 +1494,168 @@ button.aside__item {
   fill: var(--texte);
 }
 
+/* Nom d'une publication : ouvre sa fiche. */
+.calendar__open {
+  padding: 0;
+  font: inherit;
+  text-align: left;
+  color: inherit;
+  background: none;
+  border: none;
+  text-decoration: underline;
+  text-decoration-color: var(--gris);
+  text-underline-offset: 4px;
+  cursor: pointer;
+}
+
+.calendar__open:hover {
+  text-decoration-color: currentColor;
+}
+
+.surprise__hit {
+  cursor: pointer;
+}
+
+/* ---------- Fiche d'une publication ---------- */
+
+.brief__nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.brief__nav .more {
+  margin-top: 0;
+}
+
+.brief__steps {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.brief__steps b {
+  min-width: 130px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.brief__step {
+  width: 32px;
+  height: 32px;
+  font: inherit;
+  font-size: 17px;
+  line-height: 1;
+  color: var(--texte);
+  background: none;
+  border: 1px solid var(--gris);
+  cursor: pointer;
+}
+
+.brief__step:hover:not(:disabled) {
+  color: var(--sol);
+  background: var(--accent);
+}
+
+.brief__step:disabled {
+  color: var(--gris);
+  border-color: var(--trait);
+  cursor: default;
+}
+
+.brief__figures {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 14px 28px;
+  margin-top: 18px;
+}
+
+.brief__figures > div {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 3px;
+  padding-top: 10px;
+  font-size: 13px;
+  border-top: 1px solid var(--trait);
+}
+
+.brief__figures strong {
+  font-size: 26px;
+  font-weight: 600;
+  line-height: 1.15;
+  font-variant-numeric: tabular-nums;
+}
+
+.brief__body {
+  display: grid;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  gap: 24px 40px;
+  margin-top: 26px;
+}
+
+@media (max-width: 1130px) {
+  .brief__body {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+.brief__table {
+  margin-top: 8px;
+  font-size: 14px;
+}
+
+.brief__table th,
+.brief__table td {
+  padding-top: 7px;
+  padding-bottom: 7px;
+}
+
+.brief__table .is-strong > * {
+  font-weight: 600;
+  color: var(--texte);
+}
+
+/* Part de chaque composante, de part et d'autre de zéro. */
+.brief__table .brief__cell {
+  width: 22%;
+  padding-left: 16px;
+}
+
+.brief__axis {
+  position: relative;
+  display: block;
+  height: 14px;
+  background: linear-gradient(var(--gris), var(--gris)) center / 1px 100% no-repeat;
+}
+
+.brief__bar {
+  position: absolute;
+  top: 2px;
+  height: 10px;
+  background: var(--extreme);
+}
+
+.brief__chart {
+  margin-top: 22px;
+}
+
+.brief__chart .legend {
+  margin: 0;
+}
+
+.brief__plot {
+  height: 190px;
+  margin-top: 8px;
+  overflow: hidden;
+}
+
+.brief__plot svg {
+  display: block;
+}
+
 /* ---------- Banques centrales ---------- */
 
 .banks {

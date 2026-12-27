@@ -16,6 +16,8 @@ const IMAGE_ROWS = 14;
 const ENOUGH = 10;
 
 let journal: JournalView | null = null;
+/** Prévision à écrire, demandée par la fiche d'une publication : zone euro, indicateur, période. */
+let asked: { series: string; period: string } | null = null;
 let displayOf: (id: string) => Display | undefined = () => undefined;
 
 const $ = (id: string) => document.getElementById(id);
@@ -273,6 +275,24 @@ export async function loadJournal(): Promise<void> {
     say(t().journalFailed(String(err)), true);
   }
   render();
+  fillAsked();
+}
+
+/** Remplit le formulaire avec la prévision demandée, si elle est encore possible. */
+function fillAsked(): void {
+  const [wanted, country, series, period] = [asked, select("journal-country"), select("journal-series"), select("journal-period")];
+  if (!wanted || !country || !series || !period || !journal) return;
+  asked = null;
+  country.value = "";
+  renderForm();
+  series.value = wanted.series;
+  renderForm();
+  period.value = wanted.period;
+  input("journal-value")?.focus();
+}
+
+export function askForecast(series: string, period: string): void {
+  asked = { series, period };
 }
 
 async function remove(id: number): Promise<void> {

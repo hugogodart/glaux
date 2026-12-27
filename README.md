@@ -17,6 +17,10 @@ Today: the key euro area figures placed in their last 10 years, what drives infl
 
 ![Today, 25 December 2026: inflation eases to 3.7%, France-Germany 10-year spread at its highest since 2011](docs/aujourdhui.png)
 
+One page per release: what the ECB expected, the published figure, and which component explains the gap.
+
+![Inflation in November 2026: 3.7% published, 3.4% expected by the ECB, with the share of each component in the gap](docs/fiche-inflation.png)
+
 Time machine: the past months most like November 2026 on 10 measures, and what came next. A resemblance, not a forecast.
 
 ![June 2008 is the past month most like November 2026; the chart shows how inflation evolved afterwards](docs/remonter-le-temps.png)
@@ -68,12 +72,12 @@ Monthly macro note (4:5 PDF): cover, prices, rates and monetary policy.
 - Glaux window (⌘D / Ctrl+D), dark or light, with one screen at a time:
   - Today: one sentence, the key euro area indicators placed in their last 10 years (8 at first, 12 on demand), what drives inflation (energy, services, food, goods), figures at their highest or lowest in years, next releases and news
   - News: releases from the ECB, Eurostat, Insee and the Fed, from their own public feeds, by source and topic
-  - Calendar and surprises: what the ECB expects before each inflation and GDP release, and the gap with the published figure over the last 12 months; and the latest releases and revisions
+  - Calendar and surprises: what the ECB expects before each inflation and GDP release, and the gap with the published figure over the last 12 months; and the latest releases and revisions. Each inflation or GDP release and each ECB decision has its own page: before, the expected figure, the usual gap and what can move it; after, the surprise and which component explains it. Exports as an image
   - Central banks: policy rates of 16 central banks (last move, change over 1 year, 10-year chart against the ECB), and how the 2-year and 10-year yields moved on each ECB decision day since July 2022, next to an ordinary day
   - Map of Europe: inflation, unemployment, GDP, 10-year yields, public debt and balance for the 27 EU countries, at any date since 2001, with a replay
   - Inflation simulator: a yearly pace for each component, inflation month by month until the end of next year, next to the ECB's quarterly path and its scenarios
   - Euro area and countries, in two views. Heatmap: 19 indicators over 13 months, coloured by where each value stands in its own 10-year history, for the euro area or any of the 8 countries. Sheet: every figure compared over the same period, against the euro area or a country of your choice, exported as an A4 PDF
-- Understand: 33 short written explanations of the indicators and calculations, in the app and searchable (Cmd/Ctrl + F), with the latest euro area figure
+- Understand: 35 short written explanations of the indicators and calculations, in the app and searchable (Cmd/Ctrl + F), with the latest euro area figure
 - Time machine: go back to any month since 2001 to see what the ECB expected for inflation, growth and unemployment, and what happened; and "when have we seen this before?": the past months closest to today on 10 measures, and what came next
 - Public debt: for the euro area and 8 countries, debt, balance, the rate paid on debt against nominal growth, and what is missing to stabilise debt; plus a 10-year projection with adjustable growth, borrowing rate and primary balance
 - Forecast journal: write down a dated forecast (inflation, GDP, unemployment, ECB rate, 10-year yields) with your reasoning; Glaux checks it against the first published figure and against simply assuming no change

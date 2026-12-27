@@ -13,12 +13,13 @@ import { listen } from "@tauri-apps/api/event";
 import { COLORS, renderDetailChart, type ChartSeries } from "./chart";
 import { debtPng, loadDebt, resizeDebt, setupDebt } from "./desk-debt";
 import { banksPng, loadBanks, resizeBanks, setupBanks } from "./desk-banks";
+import { briefOpen, briefPng, closeBrief, openBrief, setupBrief } from "./desk-brief";
 import { loadCalendar, resizeCalendar, setupCalendar } from "./desk-calendar";
 import { closeHelp, helpFor, openHelp, setupHelp } from "./desk-help";
 import { europePng, loadEurope, resizeEurope, setupEurope, showEuropeAt } from "./desk-europe";
 import { renderMapImage, renderSheetPage, saveSheetPdf, type MapImage, type SheetPage } from "./desk-export";
 import { setHeading, showScreen } from "./desk-heading";
-import { journalPng, loadJournal, setupJournal } from "./desk-journal";
+import { askForecast, journalPng, loadJournal, setupJournal } from "./desk-journal";
 import { loadPress, setupPress } from "./desk-press";
 import { loadSimulator, resizeSimulator, setupSimulator, simulatorPng } from "./desk-simulator";
 import { banks, components, debt, europe, outlook, press, timeline } from "./desk-source";
@@ -72,7 +73,7 @@ const MENU: { group?: string; tabs: Tab[] }[] = [
 /** Raccourcis : ⌘1 à ⌘9 puis ⌘0, dans l'ordre du menu ; ⌘T aussi pour remonter le temps. */
 const NUMBERED: Tab[] = MENU.flatMap(({ tabs }) => tabs);
 /** Écrans qui s'exportent en image (la fiche : en PDF). */
-const EXPORTED: Tab[] = ["today", "time", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal"];
+const EXPORTED: Tab[] = ["today", "time", "banks", "europe", "simulator", "map", "sheet", "taylor", "debt", "journal", "calendar"];
 
 // ---------- État ----------
 
@@ -849,7 +850,7 @@ async function sheetPage(): Promise<SheetPage | null> {
 }
 
 async function runExport(action: "copy" | "save"): Promise<void> {
-  if (!EXPORTED.includes(tab)) return;
+  if (!EXPORTED.includes(tab) || (tab === "calendar" && !briefOpen())) return;
   const button = $(action === "copy" ? "desk-copy" : "desk-save");
   if (!button || button.dataset.busy) return;
   const strings = t();
@@ -862,8 +863,8 @@ async function runExport(action: "copy" | "save"): Promise<void> {
       const png = await renderMapImage(image);
       if (action === "copy") await copyPng(png);
       else await savePng(png, "map", "landscape");
-    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks" || tab === "debt" || tab === "time" || tab === "today") {
-      const draw = { today: todayPng, journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng, debt: debtPng, time: timePng }[tab];
+    } else if (tab === "journal" || tab === "taylor" || tab === "europe" || tab === "simulator" || tab === "banks" || tab === "debt" || tab === "time" || tab === "today" || tab === "calendar") {
+      const draw = { today: todayPng, calendar: briefPng, journal: journalPng, taylor: taylorPng, europe: europePng, simulator: simulatorPng, banks: banksPng, debt: debtPng, time: timePng }[tab];
       const png = await draw();
       if (!png) throw new Error(tab === "journal" ? strings.journalEmpty : strings.mapEmpty);
       if (action === "copy") await copyPng(png);
@@ -892,7 +893,9 @@ function renderButtons(): void {
   const strings = t();
   const copy = $("desk-copy");
   const save = $("desk-save");
-  for (const button of [copy, save]) button?.toggleAttribute("hidden", !EXPORTED.includes(tab));
+  // Calendrier : seule la fiche d'une publication s'exporte.
+  const exported = EXPORTED.includes(tab) && (tab !== "calendar" || briefOpen());
+  for (const button of [copy, save]) button?.toggleAttribute("hidden", !exported);
   if (copy && !copy.dataset.busy) {
     copy.textContent = strings.deskCopy;
     copy.setAttribute("data-tooltip", keys("C"));
@@ -1073,7 +1076,7 @@ function render(view: DashboardView): void {
 
 function refreshNow(): void {
   // Actualités et données de l'écran affiché : Rust ne redemande que ce qui a vieilli.
-  const own = { today: [press, components, outlook], press: [press], calendar: [outlook], banks: [banks], europe: [europe, timeline], simulator: [components], debt: [debt], time: [timeline] };
+  const own = { today: [press, components, outlook], press: [press], calendar: [outlook, components, banks], banks: [banks], europe: [europe, timeline], simulator: [components], debt: [debt], time: [timeline] };
   for (const source of own[tab as keyof typeof own] ?? []) void source.load(() => undefined, true).then(refreshView);
   invoke("refresh_now").catch((err) => console.error("Actualisation impossible :", err));
 }
@@ -1206,6 +1209,7 @@ function refreshPress(): void {
 function openTab(name: string): void {
   const next = NUMBERED.find((known) => known === name);
   const button = document.querySelector<HTMLElement>(`#desk-menu [data-tab="${next}"]`);
+  if (next === "calendar") closeBrief();
   if (next && button?.offsetParent) chooseTab(next === "map" ? countryView : next);
 }
 
@@ -1215,7 +1219,10 @@ async function start(): Promise<void> {
   setupTooltips();
   setupJournal(rowDisplay);
   setupTaylor();
-  setupToday(rowDisplay, () => dashboard, openTab);
+  setupToday(rowDisplay, () => dashboard, openTab, (kind) => {
+    openTab("calendar");
+    openBrief(kind);
+  });
   setupPress();
   setupHelp((name) => {
     openTab(name);
@@ -1227,6 +1234,19 @@ async function start(): Promise<void> {
     openTab("europe");
   });
   setupCalendar(() => dashboard);
+  setupBrief({
+    dashboard: () => dashboard,
+    display: rowDisplay,
+    write: (series, period) => {
+      askForecast(series, period);
+      openTab("journal");
+    },
+    changed: () => {
+      if (tab !== "calendar") return;
+      loadCalendar();
+      renderButtons();
+    },
+  });
   setupBanks();
   setupDebt();
   setupEurope();

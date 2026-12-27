@@ -3,6 +3,7 @@
 
 import { formatCountdown, formatEventDate, upcomingEvents } from "./agenda";
 import { niceScale } from "./chart";
+import { openBrief, reloadBrief, renderBrief, resizeBrief } from "./desk-brief";
 import { setHeading } from "./desk-heading";
 import { outlook } from "./desk-source";
 import { $, el, setText, svg } from "./dom";
@@ -31,7 +32,10 @@ function renderUpcoming(): void {
   const body = el("tbody");
   const line = (event: (typeof events)[number], name: string, expected: string, previous: string) => {
     const when = el("td", "", formatEventDate(event.date), el("span", "soft", ` ${formatCountdown(event.daysLeft)}`));
-    const title = el("th", "", name);
+    const link = el("button", "calendar__open", name);
+    link.type = "button";
+    link.addEventListener("click", () => openBrief(event.kind));
+    const title = el("th", "", link);
     title.scope = "row";
     title.setAttribute("data-tooltip", event.hint);
     body.append(el("tr", "", when, title, el("td", "is-main", expected), el("td", "", previous)));
@@ -80,8 +84,9 @@ function chart(releases: Release[], values: number[], width: number, read: (r: R
       svg("circle", { cx: x(i), cy: b, r: 4.5, class: "surprise__actual" }),
     );
     if (band > 36 || i % 2 === releases.length % 2) root.append(svg("text", { x: x(i), y: height - 6, "text-anchor": "middle" }, label));
-    const hit = svg("rect", { x: x(i) - band / 2, y: 0, width: band, height, fill: "transparent" });
+    const hit = svg("rect", { x: x(i) - band / 2, y: 0, width: band, height, fill: "transparent", class: "surprise__hit" });
     hit.addEventListener("pointerenter", () => read(r));
+    hit.addEventListener("click", () => openBrief(quarter ? "gdp" : "hicp", r.period));
     root.append(hit);
   });
   root.addEventListener("pointerleave", () => read(null));
@@ -127,6 +132,7 @@ function renderSurprises(): void {
 }
 
 function render(): void {
+  if (renderBrief()) return;
   const texts = td();
   const last = (outlook.value?.past ?? []).filter((r) => r.indicator === "hicp").pop();
   const title =
@@ -158,9 +164,11 @@ function monthOf(period: string): string {
 export function loadCalendar(): void {
   void outlook.load(render);
   render();
+  reloadBrief();
 }
 
 export function resizeCalendar(): void {
+  resizeBrief();
   renderSurprises();
 }
 

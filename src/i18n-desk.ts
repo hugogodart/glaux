@@ -127,7 +127,7 @@ const fr = {
       ? `L'inflation ${month} est sortie comme la BCE l'attendait : ${actual}.`
       : `L'inflation ${month} est sortie ${gap > 0 ? "au-dessus" : "au-dessous"} de ce que la BCE attendait : ${actual} au lieu de ${expected}.`,
   calendarFallback: "Prochaines publications",
-  calendarSub: "Ce que la BCE attend avant chaque publication, et la surprise une fois le chiffre sorti.",
+  calendarSub: "Ce que la BCE attend avant chaque publication, et la surprise une fois le chiffre sorti. Clique une publication pour ouvrir sa fiche.",
   indicators: { hicp: "Inflation", core_inflation: "Inflation sous-jacente", gdp_qoq: "PIB sur 1 trimestre" } as Record<string, string>,
   ecbDecision: "Décision de la BCE",
   colDate: "Date",
@@ -532,7 +532,7 @@ const en: Texts = {
       ? `Inflation ${month} came out as the ECB expected: ${actual}.`
       : `Inflation ${month} came out ${gap > 0 ? "above" : "below"} what the ECB expected: ${actual} instead of ${expected}.`,
   calendarFallback: "Next releases",
-  calendarSub: "What the ECB expects before each release, and the surprise once the figure is out.",
+  calendarSub: "What the ECB expects before each release, and the surprise once the figure is out. Click a release for its full page.",
   indicators: { hicp: "Inflation", core_inflation: "Core inflation", gdp_qoq: "GDP, 1 quarter" },
   ecbDecision: "ECB decision",
   colDate: "Date",

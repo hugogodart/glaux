@@ -5,7 +5,7 @@
 
 import { invoke } from "@tauri-apps/api/core";
 
-import { formatEventDate, upcomingEvents } from "./agenda";
+import { formatEventDate, upcomingEvents, type AgendaKind } from "./agenda";
 import { COLORS, renderDetailChart } from "./chart";
 import { renderTodayImage } from "./desk-export";
 import { setHeading } from "./desk-heading";
@@ -36,6 +36,8 @@ let request = 0;
 let chartRequest = 0;
 let displayOf: (id: string) => Display | undefined = () => undefined;
 let dashboard: () => DashboardView | null = () => null;
+/** Ouvre la fiche d'une publication à venir (desk-brief.ts). */
+let openRelease: (kind: AgendaKind) => void = () => undefined;
 
 function rowName(id: string, display: Display): string {
   return td().names[id] ?? display.label;
@@ -255,7 +257,10 @@ function renderAgenda(): void {
           event.kind === "ecb" ? texts.ecbDecision : event.label,
           event.kind === "ecb" && deposit !== undefined ? texts.depositNow(formatPercent(deposit, 2)) : "",
         ];
-    const item = el("li", "dated", el("span", "dated__when", formatEventDate(event.date)), el("div", "", el("b", "", title), el("span", "soft", detail)));
+    const link = el("button", "calendar__open", title);
+    link.type = "button";
+    link.addEventListener("click", () => openRelease(event.kind));
+    const item = el("li", "dated", el("span", "dated__when", formatEventDate(event.date)), el("div", "", el("b", "", link), el("span", "soft", detail)));
     item.setAttribute("data-tooltip", event.hint);
     return item;
   });
@@ -410,8 +415,10 @@ export function setupToday(
   display: (id: string) => Display | undefined,
   getDashboard: () => DashboardView | null,
   open: (screen: string) => void,
+  release: (kind: AgendaKind) => void,
 ): void {
   displayOf = display;
+  openRelease = release;
   dashboard = getDashboard;
   const choose = (event: Event) => {
     const row = (event.target as Element | null)?.closest<HTMLElement>("tr[data-id]");

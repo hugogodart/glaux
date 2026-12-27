@@ -122,6 +122,18 @@ export const TOPICS: Topic[] = [
     en: ["Where does the expected figure come from?", "The ECB forecasts a quarterly average. Glaux works out what is needed to meet it, once published months are taken out, using the last edition released before the figure. So it is a Glaux calculation, not the market consensus, which is sold. Below 0.15 points, a gap can come from rounding.", "For example, expected average 2%, two months out at 1.9% and 2%: that leaves 2.1% for the third."],
   },
   {
+    id: "hurdle", screens: ["calendar"],
+    words: "seuil effet de base mois an plus tot remonte recule hurdle base effect threshold",
+    fr: ["À partir de quand l'inflation remonte-t-elle ?", "L'inflation compare les prix à ceux du même mois, un an plus tôt. Quand un nouveau mois arrive, il remplace celui de l'an dernier dans le calcul. Si les prix montent plus sur ce mois que l'an dernier, l'inflation remonte ; s'ils montent moins, elle recule. C'est l'effet de base.", "Par exemple, les prix avaient monté de 0,2 % en décembre 2025 : en décembre 2026, une hausse de 0,3 % fait remonter l'inflation, une hausse de 0,1 % la fait reculer."],
+    en: ["When does inflation start rising again?", "Inflation compares prices with the same month a year earlier. When a new month arrives, it replaces last year's in the calculation. If prices rise more over that month than last year, inflation goes up; if they rise less, it goes down. This is the base effect.", "For example, prices rose 0.2% in December 2025: in December 2026, a 0.3% rise pushes inflation up, a 0.1% rise pulls it down."],
+  },
+  {
+    id: "driver", screens: ["calendar"],
+    words: "part composante surprise explication energie alimentation services biens ecart share component gap driver",
+    fr: ["Comment Glaux trouve-t-il d'où vient une surprise ?", "La BCE prévoit aussi l'énergie, les services, l'alimentation et les biens. Glaux calcule l'attendu du mois pour chacun, comme pour le total, puis multiplie l'écart par le poids de la composante dans les dépenses. Les parts s'additionnent et donnent la surprise totale, à 0,1 point près.", "Par exemple, en novembre 2026 l'énergie est sortie à 17,9 % au lieu de 11,9 %. Avec un poids proche de 9 %, cela ajoute près de 0,6 point à l'inflation."],
+    en: ["How does Glaux find where a surprise comes from?", "The ECB also projects energy, services, food and goods. Glaux works out the month's expected figure for each, as for the total, then multiplies the gap by the component's weight in spending. The shares add up to the total surprise, to within 0.1 point.", "For example, in November 2026 energy came out at 17.9% instead of 11.9%. With a weight close to 9%, that adds nearly 0.6 points to inflation."],
+  },
+  {
     id: "reaction", screens: ["banks"],
     words: "reaction marche decision jour banques centrales market move fed boe snb",
     fr: ["Comment est mesurée la réaction du marché à une décision ?", "C'est le taux des États notés AAA le jour de la décision, moins celui de la veille. La journée mélange la décision et les autres nouvelles, donc Glaux compare avec le mouvement d'un jour ordinaire. Une hausse déjà attendue peut ne rien faire bouger."],

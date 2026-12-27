@@ -210,6 +210,11 @@ BCE. Éditions de décembre 2025 à décembre 2026 dans `src-tauri/projections.j
 la BCE (page des projections, puis son fichier Excel). Attendu d'un mois : 3 × la moyenne du trimestre, moins les mois
 connus, divisé par les mois qui manquent.
 
+**Fiche d'une publication** (`src/desk-brief.ts`, calculs `src/brief.ts`, textes `src/i18n-brief.ts`, graphique `src/dots.ts`) :
+un clic sur une publication du calendrier, sur un point des graphiques ou sur « À venir » dans Aujourd'hui. Inflation, PIB et
+décisions de la BCE ; avant (attendu, écart habituel, seuil sur 1 mois) et après (surprise, part de chaque composante, ma
+prévision). Aucune donnée nouvelle : tout vient des écrans existants. Image : `renderBriefImage`.
+
 **Banques centrales** (`get_banks`, `central_banks.rs`, `src/desk-banks.ts`) : taux directeurs de 15 banques centrales, dans
 le fichier public de la BRI (`WS_CBPOL_csv_col.zip`, 285 Ko, relu deux fois par jour au plus) ; la BCE vient du taux de dépôt
 de Glaux, car la BRI change de taux pour elle en septembre 2024. Fed : la BRI donne le milieu de la fourchette, Glaux ajoute
@@ -229,7 +234,7 @@ plus. Repères Lehman, Covid… : `src/events.ts`. Contours : `src/europe-shapes
 **Simulateur d'inflation** (`get_components`, `components.rs`, `src/inflation.ts`, `src/desk-simulator.ts`) : la formule et ses
 contrôles sont décrits en tête de `src/inflation.ts`.
 
-**Comprendre** (⌘F ; `src/desk-help.ts`, `src/help-topics.ts`) : volet de 33 explications écrites, en français et en anglais,
+**Comprendre** (⌘F ; `src/desk-help.ts`, `src/help-topics.ts`) : volet de 35 explications écrites, en français et en anglais,
 d'abord celles de l'écran affiché, avec une recherche par mots. Aucune requête, aucune IA. Elles résument la page Méthodologie.
 
 **Remonter le temps** (deux vues : épisodes proches, prévisions de la BCE ; `get_timeline`, `timeline.rs`, `src/timeline.ts`, `src/desk-time.ts`) : 6 requêtes à Eurostat (27 pays

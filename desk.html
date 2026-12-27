@@ -149,6 +149,9 @@
 
       <!-- Calendrier et surprises (src/desk-calendar.ts). -->
       <div class="page" id="view-calendar" role="region" hidden>
+        <!-- Fiche d'une publication (src/desk-brief.ts), à la place de la liste. -->
+        <div class="brief" id="calendar-brief" hidden></div>
+        <div id="calendar-list">
         <div class="calendar__top">
           <section>
             <h2 id="calendar-upcoming-title"></h2>
@@ -164,6 +167,7 @@
           <div class="legend" id="calendar-key"></div>
         </div>
         <div class="calendar__charts" id="calendar-charts"></div>
+        </div>
       </div>
 
       <!-- Banques centrales (src/desk-banks.ts). -->

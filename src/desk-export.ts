@@ -4,6 +4,7 @@
 // - fiche pays : page A4 (JPEG, mise en PDF par Rust ; PNG pour « Copier »).
 
 import { COLORS, drawChartOnCanvas, niceScale, type ChartSeries } from "./chart";
+import { drawDots, type Dots } from "./dots";
 import { SANS, encode, fitText, savePdfPages, wrap, type Encoding } from "./export";
 import { formatNumber } from "./format";
 import { locale, t } from "./i18n";
@@ -311,6 +312,110 @@ export async function renderTodayImage(image: TodayImage): Promise<Uint8Array> {
     ctx.font = `14px ${SANS}`;
     text(fitText(ctx, detail, column - 28), at, y + 57, "left", "14px", COLORS.doux);
   });
+  drawSources(ctx, image.source, left, right, height - 16, 12);
+  return encode(canvas, "png");
+}
+
+// ---------- Fiche d'une publication ----------
+
+export type BriefRow = { cells: string[]; /** Barre de part et d'autre de zéro. */ bar: number | null; strong?: boolean };
+
+export type BriefImage = {
+  title: string;
+  note: string;
+  figures: { name: string; value: string; note: string }[];
+  table: { title: string; head: string[]; rows: BriefRow[]; note: string };
+  points: string[];
+  chart: { title: string; unit: string; dots: Dots };
+  source: string;
+};
+
+export async function renderBriefImage(image: BriefImage & { pointsTitle: string; key: string[] }): Promise<Uint8Array> {
+  const [width, height, left, right] = [1200, 740, 48, 1152];
+  const { canvas, ctx } = canvasOf(width, height, 2);
+  const text = (value: string, x: number, y: number, align: CanvasTextAlign, font: string, color: string) => {
+    ctx.textAlign = align;
+    ctx.font = `${font} ${SANS}`;
+    ctx.fillStyle = color;
+    ctx.fillText(value, x, y);
+  };
+  const lines = (value: string, x: number, y: number, max: number, count: number, size: number, step: number, color: string) => {
+    ctx.font = `${size}px ${SANS}`;
+    const parts = wrap(ctx, value, max, count);
+    parts.forEach((line, k) => text(line, x, y + k * step, "left", `${size}px`, color));
+    return parts.length * step;
+  };
+  const top = drawHeading(ctx, image.title, image.note, left, right) + 26;
+
+  // Les chiffres du haut.
+  const column = (right - left + 28) / image.figures.length;
+  image.figures.forEach(({ name, value, note }, k) => {
+    const x = left + k * column;
+    ctx.fillStyle = COLORS.trait;
+    ctx.fillRect(x, top, column - 28, 1);
+    text(name, x, top + 24, "left", "14px", COLORS.doux);
+    text(value, x, top + 58, "left", "600 28px", COLORS.texte);
+    text(note, x, top + 80, "left", "13px", COLORS.doux);
+  });
+
+  // Tableau.
+  const [y0, end] = [top + 124, left + 600];
+  const barred = image.table.rows.some((row) => row.bar !== null);
+  const [bars, edge] = [110, barred ? end - 124 : end];
+  const count = image.table.head.length - 1;
+  const at = (k: number) => edge - (count - 1 - k) * ((edge - left - 190) / count);
+  text(image.table.title, left, y0, "left", "600 16px", COLORS.texte);
+  image.table.head.slice(1).forEach((name, k) => text(name, at(k), y0 + 28, "right", "13px", COLORS.doux));
+  const step = Math.min(36, 252 / Math.max(1, image.table.rows.length));
+  const largest = Math.max(0.3, ...image.table.rows.map((row) => Math.abs(row.bar ?? 0)));
+  image.table.rows.forEach((row, i) => {
+    const y = y0 + 40 + i * step;
+    ctx.fillStyle = COLORS.trait;
+    ctx.fillRect(left, y, end - left, 1);
+    const weight = row.strong ? "600 " : "";
+    ctx.font = `${weight}15.5px ${SANS}`;
+    text(fitText(ctx, row.cells[0], at(0) - left - 60), left, y + step / 2 + 6, "left", `${weight}15.5px`, COLORS.texte);
+    row.cells.slice(1).forEach((cell, k) => {
+      const main = row.strong || k === 1;
+      text(cell, at(k), y + step / 2 + 6, "right", `${main ? "600 " : ""}15.5px`, main ? COLORS.texte : COLORS.doux);
+    });
+    if (row.bar !== null) {
+      const [zero, size] = [end - bars / 2, (row.bar / largest) * (bars / 2)];
+      ctx.fillStyle = COLORS.gris;
+      ctx.fillRect(zero, y + 6, 1, step - 11);
+      ctx.fillStyle = COLORS.extreme;
+      ctx.fillRect(Math.min(zero, zero + size), y + step / 2 - 5, Math.abs(size), 10);
+    }
+  });
+  const under = y0 + 40 + image.table.rows.length * step;
+  ctx.fillStyle = COLORS.trait;
+  ctx.fillRect(left, under, end - left, 1);
+  lines(image.table.note, left, under + 22, end - left, 4, 12.5, 17, COLORS.doux);
+
+  // À retenir, puis le graphique dans la place qui reste.
+  const x0 = end + 48;
+  text(image.pointsTitle, x0, y0, "left", "600 16px", COLORS.texte);
+  let y = y0 + 26;
+  for (const point of image.points.slice(0, 4)) {
+    y += lines(point, x0, y, right - x0, 4, 14, 19, COLORS.texte) + 7;
+  }
+  const plot = y + 26;
+  text(image.chart.title, x0, plot, "left", "600 16px", COLORS.texte);
+  if (image.chart.unit) text(image.chart.unit, right, plot, "right", "13px", COLORS.doux);
+  ctx.font = `13px ${SANS}`;
+  let x = right - image.key.reduce((a, name) => a + ctx.measureText(name).width + 30, 0) + 14;
+  image.key.forEach((name, k) => {
+    ctx.beginPath();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = k ? COLORS.texte : COLORS.doux;
+    ctx.fillStyle = k ? COLORS.texte : COLORS.sol;
+    ctx.arc(x + 5, plot - 5, 4.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    text(name, x + 16, plot, "left", "13px", COLORS.doux);
+    x += ctx.measureText(name).width + 30;
+  });
+  drawDots(ctx, image.chart.dots, { left: x0, top: plot + 14, width: right - x0, height: height - 58 - plot - 14 }, 13);
   drawSources(ctx, image.source, left, right, height - 16, 12);
   return encode(canvas, "png");
 }
